@@ -192,6 +192,7 @@ export declare class GlassPfd {
     private startup;
     /** The AHRS alignment box, over FG1000's attitude red X. */ private alignBox;
     /** FG1000's ATTITUDE FAIL text, which the alignment box replaces. */ private alignText;
+    /** The compass rose's N, 3, 6 ... 33, which a heading failure blanks. */ private roseLabels;
     /** The AFCS status alert box above the airspeed tape (PFT, ROLL, PTCH, SYS). */ private alertBox;
     private ui;
     /** Pan mode ends after a minute with no joystick input, as on the MFD. */
