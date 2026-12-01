@@ -279,6 +279,7 @@ export class GlassPfd {
   private startup: Startup;
   /** The AHRS alignment box, over FG1000's attitude red X. */ private alignBox: SVGGElement;
   /** FG1000's ATTITUDE FAIL text, which the alignment box replaces. */ private alignText: SVGElement;
+  /** The compass rose's N, 3, 6 ... 33, which a heading failure blanks. */ private roseLabels: SVGElement[];
   /** The AFCS status alert box above the airspeed tape (PFT, ROLL, PTCH, SYS). */ private alertBox: SVGGElement;
   // Display settings the menus change, as FG1000 keeps them in the page and its controller.
   private ui = {
@@ -352,6 +353,7 @@ export class GlassPfd {
     // AHRS alignment (Pilot's Guide): the red X with AHRS ALIGN and a keep wings level line in yellow. FG1000 has no
     // alignment annunciation, so this box is our own, drawn where its ATTITUDE FAIL text is.
     this.alignText = screen.querySelector<SVGElement>('[id="text6974"]')!;
+    this.roseLabels = [...this.p.el("Marks")!.querySelectorAll<SVGElement>("text")];
     this.alignBox = this.p.el("NoAttitude")!.appendChild(document.createElementNS(NS, "g"));
     this.alignBox.innerHTML = `<rect x="364.5" y="200" width="190" height="56" fill="#000000"/>` +
       `<text x="459.5" y="222" text-anchor="middle" ${FONT} fill="#ffcf00">AHRS ALIGN:</text>` +
@@ -812,12 +814,16 @@ export class GlassPfd {
     this.p.text("HDG-text", deg3(s.heading));
     this.p.tf("Heading-bug", { rot: s.headingBug });
     this.p.text("SelectedHDG-text", deg3(s.headingBug));
-    // The start-up's invalid instruments draw as failures; while aligning the attitude area has no horizon and shows the
-    // alignment box instead of ATTITUDE FAIL.
+    // The start-up's invalid instruments draw as failures; while aligning the attitude area shows the alignment box instead
+    // of ATTITUDE FAIL. Unlike FG1000, which leaves the horizon and the rose up behind its flags, an attitude failure
+    // blacks out the horizon and pitch ladder (roll scale and aircraft symbol stay) and a heading failure blanks the
+    // heading readout and the rose's labels (ticks stay), as IFH Figure 7-73 shows them.
     const failed = { ...s.failed, ...this.startup.failed };
     for (const [f, id] of FAILURES) this.p.show(id, !!failed[f]);
     const aligning = this.startup.aligning;
-    this.p.show("Horizon", !aligning);
+    this.p.show("Horizon", !failed.attitude);
+    this.p.show("HDG-text", !failed.heading);
+    for (const t of this.roseLabels) t.style.display = failed.heading ? "none" : "inline";
     this.alignBox.style.display = aligning ? "inline" : "none";
     this.alignText.style.display = aligning ? "none" : "inline";
     this.surround.setFailed(failed);
