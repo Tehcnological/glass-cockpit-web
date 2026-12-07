@@ -7707,50 +7707,50 @@
          sodipodi:role="line">LCL</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-weight:normal;font-size:21.33333397px;line-height:125%;font-family:sans-serif;letter-spacing:0px;word-spacing:0px;fill:#000000;fill-opacity:1;stroke:none;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
-       x="772.37451"
+       style="font-style:normal;font-weight:normal;font-size:21.33333397px;line-height:125%;font-family:'Liberation Sans';text-align:center;text-anchor:middle;letter-spacing:0px;word-spacing:0px;fill:#000000;fill-opacity:1;stroke:none;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
+       x="778.31"
        y="737.76672"
        id="PFDInstrumentsXPDR-DIGIT-3-text"
        inkscape:label="XPDR-DIGIT-3-text"><tspan
          sodipodi:role="line"
          id="tspan5853"
-         x="772.37451"
+         x="778.31"
          y="737.76672"
          style="fill:#ffffff">1</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-weight:normal;font-size:21.33333397px;line-height:125%;font-family:sans-serif;letter-spacing:0px;word-spacing:0px;display:inline;fill:#000000;fill-opacity:1;stroke:none;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
-       x="785.93634"
+       style="font-style:normal;font-weight:normal;font-size:21.33333397px;line-height:125%;font-family:'Liberation Sans';text-align:center;text-anchor:middle;letter-spacing:0px;word-spacing:0px;display:inline;fill:#000000;fill-opacity:1;stroke:none;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
+       x="792.02"
        y="737.74677"
        id="PFDInstrumentsXPDR-DIGIT-2-text"
        inkscape:label="XPDR-DIGIT-2-text"><tspan
          sodipodi:role="line"
          id="tspan5853-6"
-         x="785.93634"
+         x="792.02"
          y="737.74677"
          style="fill:#ffffff">2</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-weight:normal;font-size:21.33333397px;line-height:125%;font-family:sans-serif;letter-spacing:0px;word-spacing:0px;display:inline;fill:#000000;fill-opacity:1;stroke:none;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
-       x="799.62689"
+       style="font-style:normal;font-weight:normal;font-size:21.33333397px;line-height:125%;font-family:'Liberation Sans';text-align:center;text-anchor:middle;letter-spacing:0px;word-spacing:0px;display:inline;fill:#000000;fill-opacity:1;stroke:none;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
+       x="805.73"
        y="737.93695"
        id="PFDInstrumentsXPDR-DIGIT-1-text"
        inkscape:label="XPDR-DIGIT-1-text"><tspan
          sodipodi:role="line"
          id="tspan5853-6-5"
-         x="799.62689"
+         x="805.73"
          y="737.93695"
          style="fill:#ffffff">0</tspan></text>
     <text
        xml:space="preserve"
-       style="font-style:normal;font-weight:normal;font-size:21.33333397px;line-height:125%;font-family:sans-serif;letter-spacing:0px;word-spacing:0px;display:inline;fill:#000000;fill-opacity:1;stroke:none;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
-       x="813.50757"
+       style="font-style:normal;font-weight:normal;font-size:21.33333397px;line-height:125%;font-family:'Liberation Sans';text-align:center;text-anchor:middle;letter-spacing:0px;word-spacing:0px;display:inline;fill:#000000;fill-opacity:1;stroke:none;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
+       x="819.44"
        y="737.74677"
        id="PFDInstrumentsXPDR-DIGIT-0-text"
        inkscape:label="XPDR-DIGIT-0-text"><tspan
          sodipodi:role="line"
          id="tspan5853-6-56"
-         x="813.50757"
+         x="819.44"
          y="737.74677"
          style="fill:#ffffff">0</tspan></text>
   </g>
