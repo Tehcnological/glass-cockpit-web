@@ -86,10 +86,10 @@ export function dataBar(f: DataField, s: DataBarState, now: number, setup: Setup
 
 /** System Setup's fields the cursor stops on, by box, in order. */
 export const SETUP_FIELDS: { box: string; label: string }[] = [
-  { box: "DATE / TIME", label: "FORMAT" }, { box: "DATE / TIME", label: "OFFSET" },
+  { box: "DATE / TIME", label: "TIME FORMAT" }, { box: "DATE / TIME", label: "TIME OFFSET" },
   ...[1, 2, 3, 4].map((i) => ({ box: "MFD DATA BAR FIELDS", label: `FIELD ${i}` })),
-  { box: "PAGE NAVIGATION", label: "CHANGE ON 1ST CLICK" }, { box: "PAGE NAVIGATION", label: "TIMEOUT SECONDS" },
-  { box: "NEAREST AIRPORT", label: "RUNWAY SURFACE" }, { box: "NEAREST AIRPORT", label: "MINIMUM LENGTH" },
+  { box: "PAGE NAVIGATION", label: "CHANGE ON 1st CLICK" }, { box: "PAGE NAVIGATION", label: "TIMEOUT SECONDS" },
+  { box: "NEAREST AIRPORT", label: "RNWY SURFACE" }, { box: "NEAREST AIRPORT", label: "MIN LENGTH" },
 ];
 
 const step = <T>(list: readonly T[], v: T, d: number) => list[clamp(list.indexOf(v) + d, 0, list.length - 1)];
@@ -97,24 +97,24 @@ const step = <T>(list: readonly T[], v: T, d: number) => list[clamp(list.indexOf
 /** The small FMS knob on field `i`. shortcut: numbers step (30 min, 1 s, 100 ft) rather than being typed digit by digit. */
 export function stepSetup(s: Setup, i: number, d: number) {
   const l = SETUP_FIELDS[i]?.label ?? "";
-  if (l === "FORMAT") s.timeFormat = step(TIME_FORMATS, s.timeFormat, d);
-  else if (l === "OFFSET") s.offset = clamp(s.offset + d * 30, -14 * 60, 14 * 60);
+  if (l === "TIME FORMAT") s.timeFormat = step(TIME_FORMATS, s.timeFormat, d);
+  else if (l === "TIME OFFSET") s.offset = clamp(s.offset + d * 30, -14 * 60, 14 * 60);
   else if (l.startsWith("FIELD")) s.dataBar[Number(l.slice(6)) - 1] = step(DATA_FIELDS, s.dataBar[Number(l.slice(6)) - 1], d);
-  else if (l === "CHANGE ON 1ST CLICK") s.firstClick = d > 0;
+  else if (l === "CHANGE ON 1st CLICK") s.firstClick = d > 0;
   else if (l === "TIMEOUT SECONDS") s.timeout = clamp(s.timeout + d, 2, 10);
-  else if (l === "RUNWAY SURFACE") s.surface = step(SURFACES, s.surface, d);
-  else if (l === "MINIMUM LENGTH") s.minLength = clamp(s.minLength + d * 100, 0, 99_999);
+  else if (l === "RNWY SURFACE") s.surface = step(SURFACES, s.surface, d);
+  else if (l === "MIN LENGTH") s.minLength = clamp(s.minLength + d * 100, 0, 99_999);
 }
 
 export function setupValue(s: Setup, i: number): string {
   const l = SETUP_FIELDS[i]?.label ?? "";
-  if (l === "FORMAT") return s.timeFormat;
-  if (l === "OFFSET") return `${s.offset < 0 ? "-" : "+"}${p2(Math.floor(Math.abs(s.offset) / 60))}:${p2(Math.abs(s.offset) % 60)}`;
+  if (l === "TIME FORMAT") return s.timeFormat;
+  if (l === "TIME OFFSET") return `${s.offset < 0 ? "-" : "+"}${p2(Math.floor(Math.abs(s.offset) / 60))}:${p2(Math.abs(s.offset) % 60)}`;
   if (l.startsWith("FIELD")) return s.dataBar[Number(l.slice(6)) - 1];
-  if (l === "CHANGE ON 1ST CLICK") return s.firstClick ? "ON" : "OFF";
+  if (l === "CHANGE ON 1st CLICK") return s.firstClick ? "ON" : "OFF";
   if (l === "TIMEOUT SECONDS") return String(s.timeout);
-  if (l === "RUNWAY SURFACE") return s.surface;
-  if (l === "MINIMUM LENGTH") return `${s.minLength}FT`;
+  if (l === "RNWY SURFACE") return s.surface;
+  if (l === "MIN LENGTH") return `${s.minLength}FT`;
   return "";
 }
 

@@ -45,25 +45,30 @@ test("the data bar fields", () => {
   assert.equal(dataBar("BRG", { ...s, route: [] }, 0, set), "___°");
 });
 
+test("system setup field labels are the trainer's", () => {
+  assert.deepEqual(SETUP_FIELDS.map((f) => f.label), ["TIME FORMAT", "TIME OFFSET", "FIELD 1", "FIELD 2", "FIELD 3", "FIELD 4",
+    "CHANGE ON 1st CLICK", "TIMEOUT SECONDS", "RNWY SURFACE", "MIN LENGTH"]);
+});
+
 test("system setup fields step with the small knob", () => {
   const s = setupDefaults(0);
   const at = (label, i = 0) => SETUP_FIELDS.findIndex((f) => f.label === label) + i;
-  stepSetup(s, at("FORMAT"), 1);
-  assert.equal(setupValue(s, at("FORMAT")), "LOCAL 24hr");
-  stepSetup(s, at("OFFSET"), -3);
-  assert.equal(setupValue(s, at("OFFSET")), "-01:30");
+  stepSetup(s, at("TIME FORMAT"), 1);
+  assert.equal(setupValue(s, at("TIME FORMAT")), "LOCAL 24hr");
+  stepSetup(s, at("TIME OFFSET"), -3);
+  assert.equal(setupValue(s, at("TIME OFFSET")), "-01:30");
   stepSetup(s, at("FIELD 1"), 1);
   assert.equal(s.dataBar[0], "TKE");
-  stepSetup(s, at("CHANGE ON 1ST CLICK"), 1);
+  stepSetup(s, at("CHANGE ON 1st CLICK"), 1);
   assert.equal(s.firstClick, true);
   for (let i = 0; i < 20; i++) stepSetup(s, at("TIMEOUT SECONDS"), 1);
   assert.equal(s.timeout, 10);
-  stepSetup(s, at("RUNWAY SURFACE"), 1);
+  stepSetup(s, at("RNWY SURFACE"), 1);
   assert.equal(s.surface, "WATER");
-  stepSetup(s, at("MINIMUM LENGTH"), -1);
+  stepSetup(s, at("MIN LENGTH"), -1);
   assert.equal(s.minLength, 0);
-  stepSetup(s, at("MINIMUM LENGTH"), 25);
-  assert.equal(setupValue(s, at("MINIMUM LENGTH")), "2500FT");
+  stepSetup(s, at("MIN LENGTH"), 25);
+  assert.equal(setupValue(s, at("MIN LENGTH")), "2500FT");
 });
 
 test("generic timer: START?, STOP?, RESET?; a countdown reaching zero counts up", () => {
