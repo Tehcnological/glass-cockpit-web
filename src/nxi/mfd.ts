@@ -15,7 +15,7 @@ import { MAP_PAGES } from "./mfd-pages/map.js";
 import { WPT_PAGES } from "./mfd-pages/wpt.js";
 import { NRST_PAGES } from "./mfd-pages/nrst.js";
 import { AUX_PAGES } from "./mfd-pages/aux-group.js";
-import { FPL_PAGES } from "./mfd-pages/fpl.js";
+import { FPL_PAGES, FPL_WINDOWS } from "./mfd-pages/fpl.js";
 import { WINDOWS } from "./mfd-pages/windows.js";
 import type { PageDraw } from "./mfd-pages/page.js";
 
@@ -23,6 +23,8 @@ let units = 0;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 /** Each page's drawing by page name; a page with none shows its title and No Data. */
 const PAGES: Record<string, PageDraw> = { ...MAP_PAGES, ...WPT_PAGES, ...NRST_PAGES, ...AUX_PAGES, ...FPL_PAGES };
+/** The windows over a page by name. */
+const WIN: Record<string, PageDraw> = { ...WINDOWS, ...FPL_WINDOWS };
 
 export class NxiMfd {
   readonly svg: SVGSVGElement;
@@ -89,7 +91,7 @@ export class NxiMfd {
     });
     const draw = PAGES[base.name];
     const popups: string[] = [];
-    if (win && win !== base && WINDOWS[win.name]) popups.push(WINDOWS[win.name](c, win));
+    if (win && win !== base && WIN[win.name]) popups.push(WIN[win.name](c, win));
     const g = c.pageGroupView();
     if (g.visible) {
       const grp = g.groups[g.group];
