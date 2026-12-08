@@ -74,6 +74,11 @@ export function airportInfoMenu(dest: string | undefined,
 export const nearestVorMenu = (select: (w: "LIST" | "FREQ") => void): MenuOption[] =>
   [{ label: "Select VOR Window", act: () => select("LIST") }, { label: "Select Frequency Window", act: () => select("FREQ") }];
 
+/** NRST - NEAREST FREQUENCIES' PAGE MENU: each option puts the cursor in its window, as the softkeys do (the trainer).
+ * shortcut: the trainer's option order is not known; this follows the softkeys. */
+export const nearestFreqMenu = (select: (w: "ARTCC" | "FSS" | "WX") => void): MenuOption[] =>
+  (["ARTCC", "FSS", "WX"] as const).map((w) => ({ label: `Select ${w} Window`, act: () => select(w) }));
+
 /** AUX - TRIP PLANNING's menu: `mode` sets manual (true) or automatic inputs, as the MANUAL and AUTO softkeys do. */
 export const tripMenu = (mode: (manual: boolean) => void): MenuOption[] => [
   { label: "Flight Plan Mode", act: () => {} }, // the only mode here and always on, as the lit FPL softkey

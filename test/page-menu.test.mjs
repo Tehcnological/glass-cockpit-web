@@ -1,7 +1,7 @@
 // PAGE MENU option lists and cursor, as on the v13 trainer.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FPL_OPTIONS, airportInfoMenu, destination, fplMenu, gpsStatusMenu, nearestVorMenu, stepMenu, tripMenu } from "../dist/page-menu.js";
+import { FPL_OPTIONS, airportInfoMenu, destination, fplMenu, gpsStatusMenu, nearestFreqMenu, nearestVorMenu, stepMenu, tripMenu } from "../dist/page-menu.js";
 
 test("the cursor skips dim options and stops at the ends", () => {
   const on = [true, false, true, false, false, true];
@@ -85,6 +85,14 @@ test("nearest VOR: the menu selects the VOR and frequency windows", () => {
   assert.deepEqual(labels(menu), ["Select VOR Window", "Select Frequency Window"]);
   menu.forEach((o) => o.act());
   assert.deepEqual(did, ["LIST", "FREQ"]);
+});
+
+test("nearest frequencies: the menu selects the ARTCC, FSS and WX windows (the trainer)", () => {
+  const did = [];
+  const menu = nearestFreqMenu((w) => did.push(w));
+  assert.deepEqual(labels(menu), ["Select ARTCC Window", "Select FSS Window", "Select WX Window"]);
+  menu.forEach((o) => o.act());
+  assert.deepEqual(did, ["ARTCC", "FSS", "WX"]);
 });
 
 test("trip planning: flight plan, auto and manual modes; no waypoints mode", () => {
