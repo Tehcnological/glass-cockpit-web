@@ -6,7 +6,7 @@ import { ORIENTATIONS, TRACK_VECTOR, mapUp, trackVectorEnd } from "../dist/map.j
 const s = { heading: 30, track: 40, dtk: 50 };
 
 test("the four orientations turn the map to north, track, desired track or heading", () => {
-  assert.deepEqual(ORIENTATIONS, ["NORTH UP", "TRK UP", "DTK UP", "HDG UP"]);
+  assert.deepEqual(ORIENTATIONS, ["NORTH UP", "TRACK UP", "DTK UP", "HDG UP"]);
   assert.deepEqual(ORIENTATIONS.map((orientation) => mapUp({ ...s, orientation })), [0, 40, 50, 30]);
 });
 

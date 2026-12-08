@@ -14,7 +14,7 @@ import PAGE_SVGS from "./svg/mfd-pages.js";
 import { buildDisplay, type DisplayOptions } from "./display.js";
 import { Page, clamp, mod } from "./page.js";
 import { PAN_WPT_PAGES, PanIdle, panInfo, panMarkup, panMeasureFrom, panMove, panProject, panStart, panTarget, panUnder, type PanView } from "./pan.js";
-import { AIRWAY_RANGE, drawMap, mapGroup, mapUp, profileView, rangeLabel, shownAirways, stepRange, type Airspace, type Airway, type LatLon, type MapGeometry, type MapPoint, type Orientation } from "./map.js";
+import { AIRWAY_RANGE, DEFAULT_RANGE, drawMap, mapGroup, mapUp, profileView, rangeLabel, shownAirways, stepRange, type Airspace, type Airway, type LatLon, type MapGeometry, type MapPoint, type Orientation } from "./map.js";
 import { RADIOS, Surround } from "./surround.js";
 import type { CdiSource } from "./glass-pfd.js";
 import { adjust, bezelInput, type Input, type Knobs } from "./bezel.js";
@@ -52,7 +52,7 @@ export interface MfdState extends Knobs {
   lon: number;
   /** Magnetic variation, degrees east positive: bearings on the pages are magnetic. */ magVar: number;
   /** Map range, nm from the aircraft to the edge of the map's short side. */ range: number;
-  /** NORTH UP, TRK UP, DTK UP or HDG UP; MAP SETUP changes it and reports it. */ orientation: Orientation;
+  /** NORTH UP, TRACK UP, DTK UP or HDG UP; MAP SETUP changes it and reports it. */ orientation: Orientation;
   /** Map symbols, and the VORs, NDBs and fixes the NRST and WPT pages list (`name`, `freq` and the rest fill in their details). */
   points: MapPoint[];
   airspaces: Airspace[];
@@ -76,7 +76,7 @@ export interface MfdState extends Knobs {
 
 const DEFAULTS: MfdState = {
   heading: 0, headingBug: 0, course: 0, baro: 29.92, alt: 0, selectedAlt: null, track: 0, groundspeed: 0, dtk: null, ete: null,
-  lat: 0, lon: 0, magVar: 0, range: 10, orientation: "NORTH UP",
+  lat: 0, lon: 0, magVar: 0, range: DEFAULT_RANGE, orientation: "NORTH UP",
   points: [], airspaces: [], airways: [], airports: [], stations: [], procedures: [], route: [], activeLeg: 1, directFrom: null, vtf: false, susp: false, minimums: null,
   engine: { rpm: 0, fuelFlow: 0, oilPressure: 0, oilTemp: 0, egt: 0, vacuum: 0, fuelLeft: 0, fuelRight: 0, volts: 0, engineHours: 0 },
   radios: RADIOS, navVolume: 0.5, comVolume: 0.5, navIdent: false, cdiSource: "NAV1", bearings: {}, checklists: [],

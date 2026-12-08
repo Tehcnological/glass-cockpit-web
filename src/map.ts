@@ -30,8 +30,8 @@ export interface Airway { id: string; type: "LO" | "HI"; points: string[] }
 /** Class B, C or D airspace: outlines as rings of [lat, lon]. */
 export interface Airspace { cls: "B" | "C" | "D"; rings: [number, number][][] }
 
-/** Map orientations, as MAP SETUP offers them (Pilot's Guide); FG1000 has north up and heading up. */
-export const ORIENTATIONS = ["NORTH UP", "TRK UP", "DTK UP", "HDG UP"] as const;
+/** Map orientations in MAP SETUP's order, as the map annunciates them (the trainer); FG1000 has north up and heading up. */
+export const ORIENTATIONS = ["NORTH UP", "TRACK UP", "DTK UP", "HDG UP"] as const;
 export type Orientation = (typeof ORIENTATIONS)[number];
 
 /** MAP SETUP's track vector look-ahead times, seconds; 0 is off (Pilot's Guide: 30 s to 20 min, 60 s the default). */
@@ -45,7 +45,7 @@ export interface MapData {
   /** Map range, nm from the aircraft to the edge of the map's short side. */ range: number;
   orientation: Orientation;
   /** The map's rotation, degrees, in place of the orientation's: pan mode holds it still. */ up?: number;
-  /** For TRK UP, DTK UP and the track vector: ground track and desired track, degrees, and groundspeed, knots. */ track?: number;
+  /** For TRACK UP, DTK UP and the track vector: ground track and desired track, degrees, and groundspeed, knots. */ track?: number;
   dtk?: number | null;
   groundspeed?: number;
   /** Track vector look-ahead, seconds; 0 or absent draws none. */ trackVector?: number;
@@ -97,16 +97,20 @@ export function symbolPoints(s: MapData, declutter = 0): MapPoint[] {
 /** Map window in screen pixels: clip box, aircraft position, and pixels per `range`. */
 export interface MapGeometry { x: number; y: number; w: number; h: number; cx: number; cy: number; px: number }
 
-// Constants.nas RANGES, nm; the RANGE knob steps through them.
-export const RANGES = [500, 750, 1000, 1500, 2000].map((ft) => ft / 6076.12)
-  .concat([0.5, 0.75, 1, 2, 3, 4, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 75, 100, 200, 500, 1000, 1500, 2000]);
+// The trainer's 28 map ranges, nm, 500 ft to 2000 nm; the RANGE knob steps through them. Departs from FG1000's
+// Constants.nas RANGES (750 ft, 0.75, 4, 6, 12, 25, 40 and 75 nm, and none of 800 ft, 1.5, 5, 80, 150, 300 or 800 nm).
+export const RANGES = [500, 800, 1000, 1500, 2000, 3000, 5000].map((ft) => ft / 6076.12)
+  .concat([1, 1.5, 2, 3, 5, 8, 10, 15, 20, 30, 50, 80, 100, 150, 200, 300, 500, 800, 1000, 1500, 2000]);
+/** The trainer's default navigation map range, nm. */
+export const DEFAULT_RANGE = 5;
 
 /** The next range out (dir 1) or in (dir -1) from `r`. */
 export function stepRange(r: number, dir: number): number {
   return dir > 0 ? RANGES.find((x) => x > r + 1e-6) ?? RANGES[RANGES.length - 1] : [...RANGES].reverse().find((x) => x < r - 1e-6) ?? RANGES[0];
 }
 
-export const rangeLabel = (r: number) => (r < 0.5 ? `${Math.round(r * 6076.12)}ft` : `${r}nm`);
+// 3000 and 5000 ft read 0.5nm and 0.8nm, as in the Pilot's Guide's range list.
+export const rangeLabel = (r: number) => (r < 0.4 ? `${Math.round(r * 6076.12)}ft` : r < 1 ? `${r.toFixed(1)}nm` : `${r}nm`);
 
 // NavMap.DCLTR: the declutter softkey's labels, level 0 to 3.
 export const DCLTR = ["DCLTR", "DCLTR-1", "DCLTR-2", "DCLTR-3"];
@@ -130,7 +134,7 @@ export function mapUp(s: Pick<MapData, "orientation" | "heading" | "up" | "track
   // Heading, track and desired track are magnetic; the map is drawn to true north.
   const v = s.magVar ?? 0;
   if (s.orientation === "HDG UP") return s.heading + v;
-  if (s.orientation === "TRK UP") return (s.track ?? s.heading) + v;
+  if (s.orientation === "TRACK UP") return (s.track ?? s.heading) + v;
   if (s.orientation === "DTK UP") return (s.dtk ?? s.track ?? s.heading) + v;
   return 0;
 }
