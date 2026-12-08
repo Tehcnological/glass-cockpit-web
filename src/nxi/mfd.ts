@@ -113,11 +113,12 @@ export class NxiMfd {
   }
 }
 
-/** The NXi title; a view that renames its page (the airport page's DP, STAR, APR) keeps the classic title's view name. */
+/** The NXi title; a view that renames its page (the airport page's DP, STAR, APR; PROC's loading page) keeps its view's name. */
 function nxiTitle(p: MfdPage): string | undefined {
   const t2 = NXI_TITLES[p.name];
-  const view = p.title.match(/ - (DEPARTURE|ARRIVAL|APPROACH) INFORMATION$/);
-  return t2 && view ? `WPT - ${view[1][0]}${view[1].slice(1).toLowerCase()} Information` : t2;
+  const view = p.title.match(/^(WPT|PROC) - (DEPARTURE|ARRIVAL|APPROACH) (INFORMATION|LOADING)$/);
+  const cap = (w: string) => w[0] + w.slice(1).toLowerCase();
+  return t2 && view ? `${view[1]} - ${cap(view[2])} ${cap(view[3])}` : t2;
 }
 
 /** A page this package has no data for. */

@@ -12,12 +12,14 @@ import { MAP_PAGES } from "./mfd-pages/map.js";
 import { WPT_PAGES } from "./mfd-pages/wpt.js";
 import { NRST_PAGES } from "./mfd-pages/nrst.js";
 import { AUX_PAGES } from "./mfd-pages/aux-group.js";
-import { FPL_PAGES } from "./mfd-pages/fpl.js";
+import { FPL_PAGES, FPL_WINDOWS } from "./mfd-pages/fpl.js";
 import { WINDOWS } from "./mfd-pages/windows.js";
 let units = 0;
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 /** Each page's drawing by page name; a page with none shows its title and No Data. */
 const PAGES = { ...MAP_PAGES, ...WPT_PAGES, ...NRST_PAGES, ...AUX_PAGES, ...FPL_PAGES };
+/** The windows over a page by name. */
+const WIN = { ...WINDOWS, ...FPL_WINDOWS };
 export class NxiMfd {
     options;
     svg;
@@ -80,8 +82,8 @@ export class NxiMfd {
         });
         const draw = PAGES[base.name];
         const popups = [];
-        if (win && win !== base && WINDOWS[win.name])
-            popups.push(WINDOWS[win.name](c, win));
+        if (win && win !== base && WIN[win.name])
+            popups.push(WIN[win.name](c, win));
         const g = c.pageGroupView();
         if (g.visible) {
             const grp = g.groups[g.group];
@@ -102,11 +104,12 @@ export class NxiMfd {
         };
     }
 }
-/** The NXi title; a view that renames its page (the airport page's DP, STAR, APR) keeps the classic title's view name. */
+/** The NXi title; a view that renames its page (the airport page's DP, STAR, APR; PROC's loading page) keeps its view's name. */
 function nxiTitle(p) {
     const t2 = NXI_TITLES[p.name];
-    const view = p.title.match(/ - (DEPARTURE|ARRIVAL|APPROACH) INFORMATION$/);
-    return t2 && view ? `WPT - ${view[1][0]}${view[1].slice(1).toLowerCase()} Information` : t2;
+    const view = p.title.match(/^(WPT|PROC) - (DEPARTURE|ARRIVAL|APPROACH) (INFORMATION|LOADING)$/);
+    const cap = (w) => w[0] + w.slice(1).toLowerCase();
+    return t2 && view ? `${view[1]} - ${cap(view[2])} ${cap(view[3])}` : t2;
 }
 /** A page this package has no data for. */
 function noData() {

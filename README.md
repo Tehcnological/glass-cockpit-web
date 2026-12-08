@@ -79,7 +79,7 @@ Moving text (the airspeed and altitude tapes and their rolling digits, the VSI p
 
 Past +30° or -20° pitch, or 65° bank, the PFD declutters as the Pilot's Guide describes unusual attitudes (FG1000 only removes the command bars): the OAT, wind, inset map, heading and course readouts, baro setting, selected altitude, glideslope and vertical deviation, transponder and clock, autopilot annunciations, and the TMR/REF, NRST, flight plan, PROC, DIRECT TO and setup windows go, and the INSET, PFD, XPDR, IDENT, TMR/REF and NRST softkeys dim. The attitude, airspeed, altitude, vertical speed and HSI stay, with bearing information, the DME window and ALERTS. RANGE, the joystick, MENU, DIRECT TO, PROC and FPL do nothing then, nor do the FMS knobs, ENT and CLR unless ALERTS or the DME window is open. Everything returns as the attitude recovers. `unusualAttitude(pitch, roll)` gives the test, reading bank the short way round (350 is 10° left).
 
-### G1000 NXi PFD (preview)
+### G1000 NXi skin (preview)
 
 `NxiPfd` (`glass-cockpit-web/nxi`) is the PFD drawn as a Garmin G1000 NXi: the same options, `set()` state and bezel inputs as `GlassPfd`, so a host can swap one for the other. It runs the same behavior (`PfdController`) with the NXi's softkeys (`src/nxi/profile.ts`: Map/HSI, Layout, PFD Opt, More Opts, SVT, Wind, ALT Units, XPDR, Code) and its own art (`src/nxi/`), from the G1000 NXi Pilot's Guide (190-03296-00). Where the NXi works differently from the classic unit it follows the guide: mixed-case labels with on/off bars, the inset or HSI map from Map/HSI > Layout, bearings and wind under PFD Opt, and softkeys going back a level after 45 s. The art is this package's own SVG, not Garmin's.
 
@@ -88,7 +88,9 @@ import { NxiPfd } from "glass-cockpit-web/nxi";
 const pfd = new NxiPfd(document.getElementById("pfd"), { bezel: true, vspeeds: { Vx: 62, Vy: 74 } });
 ```
 
-Not yet: the NXi MFD, synthetic vision, the ADF and DME tuning fields beyond the DME source, reversionary mode's engine strip.
+`NxiMfd` does the same for the MFD on `MfdController`, with the NXi page groups in the guide's order (Map, WPT, Aux, FPL, NRST, CHKLST), its softkeys (`src/nxi/mfd-profile.ts`) and its pages (`src/nxi/mfd-pages/`). Pages the classic MFD has no model for (Nearest Glide, Nearest VRP, VRP Information, Weight and Balance, Maintenance Logs, ADS-B Status, Databases, Taxi Route, the charts, weather and terrain pages) are listed and show No Data.
+
+Not yet: synthetic vision, the ADF and DME tuning fields beyond the DME source, reversionary mode's engine strip, the flight plan's wide view and section headers, and the boxes the guide shows with data this package does not have (approach channel, weather, the flight data logger).
 
 ### Autopilot
 
@@ -310,7 +312,7 @@ Keep the output small for the client: `near` once at build time, and ship only i
 npx serve .
 ```
 
-`index.html?skin=nxi` shows the G1000 NXi PFD in place of the classic one.
+`index.html?skin=nxi` shows the G1000 NXi PFD and MFD in place of the classic ones.
 
 ## Develop
 
