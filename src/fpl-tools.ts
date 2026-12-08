@@ -2,7 +2,7 @@
 // Hold At Waypoint and Hold At Present Position, shared by the MFD page and the PFD window, from the Pilot's Guide's
 // steps (FG1000 has none). Window titles and field names are drawn here, not the trainer's. DOM-free, so it can be
 // tested on its own.
-import { atkOffset, bearingDistance, cancelParallel, closestPointOfFpl, findPoint, holdAtPresentPosition, holdAtWaypoint, isHold, isParallel, parallelTrack, routePoint, vtfEdit } from "./nav.js";
+import { atkOffset, bearingDistance, cancelParallel, closestPointOfFpl, findPoint, holdAtPresentPosition, holdAtWaypoint, isApproach, isHold, isParallel, parallelTrack, routePoint, vtfEdit } from "./nav.js";
 import type { Airport, Hold } from "./nav.js";
 import { deg3, mod } from "./page.js";
 import type { IdEntry } from "./ui.js";
@@ -28,6 +28,15 @@ export function toolEnabled(name: FplToolName, s: ToolState, sel: number | null)
   const legs = s.route.filter((r) => routePoint(r, s.points, s.airports)).length > 1;
   // Not from a hold: its leg has no length to measure along.
   return name === "Create ATK Offset Waypoint" ? legs && sel !== null && sel < s.route.length && !isHold(s.route[sel]) : legs;
+}
+
+/** Why Parallel Track cannot be activated, as the trainer words it, or null when it can. */
+export function parallelUnavailable(s: ToolState, side: "L" | "R", nm: number): string | null {
+  if (parallelTrack(s, side, nm)) return null;
+  if (s.directFrom) return "Not Allowed for Active Leg";
+  const leg = cancelParallel(s.route)[s.activeLeg];
+  if (leg !== undefined && isApproach(leg)) return "Approach Leg Active";
+  return "Invalid Route Geometry";
 }
 
 const isHoldTool = (name: FplToolName) => name === "Hold At Waypoint" || name === "Hold At Present Position";
@@ -113,14 +122,18 @@ export class FplTool {
         { label: "OFFSET", value: `${this.offset > 0 ? "+" : ""}${this.offset}NM`, cur: true },
       ];
     }
+    // The trainer: a status line under the fields; while active the fields are grey and locked.
     const on = s.route.some(isParallel);
+    const why = on ? null : parallelUnavailable(s, this.side, this.nm);
+    const status: ToolRow[] = on ? [{ label: "Parallel Track Active" }] : why ? [{ label: "Parallel Track Unavailable" }, { label: why }] : [];
     return [
       { label: "PARALLEL TRACK", title: true },
-      { label: "DIRECTION", value: this.side === "L" ? "Left" : "Right", cur: this.row === 0 },
-      { label: "DISTANCE", value: `${this.nm}NM`, cur: this.row === 1 },
+      { label: "DIRECTION", value: this.side === "L" ? "LEFT" : "RIGHT", cur: this.row === 0, dim: on },
+      { label: "DISTANCE", value: `${this.nm}NM`, cur: this.row === 1, dim: on },
+      ...status,
       on
         ? { label: "CANCEL PARALLEL TRACK?", cur: this.row === 2 }
-        : { label: "ACTIVATE PARALLEL TRACK?", cur: this.row === 2, dim: !parallelTrack(s, this.side, this.nm) },
+        : { label: "ACTIVATE PARALLEL TRACK?", cur: this.row === 2, dim: !!why },
     ];
   }
 
@@ -151,7 +164,8 @@ export class FplTool {
       // Steps over 0: +1 and -1 are one click apart.
       const k = (this.offset > 0 ? this.offset - 1 : this.offset) + d * (outer ? 10 : 1);
       this.offset = Math.max(-999, Math.min(999, k >= 0 ? k + 1 : k));
-    } else if (outer) this.row = Math.max(0, Math.min(2, this.row + d));
+    } else if (_s.route.some(isParallel)) this.row = 2; // active: only CANCEL PARALLEL TRACK?
+    else if (outer) this.row = Math.max(0, Math.min(2, this.row + d));
     else if (this.row === 0) this.side = this.side === "L" ? "R" : "L";
     else if (this.row === 1) this.nm = Math.max(1, Math.min(99, this.nm + d));
   }

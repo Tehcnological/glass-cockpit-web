@@ -2,7 +2,7 @@
 // the Pilot's Guide steps through them: the small FMS knob picks, ENT moves on and carries it out.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FplTool, toolEnabled } from "../dist/fpl-tools.js";
+import { FplTool, parallelUnavailable, toolEnabled } from "../dist/fpl-tools.js";
 import { atkOffset, parallelTrack } from "../dist/nav.js";
 import { IdEntry } from "../dist/ui.js";
 
@@ -36,6 +36,26 @@ test("parallel track: the activate prompt is dim where it is unavailable, and op
   assert.equal(t.rows(on).at(-1).label, "CANCEL PARALLEL TRACK?");
   assert.ok(t.rows(on).at(-1).cur);
   assert.deepEqual(t.ent(on), { patch: { route: s.route }, close: true });
+});
+
+// The trainer: LEFT/RIGHT, a status line with the reason, and the fields locked while active.
+test("parallel track: status line, reasons, uppercase direction, fields locked while active", () => {
+  const t = tool();
+  t.open("Parallel Track", s);
+  const labels = (st) => t.rows(st).map((r) => r.label);
+  assert.equal(t.rows(s)[1].value, "LEFT");
+  assert.ok(!labels(s).includes("Parallel Track Unavailable"));
+  const dto = { ...s, directFrom: { lat: 0, lon: 0 } };
+  assert.deepEqual(labels(dto).slice(3, 5), ["Parallel Track Unavailable", "Not Allowed for Active Leg"]);
+  assert.equal(parallelUnavailable({ ...s, route: ["A", "B", "B"], activeLeg: 1 }, "L", 1), "Invalid Route Geometry");
+  const apr = { ...s, route: ["A", "B", { ...C, approach: "RNAV (GPS) RWY 36", role: "IF" }, D], activeLeg: 2 };
+  assert.equal(parallelUnavailable(apr, "L", 1), "Approach Leg Active");
+  const on = { ...s, route: parallelTrack(s, "L", 5) };
+  t.open("Parallel Track", on);
+  assert.ok(labels(on).includes("Parallel Track Active"));
+  assert.ok(t.rows(on)[1].dim && t.rows(on)[2].dim, "fields grey");
+  t.fms(on, true, -1);
+  assert.equal(t.row, 2, "the cursor stays on CANCEL PARALLEL TRACK?");
 });
 
 test("closest point of FPL: spell the reference, ENT shows bearing and distance and makes the user waypoint", () => {
