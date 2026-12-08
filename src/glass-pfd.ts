@@ -10,7 +10,7 @@ import EIS from "./svg/eis.js";
 import { EisStrip, engineBack, engineKeys, reversionaryLayout, type EngineMenu } from "./eis.js";
 import type { Engine } from "./glass-mfd.js";
 import { buildDisplay, type DisplayOptions } from "./display.js";
-import { Page, clamp, deg3, matrixAttr, mod, ownMatrix, pad } from "./page.js";
+import { Page, clamp, deg3, matrixAttr, mod, ownMatrix, pad, steady } from "./page.js";
 import { RADIOS, Surround, type RadioFailure, type Radios } from "./surround.js";
 import { adjust, bezelInput, type Input } from "./bezel.js";
 import { DCLTR, drawMap, mapGroup, rangeLabel, stepRange, type Airspace, type LatLon, type MapGeometry, type MapPoint } from "./map.js";
@@ -289,6 +289,7 @@ export class GlassPfd {
     synvis: { PATHWAY: false, "SYN TERR": false, "HRZN HDG": false, APTSIGNS: false } as Record<string, boolean>,
     wind: 0, meters: false, hpa: false, xpdrEdit: null as string | null, fpl: false,
     /** When the code entry last changed; the code VFR goes back to; what a mode key or new code holds on the readout. */
+    /** The heading the lubber line box shows. */ hdgShown: null as number | null,
     xpdrAt: 0, vfrSaved: null as string | null, xpdrHold: { until: 0 } as { until: number; mode?: XpdrMode; code?: string },
     timer: { up: true, running: false, base: 0, since: 0 },
     /** The messages the ALERTS window has shown. */ alertsSeen: [] as string[],
@@ -840,7 +841,8 @@ export class GlassPfd {
     this.p.text("OAT-text", Math.abs(s.oat) < 10 ? `${s.oat.toFixed(1)} °C` : `${Math.trunc(s.oat)} °C`);
     this.p.tf("Rose", { rot: -s.heading });
     this.updateTurnRate(s.turnRate);
-    this.p.text("HDG-text", deg3(s.heading));
+    this.ui.hdgShown = steady(this.ui.hdgShown, s.heading, 0.7);
+    this.p.text("HDG-text", deg3(this.ui.hdgShown));
     this.p.tf("Heading-bug", { rot: s.headingBug });
     this.p.text("SelectedHDG-text", deg3(s.headingBug));
     // The start-up's invalid instruments draw as failures; while aligning the attitude area shows the alignment box instead
