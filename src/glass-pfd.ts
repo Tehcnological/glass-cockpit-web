@@ -26,7 +26,7 @@ import { PfdController, type BrgSource, type CdiSource, type Failure, type PfdCh
 export { unusualAttitude };
 
 export { GlassMfd, type MfdState, type Engine } from "./glass-mfd.js";
-export type { Checklist } from "./mfd-pages.js";
+export type { Checklist } from "./mfd-controller.js";
 export type { MapPoint, Airspace, LatLon } from "./map.js";
 export type { Airport, Runway, Freq, Station, Procedure, ProcLeg } from "./nav.js";
 export { gpsApproved, sequenceLeg, vtfLeg, type Hold } from "./nav.js";
