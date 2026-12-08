@@ -13,6 +13,10 @@ export type NxiKey = Key & { pill?: boolean; value?: string };
 const on = (label: string, act: () => void, lit: boolean): NxiKey => ({ ...k(label, act, lit), pill: true });
 const val = (label: string, value: string, act?: () => void): NxiKey => ({ ...k(label, act), value });
 
+/** The shared engine softkeys in the NXi's mixed case (Engine, Lean, System, Cyl Slct, Assist, RST Fuel, GAL REM keep their capitals). */
+export const nxiCase = (key: Key): Key => ({ ...key, label: /^(ENGINE|LEAN|SYSTEM|ASSIST)$/.test(key.label) ? key.label[0] + key.label.slice(1).toLowerCase()
+  : key.label === "CYL SLCT" ? "Cyl Slct" : key.label === "RST FUEL" ? "RST Fuel" : key.label });
+
 /** Settings only this skin has, kept per controller. */
 export interface NxiUi {
   /** Map/HSI > Layout: no map, the inset map, or the HSI map. */ layout: "off" | "inset" | "hsi";
@@ -43,7 +47,7 @@ const level = (c: PfdController, menu: string, keys: Key[]) => [...keys, ...Arra
 
 function engine(c: PfdController): Key[] {
   const m = c.ui.menu as EngineMenu;
-  return [...engineKeys(m, (to) => () => c.go(to), c.engine), back(c, engineBack(m)), alerts(c)];
+  return [...engineKeys(m, (to) => () => c.go(to), c.engine).map(nxiCase), back(c, engineBack(m)), alerts(c)];
 }
 
 function setLayout(c: PfdController, layout: NxiUi["layout"]) {

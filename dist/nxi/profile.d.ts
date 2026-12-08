@@ -5,6 +5,8 @@ export type NxiKey = Key & {
     pill?: boolean;
     value?: string;
 };
+/** The shared engine softkeys in the NXi's mixed case (Engine, Lean, System, Cyl Slct, Assist, RST Fuel, GAL REM keep their capitals). */
+export declare const nxiCase: (key: Key) => Key;
 /** Settings only this skin has, kept per controller. */
 export interface NxiUi {
     /** Map/HSI > Layout: no map, the inset map, or the HSI map. */ layout: "off" | "inset" | "hsi";

@@ -8,6 +8,9 @@ import { nextBrg } from "../radio.js";
 import { BLANK as blank, dimKey, key as k } from "../ui-model.js";
 const on = (label, act, lit) => ({ ...k(label, act, lit), pill: true });
 const val = (label, value, act) => ({ ...k(label, act), value });
+/** The shared engine softkeys in the NXi's mixed case (Engine, Lean, System, Cyl Slct, Assist, RST Fuel, GAL REM keep their capitals). */
+export const nxiCase = (key) => ({ ...key, label: /^(ENGINE|LEAN|SYSTEM|ASSIST)$/.test(key.label) ? key.label[0] + key.label.slice(1).toLowerCase()
+        : key.label === "CYL SLCT" ? "Cyl Slct" : key.label === "RST FUEL" ? "RST Fuel" : key.label });
 const nxiUis = new WeakMap();
 export function nxiUi(c) {
     let u = nxiUis.get(c);
@@ -29,7 +32,7 @@ const back = (c, menu) => k("Back", () => c.go(PARENTS[menu] ?? "top"));
 const level = (c, menu, keys) => [...keys, ...Array(10 - keys.length).fill(blank), back(c, menu), alerts(c)];
 function engine(c) {
     const m = c.ui.menu;
-    return [...engineKeys(m, (to) => () => c.go(to), c.engine), back(c, engineBack(m)), alerts(c)];
+    return [...engineKeys(m, (to) => () => c.go(to), c.engine).map(nxiCase), back(c, engineBack(m)), alerts(c)];
 }
 function setLayout(c, layout) {
     nxiUi(c).layout = layout;

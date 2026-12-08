@@ -5,6 +5,7 @@ import { engineBack, engineKeys } from "../eis.js";
 import { DCLTR } from "../map.js";
 import { BLANK as blank, dimKey, key as k } from "../ui-model.js";
 import { CLASSIC_MFD } from "../profiles/classic.js";
+import { nxiCase } from "./profile.js";
 const on = (label, act, lit) => ({ ...k(label, act, lit), pill: true });
 const val = (label, value, act) => ({ ...k(label, act), value });
 /** The page titles as the NXi shows them, "Group - Page". */
@@ -38,7 +39,7 @@ function engine(c) {
     const u = c.ui;
     const to = (m) => () => (u.menu = m);
     const m = u.menu;
-    return [...engineKeys(m, to, c.engine), k("Back", to(engineBack(m)))];
+    return [...engineKeys(m, to, c.engine).map(nxiCase), k("Back", to(engineBack(m)))];
 }
 export const NXI_MFD = {
     groups: [

@@ -53,3 +53,13 @@ test("Bearing keys show their source as a value; transponder modes are named as 
   S(3);
   assert.equal(pfd.state.xpdr.mode, "STBY");
 });
+
+test("the engine softkeys read in mixed case in reversionary mode", () => {
+  const { pfd, S, labels } = make();
+  pfd.set({ reversionary: true });
+  assert.equal(labels()[0], "Engine");
+  S(1);
+  assert.deepEqual(labels().slice(0, 3), ["Engine", "Lean", "System"]);
+  S(2);
+  assert.deepEqual(labels().slice(3, 5), ["Cyl Slct", "Assist"]);
+});

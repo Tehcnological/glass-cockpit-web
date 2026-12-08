@@ -7,7 +7,7 @@ import { BLANK as blank, dimKey, key as k, type Key } from "../ui-model.js";
 import type { ProcKind } from "../nav.js";
 import type { MfdController, MfdProfile } from "../mfd-controller.js";
 import { CLASSIC_MFD } from "../profiles/classic.js";
-import type { NxiKey } from "./profile.js";
+import { nxiCase, type NxiKey } from "./profile.js";
 
 const on = (label: string, act: (() => void) | undefined, lit: boolean): NxiKey => ({ ...k(label, act, lit), pill: true });
 const val = (label: string, value: string, act?: () => void): NxiKey => ({ ...k(label, act), value });
@@ -43,7 +43,7 @@ function engine(c: MfdController): Key[] {
   const u = c.ui;
   const to = (m: string) => () => (u.menu = m);
   const m = u.menu as EngineMenu;
-  return [...engineKeys(m, to, c.engine), k("Back", to(engineBack(m)))];
+  return [...engineKeys(m, to, c.engine).map(nxiCase), k("Back", to(engineBack(m)))];
 }
 
 export const NXI_MFD: MfdProfile = {
