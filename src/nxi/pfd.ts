@@ -8,7 +8,8 @@ import { SPEEDS_172S, type PfdOptions } from "../glass-pfd.js";
 import { cdiLabel, dmeText } from "../radio.js";
 import { unusualAttitude } from "../unusual-attitude.js";
 import { firstRow } from "../ui-model.js";
-import { rangeLabel } from "../map.js";
+import { rangeLabel, stepRange, type LatLon } from "../map.js";
+import { panMarkup } from "../pan.js";
 import { drawPfd, type PfdDraw, type BearingDraw } from "./pfd-draw.js";
 import { drawNxiMap, mapIndicators } from "./map-draw.js";
 import { eisStrip, engineDraw } from "./mfd-draw.js";
@@ -46,7 +47,8 @@ export class NxiPfd {
     this.svg = svg;
     this.tag = `nxi-p${++units}-`;
     // Plain text is white and the "dg" digits semi-bold, as the art expects.
-    screen.insertAdjacentHTML("beforeend", `<style>.gcw-screen text{fill:#ffffff}.gcw-screen text.dg{font-weight:600}</style><defs>${this.scope(DEFS)}</defs><g></g>`);
+    screen.classList.add("nxi-screen");
+    screen.insertAdjacentHTML("beforeend", `<style>.nxi-screen text:not([fill]){fill:#ffffff}.nxi-screen text.dg{font-weight:600}</style><defs>${this.scope(DEFS)}</defs><g></g>`);
     this.layer = screen.lastElementChild as SVGGElement;
     this.c = new PfdController({
       draw: () => this.draw(), onChange: (p: PfdChange) => this.options.onChange?.(p), onInput: (i) => this.options.onInput?.(i),
@@ -76,6 +78,11 @@ export class NxiPfd {
 
   input(i: Input): void {
     this.c.input(i);
+    // The controller ranges the inset map only; the HSI map takes RANGE the same way here.
+    if (i.control === "RANGE" && nxiUi(this.c).layout === "hsi" && !this.c.ua) {
+      this.c.ui.insetRange = stepRange(this.c.ui.insetRange, i.value);
+      this.draw();
+    }
     // Softkeys go back a level after 45 s with no input (PDF 40); the transponder levels go to the top (PDF 143).
     clearTimeout(this.idle);
     this.idle = setTimeout(() => {
@@ -142,6 +149,9 @@ export class NxiPfd {
         dtk: leg ? deg3(leg.brg) : "___°", dis: leg ? `${leg.dis.toFixed(1)}NM` : "__._NM", brg: leg ? deg3(leg.brg) : "___°", gs: s.groundspeed === undefined ? "___KT" : `${Math.round(s.groundspeed)}KT`, ...(s.track === undefined ? { trk: "___°" } : {}),
         lat: ua ? "" : field(afcs?.lateralActive), latArm: ua ? "" : field(afcs?.lateralArmed), ap: field(afcs?.status),
         vert: ua ? "" : field(afcs?.verticalActive), vertArm: ua ? "" : field(afcs?.verticalArmed),
+        // The shared AFCS's colors: a disconnect's AP yellow or red, an armed mode white. shortcut: no flashing yet.
+        inks: afcs ? { lat: AFCS_INK[afcs.lateralActive.color], latArm: AFCS_INK[afcs.lateralArmed.color], ap: AFCS_INK[afcs.status.color],
+          vert: AFCS_INK[afcs.verticalActive.color], vertArm: AFCS_INK[afcs.verticalArmed.color] } : undefined,
       },
       oat: Math.round(s.oat),
       xpdr: { code: x.code, mode: x.mode, fill: x.white ? "#ffffff" : GREEN, entry: u.xpdrEdit },
@@ -154,7 +164,8 @@ export class NxiPfd {
       fail: { ias: failed.airspeed, alt: failed.altitude, vsi: failed.vsi, hdg: failed.heading },
       dme: u.dme ? { src: u.dmeSource, freq: radios[u.dmeSource === "NAV1" ? "nav1" : "nav2"].active.toFixed(2), dis: dmeText(s.bearings[u.dmeSource]).replace("NM", "") } : null,
       // Option 1 (PDF 91): the arrow points where the wind blows, relative to the nose.
-      wind: u.wind && s.wind ? { rel: Math.round(s.wind.direction + 180 - s.heading - s.magVar), spd: Math.round(s.wind.speed), dir: s.wind.direction } : null,
+      wind: u.wind && s.wind ? windDraw(u.wind, s.wind, s.heading + s.magVar) : null,
+      meters: u.meters ? { alt: Math.round(s.alt * 0.3048), sel: s.selectedAlt === null ? null : Math.round(s.selectedAlt * 0.3048) } : null,
       popups: [],
     };
     const v = c.insetView();
@@ -162,7 +173,11 @@ export class NxiPfd {
     const rev = s.reversionary;
     if (rev) { draw.oatX = 150; draw.extra = eisStrip(engineDraw(s.engine), "normal"); }
     const slot = rev ? { x: 720, y: 488, w: 300, h: 190 } : { x: 2, y: 482, w: 236, h: 195 };
-    if (n.layout === "inset" && v.on) draw.inset = { ...slot, body: this.map(s, v.range, v.dcltr, { ...slot, cx: slot.x + slot.w / 2, cy: slot.y + slot.h / 2, px: slot.h / 2 }) };
+    if (n.layout === "inset" && v.on) {
+      // Pan mode (joystick push): the map moves under the pointer, with its info bar (as the classic inset).
+      const geo = { ...slot, cx: slot.x + slot.w / 2, cy: slot.y + slot.h / 2, px: slot.h / 2 };
+      draw.inset = { ...slot, body: this.map(s, v.range, v.dcltr, geo, "NORTH UP", v.pan?.center) + (v.pan && v.info ? panMarkup(v.pan, v.info, geo, 12) : "") };
+    }
     if (n.layout === "hsi" && !ua) draw.hsiMap = { body: this.map(s, v.range, v.dcltr, { x: 286, y: 460, w: 350, h: 350, cx: 461, cy: 637, px: 175 }, "HDG UP"), range: rangeParts(v.range) };
     const w = c.windowView(), f = c.fplView();
     const popup = w ? this.windowPopup(w) : f ? this.fplPopup(f) : null;
@@ -172,8 +187,8 @@ export class NxiPfd {
     return draw;
   }
 
-  private map(s: PfdState, range: number, dcltr: number, m: { x: number; y: number; w: number; h: number; cx: number; cy: number; px: number }, orientation: "NORTH UP" | "HDG UP" = "NORTH UP") {
-    const md = { ...s, range, orientation };
+  private map(s: PfdState, range: number, dcltr: number, m: { x: number; y: number; w: number; h: number; cx: number; cy: number; px: number }, orientation: "NORTH UP" | "HDG UP" = "NORTH UP", center?: LatLon) {
+    const md = { ...s, range, orientation, center };
     return drawNxiMap(md, m, dcltr) + (orientation === "NORTH UP" ? mapIndicators(md, m, rangeParts(range), false) : "");
   }
 
@@ -284,6 +299,12 @@ export class NxiPfd {
           : t(X + 155, 600, "No Alerts", 16, NEAR_WHITE, "middle") };
     }
   }
+}
+
+/** The wind box's values for option `opt` from the wind (true, from) and the true heading. A calm holds the arrows still. */
+export function windDraw(opt: number, w: { direction: number; speed: number }, trueHdg: number) {
+  const a = w.speed < 1 ? 0 : ((w.direction - trueHdg) * Math.PI) / 180;
+  return { opt, rel: Math.round(w.speed < 1 ? 180 : w.direction + 180 - trueHdg), spd: Math.round(w.speed), dir: w.direction, head: w.speed * Math.cos(a), cross: w.speed * Math.sin(a) };
 }
 
 /** The map range as the range box shows it: number and unit. */

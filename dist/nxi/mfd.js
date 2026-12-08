@@ -5,6 +5,7 @@ import { buildDisplay } from "../display.js";
 import { bezelInput } from "../bezel.js";
 import { MfdController } from "../mfd-controller.js";
 import { dataBar as dataField } from "../aux-pages.js";
+import { eisView, leanMarkup, systemMarkup } from "../eis.js";
 import { DEFS, t, NEAR_WHITE } from "./kit.js";
 import { MFD_DEFS, drawMfd, engineDraw, pageGroupWindow } from "./mfd-draw.js";
 import { NXI_MFD, NXI_TITLES, NXI_PAGE_NAMES, NXI_OPTIONAL } from "./mfd-profile.js";
@@ -34,7 +35,8 @@ export class NxiMfd {
         const { svg, screen } = buildDisplay(container, [], "Multi-function display", options);
         this.svg = svg;
         this.tag = `nxi-m${++units}-`;
-        screen.insertAdjacentHTML("beforeend", `<style>.gcw-screen text{fill:#ffffff}.gcw-screen text.dg{font-weight:600}</style><defs>${this.scope(DEFS + MFD_DEFS)}</defs><g></g>`);
+        screen.classList.add("nxi-screen");
+        screen.insertAdjacentHTML("beforeend", `<style>.nxi-screen text:not([fill]){fill:#ffffff}.nxi-screen text.dg{font-weight:600}</style><defs>${this.scope(DEFS + MFD_DEFS)}</defs><g></g>`);
         this.layer = screen.lastElementChild;
         this.c = new MfdController({
             draw: () => this.draw(), onChange: (p) => this.options.onChange?.(p), onInput: (i) => this.options.onInput?.(i),
@@ -92,7 +94,8 @@ export class NxiMfd {
                 cdi: s.cdiSource === "NAV1" ? 1 : s.cdiSource === "NAV2" ? 2 : 0, tune: u.sel.nav },
             com: { act: [r.com1.active.toFixed(3), r.com2.active.toFixed(3)], stby: [r.com1.standby.toFixed(3), r.com2.standby.toFixed(3)], tune: u.sel.com },
             fields, title: nxiTitle(page) ?? nxiTitle(base) ?? page.title,
-            engine, eis: "normal",
+            // Engine > Lean and System (and its GAL REM level) show their pages in the strip, worked out by the shared engine calculator.
+            engine, eis: "normal", eisBand: eisView(u.menu) === "lean" ? leanMarkup(e, c.engine.lean) : eisView(u.menu) === "system" ? systemMarkup(e, c.engine.fuel, u.menu === "galrem") : undefined,
             page: draw ? draw(c, base) : noData(),
             popups,
             softkeys: c.softkeys().map((k) => {

@@ -74,9 +74,11 @@ export interface StatusDraw {
     vertRef?: [string, string] | null;
     vertArm: string;
     posInk?: string;
+    /** Colors of the autopilot fields when not the usual (a disconnect's yellow or red AP, an amber mode). */
+    inks?: Partial<Record<"lat" | "latArm" | "ap" | "vert" | "vertArm", string>>;
 }
 /** PFD center status bar. Top row: the leg's DTK, DIS, BRG, then TRK and GS. Bottom row: lateral armed and active, AP, vertical active with its reference, vertical armed (PDF 393). */
-export declare const statusBar: ({ dtk, dis, brg, trk, gs, lat, latArm, ap, vert, vertRef, vertArm, posInk }: StatusDraw) => string;
+export declare const statusBar: ({ dtk, dis, brg, trk, gs, lat, latArm, ap, vert, vertRef, vertArm, posInk, inks }: StatusDraw) => string;
 /** HDG/CRS style data field: 85 x 25 box, black at 50%, label 14 white, value 18 right aligned. */
 export declare const dataBox: (x: number, y: number, label: string, value: string, fill?: string) => string;
 /** Bottom strip background: y 680 to 735, notched about (461, 573) around the compass rose. */

@@ -63,13 +63,19 @@ export const fuelQty = (x, y, [l, r], gg = GAUGES_172S.fuel) => {
         t(x + 75, yB + 42, round(l + r), 18, bandInk(Math.min(l, r), gg.bands), "middle");
     return m;
 };
-/** The engine strip, x 0 to 150. "engine": the EIS - Engine page's form, electrical moved to the page. */
-export const eisStrip = (e, mode = "normal", gg = GAUGES_172S) => {
+/**
+ * The engine strip, x 0 to 150. "engine": the EIS - Engine page's form, electrical moved to the page. `band`: markup
+ * (the Lean or System page's) in place of the bar gauges, under the dials.
+ */
+export const eisStrip = (e, mode = "normal", gg = GAUGES_172S, band) => {
     const sep = (y) => `<path d="M4 ${y}H146" stroke="${LINE_GRAY}"/>`;
     let m = `<rect x="0" y="55" width="150" height="680" fill="#000000"/><path d="M149.5 55V735" stroke="${LINE_GRAY}"/>`;
     if (mode === "engine") {
         m += dial(0, 63, gg.rpm, e.rpm) + dial(0, 163, gg.egt, e.egt) +
             bar(0, 282, gg.ffl, e.fuelFlow) + bar(0, 350, gg.oilPsi, e.oilPsi) + bar(0, 418, gg.oilF, e.oilF) + sep(487) + fuelQty(0, 531, e.fuel, gg.fuel);
+    }
+    else if (band !== undefined) {
+        m += dial(0, 63, gg.rpm, e.rpm) + band;
     }
     else {
         m += dial(0, 63, gg.rpm, e.rpm) + dial(0, 166, gg.egt, e.egt) +
@@ -160,7 +166,7 @@ export const dataBar = (fields, title, barW = 255) => {
 /** The MFD's screen markup (the caller supplies the <svg> and DEFS + MFD_DEFS). */
 export function drawMfd(s) {
     return `<rect x="150" y="0" width="${W - 150}" height="735" fill="#000000"/>` + s.page +
-        (s.eis === "none" ? "" : eisStrip(s.engine, s.eis)) +
+        (s.eis === "none" ? "" : eisStrip(s.engine, s.eis, GAUGES_172S, s.eisBand)) +
         dataBar(s.fields, s.title) + navBar({ ...s.nav, w: 255 }) + comBar({ ...s.com, w: 255 }) +
         s.popups.join("") + softkeyBar(s.softkeys);
 }

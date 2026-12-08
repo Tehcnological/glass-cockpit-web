@@ -1,7 +1,7 @@
 import { SETUP_GROUPS } from "../../map-setup.js";
 import { CYAN, NEAR_WHITE, LGRAY, DIS_GRAY, W, t, hiText, button, mfdWindow, groupBox, deg3 } from "../kit.js";
 import { pageMenu, mapSettings } from "../mfd-draw.js";
-import { esc } from "./page.js";
+import { esc, submenuBox } from "./page.js";
 import { symbol } from "../map-draw.js";
 const title = (s) => s.split(" ").map((w) => (/^(VOR|NDB|GPS|FPL)$/.test(w) ? w : w[0] + w.slice(1).toLowerCase())).join(" ");
 export const WINDOWS = {
@@ -28,8 +28,7 @@ export const WINDOWS = {
                 t(L, 266, "CRS", 16, LGRAY) + t(L + 60, 266, v.crs === null ? "___°" : deg3(v.crs), 20, CYAN) });
         body += button(x + 110, 316, 100, 30, "Activate?", { cursor: v.crsr && v.onActivate, size: 18 });
         if (v.sub.open)
-            body += groupBox({ x: x + 10, y: 370, w: 300, h: 26 + v.sub.items.length * 24, title: ["FPL", "NRST", "Recent", "User", "Airway"][v.sub.type] ?? "",
-                body: v.sub.items.map((it, i) => i === v.sub.sel ? hiText(L, 400 + i * 24, esc(String(it)), 18) : t(L, 400 + i * 24, esc(String(it)), 18, CYAN)).join("") });
+            body += submenuBox(x + 10, 370, 300, { ...v.sub, items: v.sub.items.map(String) });
         return mfdWindow({ title: "Direct To", h: 400, body });
     },
     // The Procedures window (PDF 252): its options, unusable ones subdued; NOT APPROVED FOR GPS asks Yes or No.

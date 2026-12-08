@@ -194,7 +194,8 @@ export function drawPfd(s) {
         for (let b = 0; b < 360; b += 5)
             ticks += ray(RX, HY, RIM, RIM - (b % 10 === 0 ? 14 : 8), b);
         rose += `<path d="${ticks}" stroke="#ffffff" stroke-width="2"/>`;
-        for (let b = 0; b < 360; b += 30) {
+        // A heading failure blanks the labels; the ticks stay.
+        for (let b = 0; b < 360 && !F.hdg; b += 30) {
             const card = { 0: "N", 90: "E", 180: "S", 270: "W" }[b];
             rose += `<text x="${RX}" y="${HY - RIM + (card ? 36 : 30)}" font-size="${card ? 25 : 19}" text-anchor="middle" transform="rotate(${b} ${RX} ${HY})">${card ?? b / 10}</text>`;
         }
@@ -253,10 +254,19 @@ export function drawPfd(s) {
             t(x + 3, 650, s.dme.freq, 18, CYAN) + valUnit(x + 3, 672, s.dme.dis, 18, " NM", 14, "#ffffff", "start"));
     }
     // Wind, option 1 (PDF 91): arrow turned to the wind relative to the nose, speed, true direction.
-    if (s.wind)
-        m += g("wind", `<rect x="245" y="446" width="85" height="60" rx="5" fill="#000000" fill-opacity=".5"/>` +
-            `<path transform="rotate(${s.wind.rel} 262 470)" d="M262 456V484M256 462L262 456L268 462" fill="none" stroke="#ffffff" stroke-width="2.5"/>` +
-            t(304, 477, s.wind.spd, 20, "#ffffff", "middle") + t(287.5, 500, deg3(s.wind.dir), 18, "#ffffff", "middle"));
+    if (s.wind) {
+        const w = s.wind, arrow = (x, y, rot) => `<path transform="rotate(${rot} ${x} ${y})" d="M${x} ${y - 12}V${y + 12}M${x - 6} ${y - 6}L${x} ${y - 12}L${x + 6} ${y - 6}" fill="none" stroke="#ffffff" stroke-width="2.5"/>`;
+        // The arrows point the way the wind blows: a crosswind from the right points left, a headwind down.
+        const body = w.opt === 2 ? arrow(265, 476, w.cross >= 0 ? -90 : 90) + t(305, 483, Math.abs(Math.round(w.cross)), 20, "#ffffff", "middle")
+            : w.opt === 3 ? arrow(262, 466, w.head >= 0 ? 180 : 0) + t(290, 473, Math.abs(Math.round(w.head)), 18, "#ffffff", "middle") +
+                arrow(262, 492, w.cross >= 0 ? -90 : 90) + t(290, 499, Math.abs(Math.round(w.cross)), 18, "#ffffff", "middle")
+                : arrow(262, 470, w.rel) + t(304, 477, w.spd, 20, "#ffffff", "middle") + t(287.5, 500, deg3(w.dir), 18, "#ffffff", "middle");
+        m += g("wind", `<rect x="245" y="446" width="85" height="60" rx="5" fill="#000000" fill-opacity=".5"/>` + body);
+    }
+    // Metric altitudes (ALT Units > Meters): the selected altitude under its box, the altitude under the readout.
+    if (s.meters && !F.alt)
+        m += g("meters", (s.meters.sel !== null ? `<rect x="700" y="110" width="110" height="20" fill="#000000" stroke="#606060"/>` + valUnit(805, 126, s.meters.sel, 17, "M", 13, CYAN, "end", "dg") : "") +
+            `<rect x="713" y="318" width="92" height="20" fill="#000000" stroke="#606060"/>` + valUnit(800, 334, s.meters.alt, 17, "M", 13, "#ffffff", "end", "dg"));
     // Bottom strip, straight across in the HSI map layout (PDF 79).
     m += s.hsiMap ? g("strip", `<path d="M0 680H${W}V735H0Z" fill="url(#nxi-strip)"/>`) : strip();
     // Bearing info on the strip: distance above, bearing, ident and source below, beside the rose.
@@ -290,6 +300,7 @@ export function drawPfd(s) {
 function hsiMapLayout(s) {
     const RX = 461, MY = 635, MR = 175, HDG = s.hdg, CRS = s.cdi.crs, map = s.hsiMap;
     const rot = (b) => `transform="rotate(${b - HDG} ${RX} ${MY})"`, ink = gpsInk(s.cdi.src);
+    const hdgFail = !!s.fail?.hdg;
     let m = g("hsi-map", `<defs><clipPath id="nxi-clip-hsimap"><circle cx="${RX}" cy="${MY}" r="${MR}"/></clipPath>` +
         `<radialGradient id="nxi-hsimap-ring" cx="${RX}" cy="${MY}" r="${MR}" gradientUnits="userSpaceOnUse"><stop offset=".8" stop-opacity="0"/><stop offset="1" stop-opacity=".75"/></radialGradient></defs>` +
         `<g clip-path="url(#nxi-clip-hsimap)"><circle cx="${RX}" cy="${MY}" r="${MR}" fill="#000000"/>${map.body ?? ""}</g>` +
@@ -301,18 +312,20 @@ function hsiMapLayout(s) {
         const card = { 0: "N", 90: "E", 180: "S", 270: "W" }[b];
         labels += `<text x="${RX}" y="${MY - MR + (card ? 36 : 30)}" font-size="${card ? 25 : 19}" text-anchor="middle" transform="rotate(${b} ${RX} ${MY})" style="fill:#ffffff;stroke:#000000;stroke-width:3;paint-order:stroke">${card ?? b / 10}</text>`;
     }
-    m += g("rose", `<g ${rot(0)}><path d="${ticks}" stroke="#ffffff" stroke-width="2"/>${labels}</g>`);
+    m += g("rose", `<g ${rot(0)}><path d="${ticks}" stroke="#ffffff" stroke-width="2"/>${hdgFail ? "" : labels}</g>`);
     m += g("course-needle", `<path ${rot(CRS)} d="M${RX} ${MY - 158}L${RX + 10} ${MY - 140}H${RX + 2}V${MY + 158}H${RX - 2}V${MY - 140}H${RX - 10}Z" fill="${ink}" stroke="#000000" stroke-linejoin="round"/>`);
     m += g("map-aircraft", mapAircraft(RX, MY + 2));
-    m += g("track-bug", `<path ${rot(s.trk)} d="M${RX} ${MY - MR - 9}L${RX + 4} ${MY - MR}V${MY - MR + 2}L${RX} ${MY - MR + 11}L${RX - 4} ${MY - MR + 2}V${MY - MR}Z" fill="${MAG}" stroke="#000000"/>`);
-    m += g("heading-bug", `<path ${rot(s.selHdg)} d="M${RX} ${MY - MR + 13}L${RX + 4} ${MY - MR + 4}H${RX + 11}V${MY - MR + 16}H${RX - 11}V${MY - MR + 4}H${RX - 4}Z" fill="${CYAN}" stroke="#000000"/>`);
+    if (!hdgFail)
+        m += g("track-bug", `<path ${rot(s.trk)} d="M${RX} ${MY - MR - 9}L${RX + 4} ${MY - MR}V${MY - MR + 2}L${RX} ${MY - MR + 11}L${RX - 4} ${MY - MR + 2}V${MY - MR}Z" fill="${MAG}" stroke="#000000"/>`);
+    if (!hdgFail)
+        m += g("heading-bug", `<path ${rot(s.selHdg)} d="M${RX} ${MY - MR + 13}L${RX + 4} ${MY - MR + 4}H${RX + 11}V${MY - MR + 16}H${RX - 11}V${MY - MR + 4}H${RX - 4}Z" fill="${CYAN}" stroke="#000000"/>`);
     m += g("rose-marks", `<path d="${[-90, -45, 45, 90].map((b) => ray(RX, MY, MR + 5, MR + 20, b)).join("")}" stroke="#ffffff" stroke-width="3"/>`);
     const TURN = Math.max(-24, Math.min(24, s.turn));
     m += g("turn-rate", `<path d="${sector(RX, MY, MR, MR + 25, -22, 22)}" fill="#000000" fill-opacity=".3"/>` +
         `<path d="${[-18, -9, 9, 18].map((b) => ray(RX, MY, MR + 2, MR + 17, b)).join("")}" stroke="#ffffff" stroke-width="2"/>` +
         (TURN ? `<path d="${sector(RX, MY, MR, MR + 6, Math.min(0, TURN), Math.max(0, TURN))}" fill="${MAG}" stroke="#000000" stroke-width=".5"/>` : ""));
     m += g("lubber", `<path d="M${RX - 8} ${MY - MR - 12}H${RX + 8}L${RX} ${MY - MR + 8}Z" fill="#ffffff" stroke="#808080" stroke-width=".5"/>`);
-    m += g("heading-box", `<rect x="418.5" y="415" width="85" height="35" rx="3" fill="#000000" stroke="#ffffff"/>` + t(RX, 443, deg3(HDG), 30, "#ffffff", "middle", "dg"));
+    m += g("heading-box", `<rect x="418.5" y="415" width="85" height="35" rx="3" fill="#000000" stroke="#ffffff"/>` + (hdgFail ? failX(418.5, 415, 85, 35) : t(RX, 443, deg3(HDG), 30, "#ffffff", "middle", "dg")));
     m += g("hdg-box", dataBox(285, 415, "HDG", deg3(s.selHdg)));
     const dx = +(RX + s.cdi.dev * 70 / 64).toFixed(1);
     m += g("cdi-strip", `<rect x="${RX - 92.5}" y="385" width="185" height="25" fill="#000000" fill-opacity=".5" stroke="#808080"/>` +

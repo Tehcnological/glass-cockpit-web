@@ -5,7 +5,7 @@ import { CYAN, MAG, GREEN, NEAR_WHITE, LGRAY, DIS_GRAY, PANEL_GRAY, FRAME_GRAY, 
 import { drawNxiMap, mapIndicators, symbol } from "../map-draw.js";
 import { MAP_PARTIAL, pageMap, rangeParts } from "./map.js";
 import { WINDOWS } from "./windows.js";
-import { AREA, esc } from "./page.js";
+import { AREA, esc, submenuBox } from "./page.js";
 /** A map of its own in `m` (a box or window's), centered on `center`, with a procedure to preview. */
 export function boxMap(c, id, m, center, preview) {
     const md = { ...c.state, center, preview, airways: c.airways(), trackVector: 0 }, [r, u] = rangeParts(c.state.range);
@@ -186,8 +186,7 @@ export const FPL_WINDOWS = {
                 t(R, 572, p ? latLon(p.lat, "N", "S") : "", 18, NEAR_WHITE, "end") + t(R, 600, p ? latLon(p.lon, "E", "W") : "", 18, NEAR_WHITE, "end") });
         body += t(X + BW / 2, 646, 'Press "ENT" to accept', 18, NEAR_WHITE, "middle");
         if (v.sub.open)
-            body += groupBox({ x: X, y: 230, w: BW, h: 26 + Math.max(1, v.sub.items.length) * 24, title: ["FPL", "NRST", "Recent", "User", "Airway"][v.sub.type] ?? "",
-                body: v.sub.items.map((it, i) => (v.sub.onList && i === v.sub.sel ? hiText(L, 260 + i * 24, esc(it), 18) : t(L, 260 + i * 24, esc(it), 18, CYAN))).join("") });
+            body += submenuBox(X, 230, BW, v.sub);
         return mfdWindow({ title: "Waypoint Information", x: 730, y: 59, w: 290, h: 614, body });
     },
     // The flight plan's tool window (Closest Point of FPL, Parallel Track, ATK offset, holds) and its questions (Activate

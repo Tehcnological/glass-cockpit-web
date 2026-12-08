@@ -36,6 +36,7 @@ export declare class NxiMfd {
         title: string;
         engine: import("./mfd-draw.js").EngineDraw;
         eis: "normal";
+        eisBand: string | undefined;
         page: string;
         popups: string[];
         softkeys: SoftkeyDraw[];

@@ -29,3 +29,15 @@ export declare class NxiPfd {
     private fplPopup;
     private windowPopup;
 }
+/** The wind box's values for option `opt` from the wind (true, from) and the true heading. A calm holds the arrows still. */
+export declare function windDraw(opt: number, w: {
+    direction: number;
+    speed: number;
+}, trueHdg: number): {
+    opt: number;
+    rel: number;
+    spd: number;
+    dir: number;
+    head: number;
+    cross: number;
+};

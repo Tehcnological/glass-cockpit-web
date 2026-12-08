@@ -31,3 +31,10 @@ export declare function freqsBox(y: number, h: number, rows: number, freqs: {
     FreqLabel: string;
     Freq: string;
 }[], sel: number, cursor: boolean): string;
+/** The waypoint submenu (Direct To, Waypoint Information): its list in a box, `rows` at a time, scrolled to the selection. */
+export declare function submenuBox(x: number, y: number, w: number, sub: {
+    type: number;
+    onList: boolean;
+    items: string[];
+    sel: number;
+}, rows?: number): string;

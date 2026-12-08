@@ -73,3 +73,20 @@ test("the MFD frame draws balanced markup with the engine strip and page group w
   assert.match(m, />38</); // fuel total
   assert.match(m, /fill:#404040" text-anchor="start">IFR\/VFR Charts</); // an option the aircraft lacks
 });
+
+test("review fixes: AFCS colors, HSI map heading failure, wind options, meters", async () => {
+  const { windDraw } = await import("../dist/nxi/pfd.js");
+  // A disconnect's AP keeps its color.
+  const ap = drawPfd({ ...PFD, status: { ...PFD.status, ap: "AP", inks: { ap: "#ffff00" } } });
+  assert.match(ap, /fill:#ffff00" text-anchor="middle">AP</);
+  // HSI map with a failed heading: no bugs, the heading box flagged.
+  const hsi = drawPfd({ ...PFD, hsiMap: { body: "" }, fail: { hdg: true } });
+  assert.ok(balanced(hsi));
+  assert.doesNotMatch(hsi, /data-nxi="heading-bug"|data-nxi="track-bug"/);
+  // Wind from the right at 10 kt on a north heading: all crosswind.
+  const w = windDraw(3, { direction: 90, speed: 10 }, 0);
+  assert.ok(Math.abs(w.cross - 10) < 1e-9 && Math.abs(w.head) < 1e-9);
+  for (const opt of [1, 2, 3]) assert.ok(balanced(drawPfd({ ...PFD, wind: windDraw(opt, { direction: 330, speed: 12 }, 0) })));
+  const m = drawPfd({ ...PFD, meters: { alt: 1067, sel: 1128 } });
+  assert.match(m, />1128<\/tspan><tspan font-size="13">M</);
+});

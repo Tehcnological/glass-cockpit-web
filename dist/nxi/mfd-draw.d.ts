@@ -37,8 +37,11 @@ export declare const bar: (x: number, y: number, gg: Gauge, value: number, w?: n
 export declare const textRow: (x: number, y: number, label: string, value: string, ink?: string, w?: number) => string;
 /** Fuel quantity, twin vertical scales, about 170 tall below the FUEL QTY baseline y. */
 export declare const fuelQty: (x: number, y: number, [l, r]: [number, number], gg?: Gauge) => string;
-/** The engine strip, x 0 to 150. "engine": the EIS - Engine page's form, electrical moved to the page. */
-export declare const eisStrip: (e: EngineDraw, mode?: "normal" | "engine", gg?: Record<string, Gauge>) => string;
+/**
+ * The engine strip, x 0 to 150. "engine": the EIS - Engine page's form, electrical moved to the page. `band`: markup
+ * (the Lean or System page's) in place of the bar gauges, under the dials.
+ */
+export declare const eisStrip: (e: EngineDraw, mode?: "normal" | "engine", gg?: Record<string, Gauge>, band?: string) => string;
 /** Cylinder bars (EGT, CHT on the EIS - Engine page): scale at the left, values staggered above, the selected cylinder's number boxed. */
 export declare const cylinders: ({ x, y, w, h, min, max, step, values, sel, bands, redline }: {
     x: number;
@@ -92,6 +95,7 @@ export interface MfdDraw {
     title: string;
     engine: EngineDraw;
     eis: "normal" | "engine" | "none";
+    /** The Lean or System page's markup in the strip, in place of its gauges. */ eisBand?: string;
     /** The page's markup, drawn first; it clips itself. */ page: string;
     /** Windows over the page and bars: page menu, Direct To, page group window. */ popups: string[];
     softkeys: SoftkeyDraw[];

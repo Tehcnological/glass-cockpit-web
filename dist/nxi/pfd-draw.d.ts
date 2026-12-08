@@ -104,10 +104,21 @@ export interface PfdDraw {
         freq: string;
         dis: string;
     } | null;
+    /**
+     * Wind (PDF 91), by option: 1 an arrow relative to the nose with speed and true direction, 2 the crosswind arrow and
+     * speed, 3 headwind and crosswind arrows with their speeds. `head` + is a headwind, `cross` + from the right, knots.
+     */
     wind?: {
+        opt: number;
         rel: number;
         spd: N;
         dir: number;
+        head: number;
+        cross: number;
+    } | null;
+    /** Meters (ALT Units): the altitude and selected altitude in meters. */ meters?: {
+        alt: number;
+        sel: number | null;
     } | null;
     popups: PopupDraw[];
     /** Markup over the display, under the top bars and softkeys. */ extra?: string;

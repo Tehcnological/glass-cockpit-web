@@ -130,9 +130,11 @@ export const comBar = ({ act, stby, tune = 1, w = 249 }: ComBarDraw) =>
 export interface StatusDraw {
   dtk: string; dis: string; brg: string; trk: string; gs: string;
   lat: string; latArm: string; ap: string; vert: string; vertRef?: [string, string] | null; vertArm: string; posInk?: string;
+  /** Colors of the autopilot fields when not the usual (a disconnect's yellow or red AP, an amber mode). */
+  inks?: Partial<Record<"lat" | "latArm" | "ap" | "vert" | "vertArm", string>>;
 }
 /** PFD center status bar. Top row: the leg's DTK, DIS, BRG, then TRK and GS. Bottom row: lateral armed and active, AP, vertical active with its reference, vertical armed (PDF 393). */
-export const statusBar = ({ dtk, dis, brg, trk, gs, lat, latArm, ap, vert, vertRef, vertArm, posInk = MAG }: StatusDraw) =>
+export const statusBar = ({ dtk, dis, brg, trk, gs, lat, latArm, ap, vert, vertRef, vertArm, posInk = MAG, inks = {} }: StatusDraw) =>
   g("status-bar",
     `<path d="M259 0V45A10 10 0 0 0 269 55H754A10 10 0 0 0 764 45V0Z" fill="url(#nxi-bar)" stroke="#808080"/>` +
     `<path d="M259 27H764" stroke="#808080" stroke-width="2"/>` + vline(544, 0, 27, 2) +
@@ -141,10 +143,10 @@ export const statusBar = ({ dtk, dis, brg, trk, gs, lat, latArm, ap, vert, vertR
     t(456, 21, "BRG", 14, LGRAY) + t(536, 22, brg, 20, posInk, "end") +
     t(554, 21, "TRK", 14, LGRAY) + t(640, 22, trk, 20, LGRAY, "end") +
     t(656, 21, "GS", 14, LGRAY) + t(756, 22, gs, 20, LGRAY, "end") +
-    t(266, 50, latArm, 20, NEAR_WHITE) + t(324, 51, lat, 24, GREEN) + vline(399, 30, 53) +
-    t(434, 51, ap, 24, GREEN, "middle") + vline(469, 30, 53) +
-    t(478, 51, vert, 24, GREEN) + (vertRef ? valUnit(590, 50, vertRef[0], 20, vertRef[1], 14, GREEN) : "") +
-    vline(600, 30, 53) + t(612, 50, vertArm, 20, NEAR_WHITE));
+    t(266, 50, latArm, 20, inks.latArm ?? NEAR_WHITE) + t(324, 51, lat, 24, inks.lat ?? GREEN) + vline(399, 30, 53) +
+    t(434, 51, ap, 24, inks.ap ?? GREEN, "middle") + vline(469, 30, 53) +
+    t(478, 51, vert, 24, inks.vert ?? GREEN) + (vertRef ? valUnit(590, 50, vertRef[0], 20, vertRef[1], 14, inks.vert ?? GREEN) : "") +
+    vline(600, 30, 53) + t(612, 50, vertArm, 20, inks.vertArm ?? NEAR_WHITE));
 
 /** HDG/CRS style data field: 85 x 25 box, black at 50%, label 14 white, value 18 right aligned. */
 export const dataBox = (x: number, y: number, label: string, value: string, fill = CYAN) =>

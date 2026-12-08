@@ -48,3 +48,10 @@ export function freqsBox(y, h, rows, freqs, sel, cursor) {
         m += scrollBar(PX + PW - 5, y + 8, y + h - 6, top / freqs.length, (top + rows) / freqs.length);
     return pbox(y, h, "Frequencies", m);
 }
+/** The waypoint submenu (Direct To, Waypoint Information): its list in a box, `rows` at a time, scrolled to the selection. */
+export function submenuBox(x, y, w, sub, rows = 8) {
+    const top = firstRow(sub.sel, sub.items.length, rows), shown = sub.items.slice(top, top + rows), L = x + 4;
+    return groupBox({ x, y, w, h: 26 + Math.max(1, shown.length) * 24, title: ["FPL", "NRST", "Recent", "User", "Airway"][sub.type] ?? "",
+        body: shown.map((it, i) => (sub.onList && top + i === sub.sel ? hiText(L, y + 30 + i * 24, esc(it), 18) : t(L, y + 30 + i * 24, esc(it), 18, CYAN))).join("") +
+            (sub.items.length > rows ? scrollBar(x + w - 8, y + 8, y + 18 + shown.length * 24, top / sub.items.length, (top + rows) / sub.items.length) : "") });
+}
