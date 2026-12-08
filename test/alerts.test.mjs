@@ -23,7 +23,7 @@ test("the window reads every message; a removed message is forgotten, so it is u
 });
 
 test("the countdown timer reaching zero posts TIMER EXPIRD, which lights ADVISORY", () => {
-  const src = readFileSync(new URL("../src/glass-pfd.ts", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../src/pfd-controller.ts", import.meta.url), "utf8");
   assert.equal(TIMER_EXPIRED, "TIMER EXPIRD - Timer has expired.");
   assert.deepEqual(alertsKey(["A", TIMER_EXPIRED], ["A"]), { label: "ADVISORY", unread: true });
   assert.match(src, /redraw = u\.timerExpired = true/);

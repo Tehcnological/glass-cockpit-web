@@ -1,0 +1,785 @@
+// The PFD's behavior, DOM-free: its state, the softkey menus, the windows, the transponder, the timer, the FMS knob and
+// the window keys. A TypeScript port of FlightGear's FG1000 PFDInstruments.nas and PFDInstrumentsController.nas
+// (Aircraft/Instruments-3d/FG1000/Nasal/MFDPages/PFDInstruments, Copyright 2018 Stuart Buchanan), GPL-2.0-or-later.
+// FG1000 keeps these in the page and its controller; here they are apart from the drawing (glass-pfd.ts), which reads
+// the view this exposes, so another skin can draw the same behavior.
+import { RADIOS, type RadioFailure, type Radios } from "./surround.js";
+import { adjust, type Input } from "./bezel.js";
+import { stepRange, type Airspace, type LatLon, type MapPoint } from "./map.js";
+import { ProcFlow, PROC_MENU } from "./procedures.js";
+import { stepBaro } from "./apr-info.js";
+import { PanIdle, panInfo, panMove, panStart, panTarget, type Pan, type PanView } from "./pan.js";
+import { bearingDistance, directToPatch, cancelDirectTo, findPoint, nearest, planName, resumePatch, routePoint, suspended, type Airport, type Procedure } from "./nav.js";
+import { TIMER_EXPIRED, alertsKey, seenAlerts } from "./alerts.js";
+import { XPDR_ENTRY_MS, XPDR_HOLD_MS, vfr, xpdrKey, xpdrModeText } from "./xpdr.js";
+import { nextBrg } from "./radio.js";
+import { BLANK as blank, IdSpeller, dimKey, key as k, type Key } from "./ui-model.js";
+import { firstOption, fplMenu, stepMenu } from "./page-menu.js";
+import { FPL_TOOLS, FplTool, holdRow, MENU_QUESTIONS, toolEnabled, type FplToolName, type ToolEnt, type ToolRow } from "./fpl-tools.js";
+import { uaIgnores, unusualAttitude } from "./unusual-attitude.js";
+import { EngineCalc, engineBack, engineKeys, type EngineMenu } from "./eis.js";
+import { DCLTR } from "./map.js";
+import { clamp, deg3, later, mod, type Later } from "./page.js";
+import type { AfcsDisplay } from "./afcs.js";
+import type { Engine } from "./glass-mfd.js";
+import type { ProcKind } from "./nav.js";
+
+export type CdiSource = "GPS" | "NAV1" | "NAV2" | "OFF";
+export type BrgSource = "OFF" | "NAV1" | "NAV2" | "GPS" | "ADF";
+/** What a bearing source points at: a station or waypoint, its bearing (magnetic) and distance (nm). */
+export interface Pointer { id: string; bearing: number; distance?: number }
+export type XpdrMode = "OFF" | "STBY" | "TEST" | "GND" | "ON" | "ALT";
+export type VSpeed = "Vglide" | "Vr" | "Vx" | "Vy";
+
+export interface PfdState {
+  /** Degrees, nose up positive. */ pitch: number;
+  /** Degrees, right wing down positive. */ roll: number;
+  /** Slip/skid ball, -1 to 1. */ slip: number;
+  /** Knots. */ ias: number;
+  /** Predicted airspeed change over 6 seconds, knots. */ iasTrend: number;
+  /** Knots. */ tas: number;
+  /** Feet. */ alt: number;
+  /** Predicted altitude change over 6 seconds, feet. */ altTrend: number;
+  /** Feet; null hides the selected altitude box and bug. */ selectedAlt: number | null;
+  /** Feet per minute. */ vsi: number;
+  /** Inches of mercury. */ baro: number;
+  /** Degrees Celsius. */ oat: number;
+  /** Magnetic heading, degrees. */ heading: number;
+  /** Rate of turn, degrees per second, positive right. */ turnRate: number;
+  /** Degrees. */ headingBug: number;
+  cdiSource: CdiSource;
+  /** Selected course, degrees. */ course: number;
+  /** CDI deflection in dots, -2.4 to 2.4; positive is course to the right. */ cdiDots: number;
+  /** FROM flag instead of TO. */ from: boolean;
+  /** False shows NO DATA instead of the course needle. */ cdiValid: boolean;
+  /** GPS annunciation, e.g. ENR, TERM, LPV. */ gpsMode: string;
+  /** GPS cross-track error, nm; shown beyond 2 dots. */ xtk: number;
+  /** Glideslope, -1 to 1 full scale; null hides it. */ gs: number | null;
+  /** Bearing pointer sources, picked with PFD > BRG1 / BRG2. */ brg1: BrgSource;
+  brg2: BrgSource;
+  /** What each bearing source points at; a source with nothing here shows dashes. */
+  bearings: Partial<Record<Exclude<BrgSource, "OFF">, Pointer>>;
+  /** Marker beacon: "", "O", "M", "I". */ marker: "" | "O" | "M" | "I";
+  /** Flight director command bars; null hides them. */ fd: { pitch: number; roll: number } | null;
+  /** The GFC 700's annunciations (`Afcs.update`'s `display`): the AFCS status box and FLC's airspeed reference. Null blanks them. */
+  afcs: AfcsDisplay | null;
+  radios: Radios;
+  /** NAV and COM volume, 0 to 1; a change shows on the radios for 2 seconds. */ navVolume: number;
+  comVolume: number;
+  /** NAV station identifier audio, switched by pushing the NAV volume knob. */ navIdent: boolean;
+  /** Active flight plan leg in the top bar; `from` null is a direct-to. Null blanks it. */
+  leg: { from: string | null; to: string; /** nm */ dis: number; /** degrees */ brg: number } | null;
+  /** Aircraft position, for the inset map and the NRST window. */ lat: number;
+  lon: number;
+  /** Inset map contents (see the MFD's map). */ points: MapPoint[];
+  airspaces: Airspace[];
+  /** Flight plan, for the inset map and the FPL window: ids of `points` or `airports`, or points of its own. */
+  route: (string | MapPoint)[];
+  /** Set by DIRECT TO and PROC: where the direct leg to the active waypoint starts, for the inset map. */ directFrom: LatLon | null;
+  /** Vector-to-final is active (PROC): `directFrom` is its intercept, not a direct-to, so Cancel Direct-To NAV is dim. */ vtf: boolean;
+  /** Index into `route` of the active waypoint. */ activeLeg: number;
+  /** Waypoint sequencing is suspended (SUSP): set as the aircraft passes the approach's missed approach point, or while a hold is active. */ susp: boolean;
+  /** Airports the NRST window lists, nearest first after sorting here. */ airports: Airport[];
+  /** Approaches, departures and arrivals the PROC window can load, for the airports in `airports`. */ procedures: Procedure[];
+  /** Magnetic variation, degrees east positive: bearings to stations are magnetic. */ magVar: number;
+  /** Wind, true direction it blows from and knots; null shows NO DATA. */ wind: { direction: number; speed: number } | null;
+  xpdr: { mode: XpdrMode; /** Four digits. */ code: string; ident: boolean };
+  /** Time of day in seconds for the TIME field; null uses the computer's clock. */ time: number | null;
+  /** GPS OBS mode (OBS softkey): course set with the CRS knob instead of the flight plan. */ obs: boolean;
+  /** Messages for the ALERTS window. */ alerts: string[];
+  /** Which speed references (options.vspeeds) show on the tape, set in TMR/REF. */ vspeedsOn: Record<VSpeed, boolean>;
+  /** Barometric minimums, feet (TMR/REF); null is off. */ minimums: number | null;
+  /**
+   * Failed instruments, flagged with FG1000's red X and yellow text. As the trainer shows them: an AHRS failure flags
+   * `attitude` only; an air data failure flags `airspeed`, `altitude` and `vsi` together.
+   * `com1`, `nav1`, `com2` and `nav2` cross out a radio's field (a GIA or display failure; see `displayModes`).
+   */
+  failed: Partial<Record<Failure, boolean>>;
+  /**
+   * Reversionary mode (Pilot's Guide; FG1000 does not wire it): the engine strip down the left, `engine` in it, OAT under
+   * TAS, the inset map in the lower right and ENGINE on the first softkey. The host sets it on both units' places (the
+   * MFD's taken by a second PFD) when DISPLAY BACKUP is pushed or a display fails.
+   */
+  reversionary: boolean;
+  /** For the engine strip in reversionary mode (see the MFD's). */ engine: Engine;
+}
+
+/** A change `onChange` reports; `aligning: false` once, when the AHRS has aligned (see `startup`). */
+export type PfdChange = Partial<PfdState> & { aligning?: boolean };
+
+export type Failure = "attitude" | "airspeed" | "altitude" | "vsi" | "heading" | RadioFailure;
+
+/** How long the AHRS aligns at power-up, seconds (Line Maintenance Manual: 40 to 60 s). */
+export const AHRS_ALIGN_S = 45;
+/** How long air data is invalid at power-up, seconds. Assumed: the manuals give the AHRS's time only, and the ADC is
+ * ready well before it. */
+export const ADC_START_S = 5;
+
+/**
+ * The power-up start-up (Line Maintenance Manual; FG1000 starts with everything valid): attitude and heading (the
+ * magnetometer's data comes through the AHRS) invalid while the AHRS aligns, `seconds`, and air data for the first
+ * `ADC_START_S` of it. `changed` is called as each ends.
+ */
+export class Startup {
+  /** The instruments still invalid, as `PfdState.failed`. */ failed: Partial<Record<Failure, boolean>> = {};
+  private timers: (() => void)[] = [];
+  constructor(seconds: number, changed: () => void, after: Later = later) {
+    if (!(seconds > 0)) return;
+    this.failed = { attitude: true, heading: true, airspeed: true, altitude: true, vsi: true };
+    const at = (sec: number, failed: Partial<Record<Failure, boolean>>) => this.timers.push(after(sec, () => ((this.failed = failed), changed())));
+    at(Math.min(ADC_START_S, seconds), { attitude: true, heading: true }); // equal delays fire in order: air data first
+    at(seconds, {});
+  }
+  get aligning(): boolean {
+    return !!this.failed.attitude;
+  }
+  stop(): void {
+    this.timers.forEach((cancel) => cancel());
+  }
+}
+
+export const DEFAULTS: PfdState = {
+  pitch: 0, roll: 0, slip: 0, ias: 0, iasTrend: 0, tas: 0, alt: 0, altTrend: 0, selectedAlt: null, vsi: 0,
+  baro: 29.92, oat: 15, heading: 0, turnRate: 0, headingBug: 0, cdiSource: "NAV1", course: 0, cdiDots: 0, from: false,
+  cdiValid: true, gpsMode: "ENR", xtk: 0, gs: null, brg1: "OFF", brg2: "OFF", bearings: {}, marker: "", fd: null, afcs: null,
+  radios: RADIOS, navVolume: 0.5, comVolume: 0.5, navIdent: false, leg: null, lat: 0, lon: 0, points: [], airspaces: [], route: [], directFrom: null, vtf: false, susp: false, activeLeg: 1, airports: [], procedures: [], magVar: 0, wind: null,
+  xpdr: { mode: "ALT", code: "1200", ident: false }, time: null, obs: false, alerts: [],
+  vspeedsOn: { Vglide: false, Vr: false, Vx: false, Vy: false }, minimums: null, failed: {}, // v13 trainer: references start off
+  reversionary: false,
+  engine: { rpm: 0, fuelFlow: 0, oilPressure: 0, oilTemp: 0, egt: 0, vacuum: 0, fuelLeft: 0, fuelRight: 0, volts: 0, engineHours: 0 },
+};
+
+const ENGINE_MENUS: string[] = ["engine", "lean", "system", "galrem"];
+/** SETUP: the PFD SETUP MENU; MENU: the flight plan's PAGE MENU. */
+export type PfdWindow = "TMR/REF" | "NRST" | "ALERTS" | "DME" | "SETUP" | "MENU" | "DTO" | "PROC" | "TOOL";
+/** Whether a PAGE MENU option can be chosen: it makes a change or opens a window. */
+const on = (o: { patch?: object | null; tool?: string }) => !!(o.patch || o.tool);
+export const TMR_FIELDS = ["time", "dir", "action", "Vglide", "Vr", "Vx", "Vy", "minimums", "minalt"] as const;
+export type TmrField = (typeof TMR_FIELDS)[number];
+
+/** Display settings the menus change, as FG1000 keeps them in the page and its controller. */
+export function pfdUi() {
+  return {
+    menu: "top", inset: false, insetRange: 10, dcltr: 0, window: null as PfdWindow | null, cursor: 0, nrstInfo: false,
+    layers: { TRAFFIC: false, TOPO: false, TERRAIN: false } as Record<string, boolean>,
+    synvis: { PATHWAY: false, "SYN TERR": false, "HRZN HDG": false, APTSIGNS: false } as Record<string, boolean>,
+    wind: 0, meters: false, hpa: false, xpdrEdit: null as string | null, fpl: false,
+    /** The radios the tuning knobs work on (the cyan box). */ sel: { nav: 1, com: 1 } as { nav: 1 | 2; com: 1 | 2 },
+    /** When the code entry last changed; the code VFR goes back to; what a mode key or new code holds on the readout. */
+    xpdrAt: 0, vfrSaved: null as string | null, xpdrHold: { until: 0 } as { until: number; mode?: XpdrMode; code?: string },
+    timer: { up: true, running: false, base: 0, since: 0 }, /** TIMER EXPIRD is posted. */ timerExpired: false,
+    /** The messages the ALERTS window has shown. */ alertsSeen: [] as string[],
+    /** PFD > DME shows the DME window; DME TUNING picks its NAV radio. */ dme: false, dmeSource: "NAV1" as "NAV1" | "NAV2",
+    /** The window the PAGE MENU belongs to. */ menuOf: "FPL" as "FPL" | "DTO",
+    /** DIRECT TO: the waypoint, and whether the cursor is on ACTIVATE? (else on the identifier). */ dto: { id: null as string | null, act: false },
+    /** Pan mode on the inset map (joystick push), or null. */ pan: null as Pan | null,
+  };
+}
+export type PfdUi = ReturnType<typeof pfdUi>;
+
+/** A row of the NRST window: an airport, its magnetic bearing and distance (nm). */
+export interface NrstRow { a: Airport; brg: number; dist: number }
+/** An open window's contents, as the drawing shows them. */
+export type WindowView =
+  | { kind: "NRST"; list: NrstRow[]; cursor: number; info: boolean }
+  | { kind: "TMR/REF"; /** Seconds. */ time: number; up: boolean; action: "START?" | "STOP?" | "RESET?"; field: TmrField }
+  | { kind: "DME"; source: "NAV1" | "NAV2" }
+  | { kind: "SETUP" }
+  /** `id` null: none yet; while spelled, the characters with blanks as "_". `crs` magnetic, `dis` nm, from the aircraft. */
+  | { kind: "DTO"; id: string | null; act: boolean; name: string; city: string; crs: number | null; dis: number | null }
+  | { kind: "PROC"; view: "menu"; items: { label: string; enabled: boolean }[]; item: number }
+  | { kind: "PROC"; view: "ask"; question: string; yes: boolean }
+  | {
+    kind: "PROC"; view: "select"; proc: ProcKind; /** The cursor's field. */ grp: string;
+    /** The airport, or while spelled its characters; its name. */ airport: string | null; name: string | null;
+    /** The selected procedure (null: none), whether there are any, its transition, runway and BARO minimums. */
+    procedure: string | null; any: boolean; trans: string; rwy: string; baro: number | null;
+  }
+  | { kind: "MENU"; options: { label: string; enabled: boolean }[]; cursor: number }
+  | { kind: "TOOL"; rows: ToolRow[] }
+  | { kind: "ALERTS"; alerts: string[] };
+
+/** What the controller needs from its host. All optional: without them it runs headless on the real clock. */
+export interface PfdHost {
+  /** Redraw from the view; set() calls it after every change. */ draw?(): void;
+  /** A change the pilot made (see `PfdOptions.onChange`). */ onChange?(patch: PfdChange): void;
+  /** Every input, before the controller acts on it. */ onInput?(i: Input): void;
+  /** AHRS alignment at power-up, seconds (default `AHRS_ALIGN_S`). */ startup?: number;
+  /** The inset map window pan mode moves over: its size and half width in px, and the height its info bar covers. */
+  inset?: { w: number; h: number; px: number; bar: number };
+  later?: Later;
+  /** Milliseconds, as Date.now. */ now?: () => number;
+}
+
+export class PfdController {
+  state: PfdState = { ...DEFAULTS };
+  readonly ui: PfdUi = pfdUi();
+  /** In an unusual attitude as of the last set(). */ ua = false;
+  /** The engine strip's lean assist and fuel calculator, for reversionary mode. */ readonly engine = new EngineCalc();
+  private readonly startup: Startup;
+  private readonly later: Later;
+  private readonly now: () => number;
+  private timers: (() => void)[] = [];
+  /** Pan mode ends after a minute with no joystick input, as on the MFD. */
+  private idle: PanIdle;
+  /** DIRECT TO's identifier, spelled with the FMS knob. */ private dtoEntry = new IdSpeller(5);
+  /** PROC: the same flow as the MFD's PROCEDURES page; its airport identifier is spelled in `procEntry`. */ private proc: ProcFlow;
+  private procEntry = new IdSpeller(4);
+  /** The window the flight plan menu's Closest Point of FPL and Parallel Track open. */ private tool = new FplTool(new IdSpeller(5));
+
+  constructor(private host: PfdHost = {}) {
+    this.later = host.later ?? later;
+    this.now = host.now ?? Date.now;
+    this.idle = new PanIdle(() => {
+      this.ui.pan = null;
+      this.set({});
+    }, this.later);
+    this.proc = new ProcFlow({ s: () => this.state, change: (patch) => this.change(patch), close: () => (this.ui.window = null) }, this.procEntry);
+    this.startup = new Startup(host.startup ?? AHRS_ALIGN_S, () => {
+      this.set({});
+      if (!this.startup.aligning) this.host.onChange?.({ aligning: false });
+    }, this.later);
+  }
+
+  /** True while the AHRS aligns at power-up. */
+  get aligning(): boolean {
+    return this.startup.aligning;
+  }
+
+  /** The instruments to flag: the host's failures and those still starting up. */
+  failed(): Partial<Record<Failure, boolean>> {
+    return { ...this.state.failed, ...this.startup.failed };
+  }
+
+  /** Stops the timers. */
+  destroy(): void {
+    this.startup.stop();
+    this.timers.forEach((cancel) => cancel());
+    this.idle.stop();
+  }
+
+  /** Merge new values into the state and redraw. */
+  set(patch: Partial<PfdState>): void {
+    const s = (this.state = { ...this.state, ...patch });
+    // SUSP as the aircraft passes the missed approach point, reported after the redraw; a host's own `susp` is not echoed back.
+    const report = suspended(s) !== s.susp && !("susp" in patch);
+    s.susp = suspended(s);
+    // Unusual attitude declutter, undone as the attitude recovers.
+    this.ua = unusualAttitude(s.pitch, s.roll);
+    const u = this.ui;
+    if (s.reversionary) this.engine.update(s.engine, this.now());
+    else if (ENGINE_MENUS.includes(u.menu)) u.menu = "top"; // the engine menus go with reversionary mode
+    if (!u.inset) u.pan = null;
+    this.idle.sync(!!u.pan);
+    this.host.draw?.();
+    if (report) this.host.onChange?.({ susp: s.susp });
+  }
+
+  input(i: Input) {
+    this.host.onInput?.(i);
+    const u = this.ui;
+    if (this.ua && uaIgnores(i.control, u.window)) return;
+    switch (i.control) {
+      case "NAV_TOGGLE":
+      case "COM_TOGGLE": {
+        // Pushing a tuning knob moves its box to the other radio (handleNavToggle, handleComToggle).
+        const r = i.control === "NAV_TOGGLE" ? "nav" : "com";
+        u.sel[r] = u.sel[r] === 1 ? 2 : 1;
+        return this.set({});
+      }
+      case "SOFTKEY":
+        this.softkeys()[i.value - 1]?.act?.();
+        return this.set({});
+      case "RANGE":
+        if (u.inset && u.pan) u.pan = panTarget(u.pan, this.panView());
+        if (u.inset) u.insetRange = stepRange(u.insetRange, i.value);
+        return this.set({});
+      case "JOYSTICK_PRESS":
+        // Pilot's Guide: the joystick push shows the map pointer; again removes it and recenters on the aircraft.
+        // NXi pans the PFD inset map the same way.
+        if (u.inset) u.pan = u.pan ? null : panStart(this.state);
+        return this.set({});
+      case "JOYSTICK_HORIZONTAL":
+      case "JOYSTICK_VERTICAL": {
+        if (!u.inset || !u.pan) return;
+        const h = i.control === "JOYSTICK_HORIZONTAL";
+        u.pan = panMove(u.pan, h ? i.value : 0, h ? 0 : i.value, this.panView());
+        this.idle.moved();
+        return this.set({});
+      }
+      case "FMS_OUTER":
+      case "FMS_INNER":
+        return this.fms(i.control === "FMS_OUTER", i.value > 0 ? 1 : -1);
+      case "CHAR": {
+        // A typed key: one clockwise turn of the small knob, which the identifier under the cursor takes as the key.
+        const on = u.window === "DTO" ? this.dtoEntry.editing || !u.dto.act : u.window === "PROC" ? this.proc.typing() : u.window === "TOOL" && this.tool.typing();
+        if (!on) return;
+        IdSpeller.typed = String.fromCharCode(i.value);
+        try {
+          this.fms(false, 1);
+        } finally {
+          IdSpeller.typed = null; // never left for a later turn of the knob
+        }
+        return;
+      }
+      case "MENU":
+        // v13 trainer: MENU shows the PFD SETUP MENU, or with the flight plan window open its PAGE MENU; MENU again
+        // closes it (the trainer then opens its DEMO MODE page, a simulator setting, not ported).
+        // Pilot's Guide: in the DIRECT TO window MENU shows that window's menu.
+        if (u.window === "SETUP" || u.window === "MENU") u.window = u.window === "MENU" && u.menuOf === "DTO" ? "DTO" : null;
+        else if (u.window === "DTO" || u.fpl) {
+          u.menuOf = u.window === "DTO" ? "DTO" : "FPL";
+          [u.window, u.cursor] = ["MENU", firstOption(this.pageMenu().map(on))];
+        }
+        else u.window = "SETUP";
+        return this.set({});
+      case "FMS_CRSR":
+        if (u.window === "SETUP" || u.window === "MENU" || u.window === "TOOL") u.window = null;
+        return this.set({});
+      case "ENT":
+        if (u.window === "TOOL") {
+          const r = this.tool.ent(this.state);
+          if (r.close) u.window = null;
+          if (r.patch) this.change(r.patch);
+          return this.set({});
+        }
+        if (u.window === "MENU") {
+          const o = this.pageMenu()[u.cursor];
+          if (o?.tool) {
+            this.tool.open(o.tool, this.state);
+            u.window = "TOOL";
+            return this.set({});
+          }
+          // The trainer asks before Delete Flight Plan and Invert Flight Plan.
+          const ask = o?.patch && MENU_QUESTIONS[o.label];
+          if (ask) {
+            const label = o.label;
+            this.tool.ask({ title: "", lines: ask, yes: "YES", no: "NO", patch: () => (this.pageMenu().find((x) => x.label === label)?.patch as ToolEnt["patch"]) ?? null });
+            u.window = "TOOL";
+            return this.set({});
+          }
+          if (o?.patch) {
+            u.window = null;
+            // The whole patch, so a host sharing it with the MFD also clears its direct-to and vector-to-final.
+            this.change(o.patch);
+          }
+        }
+        if (u.window === "NRST" && this.nearest().length) u.nrstInfo = !u.nrstInfo;
+        if (u.window === "TMR/REF") this.timerAction();
+        if (u.window === "DTO") this.dtoEnt();
+        else if (u.window === "PROC") this.proc.ent();
+        return this.set({});
+      case "CLR":
+        if (u.window === "NRST" && u.nrstInfo) u.nrstInfo = false;
+        else if (u.window === "DTO" && this.dtoEntry.editing) this.dtoEntry.cancel();
+        else if (u.window === "PROC") this.proc.clr();
+        else if (u.window === "MENU" && u.menuOf === "DTO") u.window = "DTO";
+        else if (u.window === "TOOL") u.window = this.tool.clr() ? null : u.window;
+        // Windows take CLR first; with none to answer it, CLR cancels XPDR code entry.
+        else if (u.menu === "code" && u.xpdrEdit !== null) this.xpdrCancel();
+        else if (u.window) u.window = null;
+        return this.set({});
+      case "DTO": {
+        // v13 trainer: DIRECT TO opens its window in the NRST window's place, on the active waypoint; DTO again closes it.
+        // Pilot's Guide: the destination can come from the map pointer.
+        const s = this.state;
+        const act = s.route[s.activeLeg];
+        const named = [...s.points, ...s.route.filter((r): r is MapPoint => typeof r !== "string")];
+        const under = u.pan ? panInfo(u.pan, this.panView(), s, named, s.magVar).label : "MAP POINTER";
+        const id = under !== "MAP POINTER" ? under : typeof act === "string" ? act : act?.id ?? null;
+        this.openWindow("DTO");
+        u.dto = { id, act: !!id && !!findPoint(this.state, id) };
+        this.dtoEntry.cancel();
+        return this.set({});
+      }
+      case "PROC":
+        // v13 trainer: PROC opens the PROCEDURES window where DIRECT TO opens; PROC again closes it.
+        this.openWindow("PROC");
+        if (u.window === "PROC") this.proc.open();
+        return this.set({});
+      case "FPL":
+        // PFDInstrumentsController.handleFPL: shows or hides the flight plan window.
+        u.fpl = !u.fpl;
+        if (!u.fpl && ((u.window === "MENU" && u.menuOf === "FPL") || u.window === "TOOL")) u.window = null;
+        return this.set({});
+    }
+    const src = this.state.cdiSource;
+    const toStation = src === `NAV${u.sel.nav}` ? this.state.bearings[src as "NAV1" | "NAV2"]?.bearing : null;
+    const patch = adjust(i, this.state, u.sel, toStation);
+    if (patch) this.change(patch);
+  }
+
+  /** Apply a change the pilot made and report it. */
+  change(patch: PfdChange) {
+    this.set(patch);
+    this.host.onChange?.(patch);
+  }
+
+  go(menu: string) {
+    this.ui.menu = menu;
+  }
+
+  openWindow(w: PfdWindow) {
+    this.ui.window = this.ui.window === w ? null : w;
+    this.ui.cursor = 0;
+    this.ui.nrstInfo = false;
+  }
+
+  // The softkey menus: PFDInstruments.topMenu, insetMenu, PFDMenu, windMenu, transponderMenu, codeMenu. FG1000 leaves
+  // SYN VIS, HSI FRMT, ALT UNIT, OBS, TMR/REF and ALERTS as TODO; they follow the real unit here.
+  softkeys(): Key[] {
+    const u = this.ui;
+    const s = this.state;
+    u.alertsSeen = seenAlerts(this.alertList(), u.alertsSeen, u.window === "ALERTS");
+    const a = alertsKey(this.alertList(), u.alertsSeen);
+    // shortcut: the trainer flashes ADVISORY; it is lit steadily here, flash once there is a blink timer.
+    const alerts = k(a.label, () => this.openWindow("ALERTS"), u.window === "ALERTS" || a.unread);
+    const back = (to: string) => k("BACK", () => this.go(to));
+    const toggle = (set: Record<string, boolean>, name: string) => k(name, () => (set[name] = !set[name]), set[name]);
+    // Pilot's Guide: in an unusual attitude the removed items' softkeys are disabled. The top level shows, dimmed where
+    // they are; the submenu comes back as the attitude recovers.
+    const off = (key: Key) => (this.ua ? dimKey(key.label) : key);
+    switch (this.ua ? "top" : u.menu) {
+      case "top": {
+        const cdi: CdiSource[] = ["GPS", "NAV1", "NAV2"];
+        // v13 trainer: OBS is dim with no flight plan (FG1000 always offers it); while on, it stays so it can be turned off.
+        // Pilot's Guide (FG1000 has no SUSP): suspended at the missed approach point or a hold the key reads SUSP, lit, and
+        // sequences onto the missed approach from the MAP, or the leg after the hold (`resumePatch`).
+        return [
+          s.reversionary ? k("ENGINE", () => this.go("engine")) : blank,
+          off(k("INSET", () => { u.inset = true; this.go("inset"); })), blank, off(k("PFD", () => this.go("pfd"))),
+          s.susp ? k("SUSP", () => { const p = resumePatch(s); if (p) this.change(p); }, true)
+            : s.route.length || s.obs ? k("OBS", () => this.change({ obs: !s.obs }), s.obs) : dimKey("OBS"),
+          // PFDInstrumentsController.incrCDISource: GPS, NAV1, NAV2.
+          k("CDI", () => this.change({ cdiSource: cdi[(cdi.indexOf(s.cdiSource) + 1) % 3] })),
+          k("DME", () => this.openWindow("DME"), u.window === "DME"), off(k("XPDR", () => this.go("xpdr"))), off(k("IDENT", () => this.ident())),
+          off(k("TMR/REF", () => this.openWindow("TMR/REF"), u.window === "TMR/REF")),
+          off(k("NRST", () => this.openWindow("NRST"), u.window === "NRST")), alerts,
+        ];
+      }
+      case "inset":
+        // v13 trainer layout (FG1000: OFF, DCLTR, -, TRAFFIC, TOPO, TERRAIN). Keys for data GCW has no source for are dim;
+        // DCLTR stays working although the trainer dims it.
+        return [
+          k("OFF", () => { u.inset = false; this.go("top"); }), k(DCLTR[u.dcltr], () => (u.dcltr = (u.dcltr + 1) % 4)), dimKey("WX LGND"),
+          toggle(u.layers, "TRAFFIC"), dimKey("TOPO"), dimKey("TERRAIN"), blank, dimKey("PRECIP"), blank, dimKey("METAR"), back("top"), alerts,
+        ];
+      case "pfd": {
+        return [
+          k("SYN VIS", () => this.go("synvis")), k("DFLTS", () => this.defaults()), k("WIND", () => this.go("wind")),
+          k("DME", () => (u.dme = !u.dme), u.dme), // v13 trainer: the DME window (FG1000 has the artwork, no key)
+          k("BRG1", () => this.change({ brg1: nextBrg(1, s.brg1) }), s.brg1 !== "OFF"), k("HSI FRMT", () => this.go("hsi")),
+          k("BRG2", () => this.change({ brg2: nextBrg(2, s.brg2) }), s.brg2 !== "OFF"), blank, k("ALT UNIT", () => this.go("altunit")),
+          k("STD BARO", () => this.change({ baro: 29.92 })), back("top"), alerts,
+        ];
+      }
+      case "wind": {
+        const opt = (label: string, n: number) => k(label, () => (u.wind = n), u.wind === n);
+        return [blank, blank, opt("OPTN1", 1), opt("OPTN2", 2), opt("OPTN3", 3), opt("OFF", 0), blank, blank, blank, blank, back("pfd"), alerts];
+      }
+      case "synvis":
+        // shortcut: no terrain data, so these switch only the setting (onInput reports the key); draw synthetic vision once there is a terrain source.
+        return [toggle(u.synvis, "PATHWAY"), toggle(u.synvis, "SYN TERR"), toggle(u.synvis, "HRZN HDG"), toggle(u.synvis, "APTSIGNS"),
+          blank, blank, blank, blank, blank, blank, back("pfd"), alerts];
+      case "hsi":
+        // shortcut: only the 360° HSI is drawn; ARC HSI needs its own artwork.
+        return [blank, blank, blank, blank, blank, k("360 HSI", undefined, true), blank, blank, blank, blank, back("pfd"), alerts];
+      case "altunit":
+        return [blank, blank, blank, blank, blank, k("METERS", () => (u.meters = !u.meters), u.meters), blank,
+          k("IN", () => (u.hpa = false), !u.hpa), k("HPA", () => (u.hpa = true), u.hpa), blank, back("pfd"), alerts];
+      case "xpdr": {
+        const mode = (m: XpdrMode) => k(m, () => this.xpdrSet({ mode: m }), s.xpdr.mode === m);
+        return [blank, blank, mode("STBY"), mode("ON"), mode("ALT"), mode("GND"),
+          k("VFR", () => this.xpdrVfr()), k("CODE", () => this.xpdrCode()),
+          k("IDENT", () => this.ident()), blank, back("top"), alerts];
+      }
+      case "engine":
+      case "lean":
+      case "system":
+      case "galrem":
+        return [...engineKeys(u.menu as EngineMenu, (m) => () => this.go(m), this.engine), back(engineBack(u.menu as EngineMenu)), alerts]; // reached only from ENGINE
+      case "code":
+        return [...[0, 1, 2, 3, 4, 5, 6, 7].map((d) => k(String(d), () => this.xpdrDigit(String(d)))),
+          k("IDENT", () => this.ident()), k("BKSP", () => this.xpdrDigit("BKSP")), k("BACK", () => this.xpdrCancel()), alerts];
+    }
+    return [];
+  }
+
+  // The trainer: VFR toggles back to the code it replaced.
+  xpdrVfr() {
+    const u = this.ui;
+    const v = vfr(this.state.xpdr.code, u.vfrSaved);
+    u.vfrSaved = v.saved;
+    u.xpdrEdit = null;
+    this.xpdrSet({ code: v.code });
+  }
+
+  // The trainer: CODE opens the entry on the first digit.
+  xpdrCode() {
+    this.ui.xpdrEdit = "";
+    this.ui.xpdrAt = this.now();
+    this.go("code");
+  }
+
+  // PFDInstrumentsController.setTransponderDigit: four digits set the code; BKSP takes one back. The trainer: BKSP with
+  // nothing typed cancels the entry; each key restarts its 10 s timeout (tick).
+  xpdrDigit(d: string) {
+    const u = this.ui;
+    const r = xpdrKey(u.xpdrEdit ?? "", d);
+    u.xpdrEdit = r.typed;
+    u.xpdrAt = this.now();
+    if (r.code) {
+      u.vfrSaved = null;
+      this.go("top");
+      this.xpdrSet({ code: r.code });
+    } else if (r.typed === null) this.go("xpdr");
+  }
+
+  // The trainer: BACK or CLR during code entry drops the digits typed; the code shows again.
+  xpdrCancel() {
+    this.ui.xpdrEdit = null;
+    this.go("xpdr");
+  }
+
+  /** A mode or code the pilot chose, which the readout holds for 2 s (the trainer). */
+  xpdrSet(patch: { mode?: XpdrMode; code?: string }) {
+    this.ui.xpdrHold = { ...patch, until: this.now() + XPDR_HOLD_MS };
+    this.change({ xpdr: { ...this.state.xpdr, ...patch } });
+  }
+
+  // setTransponderIdent: IDNT for 18 seconds; cancels a code entry and returns to the top menu.
+  ident() {
+    this.ui.xpdrEdit = null;
+    this.go("top");
+    this.change({ xpdr: { ...this.state.xpdr, ident: true } });
+    this.after(18, () => this.change({ xpdr: { ...this.state.xpdr, ident: false } }));
+  }
+
+  private after(sec: number, f: () => void) {
+    this.timers.push(this.later(sec, () => { f(); this.set({}); }));
+  }
+
+  defaults() {
+    Object.assign(this.ui, { inset: false, wind: 0, meters: false, hpa: false, dcltr: 0 });
+    for (const set of [this.ui.layers, this.ui.synvis]) for (const k of Object.keys(set)) set[k] = false;
+    this.change({ brg1: "OFF", brg2: "OFF" });
+  }
+
+  private nearest(): NrstRow[] {
+    const s = this.state;
+    return nearest(s.airports, s.lat, s.lon, s.magVar).map((n) => ({ ...n, a: n.item }));
+  }
+
+  /** The PAGE MENU options, the flight plan's or the DIRECT TO window's; those without `patch` or `tool` are dim. */
+  // Create ATK Offset Waypoint and Hold At Waypoint need the waypoint under a cursor, which this flight plan window does
+  // not have yet (dim here; they work on the MFD). Hold At Present Position works.
+  private pageMenu(): { label: string; patch?: object | null; tool?: FplToolName }[] {
+    if (this.ui.menuOf === "DTO") return [{ label: "Cancel Direct-To NAV", patch: cancelDirectTo(this.state) }];
+    return fplMenu(this.state.route, this.state.activeLeg).map((o) => {
+      const t = o.label as FplToolName;
+      return (FPL_TOOLS as readonly string[]).includes(t) ? { label: o.label, tool: toolEnabled(t, this.state, null) ? t : undefined } : o;
+    });
+  }
+
+  // FMS knob in a window: the outer ring moves the cursor, the inner changes the field (NRST: both scroll the list).
+  private fms(outer: boolean, d: number) {
+    const u = this.ui;
+    if (u.window === "MENU") u.cursor = stepMenu(this.pageMenu().map(on), u.cursor, d);
+    if (u.window === "TOOL") this.tool.fms(this.state, outer, d);
+    if (u.window === "NRST" && !u.nrstInfo) u.cursor = clamp(u.cursor + d, 0, Math.max(0, this.nearest().length - 1));
+    // shortcut: no HOLD mode; add it when a scenario needs DME hold.
+    if (u.window === "DME" && !outer) u.dmeSource = u.dmeSource === "NAV1" ? "NAV2" : "NAV1";
+    if (u.window === "PROC") this.proc.fms(outer, d);
+    if (u.window === "DTO") {
+      // As the MFD's DIRECT TO: the inner knob spells the identifier, the outer moves to ACTIVATE?.
+      const e = this.dtoEntry;
+      if (e.editing) outer ? e.outer(d) : e.inner(d);
+      else if (outer) u.dto.act = d > 0 && !!this.dtoPoint();
+      else if (!u.dto.act) e.inner(d);
+    }
+    if (u.window === "TMR/REF") {
+      if (outer) u.cursor = mod(u.cursor + d, TMR_FIELDS.length);
+      else this.timerField(d);
+    }
+    this.set({});
+  }
+
+  private dtoPoint() {
+    const id = this.ui.dto.id;
+    return id ? findPoint(this.state, id) : undefined;
+  }
+
+  // ENT in DIRECT TO: takes the spelled identifier, then moves to ACTIVATE?, then flies direct.
+  private dtoEnt() {
+    const u = this.ui;
+    const e = this.dtoEntry;
+    if (e.editing) {
+      const id = e.ent();
+      if (id) u.dto = { id, act: !!findPoint(this.state, id) };
+      return;
+    }
+    const p = this.dtoPoint();
+    if (!u.dto.act) u.dto.act = !!p;
+    else if (p) {
+      u.window = null;
+      this.change(directToPatch(this.state, p));
+    }
+  }
+
+  /** The TMR/REF timer, seconds. */
+  timerValue() {
+    const t = this.ui.timer;
+    const run = t.running ? (this.now() - t.since) / 1000 : 0;
+    return Math.max(0, t.up ? t.base + run : t.base - run);
+  }
+
+  // The inner FMS knob on a TMR/REF field (TMR_FIELDS order).
+  private timerField(d: number) {
+    const u = this.ui;
+    const t = u.timer;
+    const s = this.state;
+    switch (TMR_FIELDS[u.cursor]) {
+      case "time": if (!t.running) t.base = Math.max(0, t.base + d * 60); break;
+      case "dir": t.base = this.timerValue(); t.since = this.now(); t.up = !t.up; break;
+      case "action": break;
+      case "minimums": this.change({ minimums: s.minimums === null ? Math.round(s.alt / 100) * 100 : null }); break;
+      case "minalt": if (s.minimums !== null) this.change({ minimums: stepBaro(s.minimums, d) }); break;
+      default: {
+        const v = TMR_FIELDS[u.cursor] as VSpeed;
+        this.change({ vspeedsOn: { ...s.vspeedsOn, [v]: !s.vspeedsOn[v] } });
+      }
+    }
+  }
+
+  // ENT on the timer's action field: START?, STOP?, RESET?.
+  private timerAction() {
+    const t = this.ui.timer;
+    if (TMR_FIELDS[this.ui.cursor] !== "action") return;
+    this.ui.timerExpired = false;
+    if (t.running) Object.assign(t, { base: this.timerValue(), running: false });
+    else if (t.base > 0 && t.up) t.base = 0;
+    // A countdown from zero has nothing to count down: it counts up, with no TIMER EXPIRD.
+    else Object.assign(t, { running: true, since: this.now(), up: t.up || t.base === 0 });
+  }
+
+  private timerLabel() {
+    const t = this.ui.timer;
+    return t.running ? "STOP?" : t.base > 0 && t.up ? "RESET?" : "START?";
+  }
+
+  /** The host's messages, then the PFD's own. */
+  alertList() {
+    return this.ui.timerExpired ? [...this.state.alerts, TIMER_EXPIRED] : this.state.alerts;
+  }
+
+  /** Call once a second: the timer counting down to zero, and XPDR code entry timing out. True when it redrew. */
+  tick(): boolean {
+    const u = this.ui;
+    const t = u.timer;
+    let redraw = false;
+    if (t.running && !t.up && this.timerValue() === 0) {
+      Object.assign(t, { up: true, base: 0, since: this.now() }); // counts down to zero, then up
+      redraw = u.timerExpired = true; // the trainer posts TIMER EXPIRD until the timer is next started, stopped or reset
+    }
+    if (u.xpdrEdit !== null && this.now() - u.xpdrAt > XPDR_ENTRY_MS) {
+      u.xpdrEdit = null; // the trainer: entry times out 10 s after the last key, back to the code and the top menu
+      this.go("top");
+      redraw = true;
+    }
+    if (redraw) this.set({});
+    return redraw;
+  }
+
+  /** The transponder readout (updateTransponder): white in OFF, STBY, TEST; green in GND, ON, ALT. A code being entered
+   * shows what is typed so far. The trainer: OFF and TEST read STBY, and a mode or code just chosen holds for 2 s. */
+  xpdrView(): { mode: string; white: boolean; code: string } {
+    const x = this.state.xpdr;
+    const h = this.ui.xpdrHold;
+    const held = this.now() < h.until;
+    const m = xpdrModeText((held && h.mode) || x.mode);
+    const code = this.ui.xpdrEdit === null ? ((held && h.code) || x.code).padStart(4, "0") : this.ui.xpdrEdit.padEnd(4, " ");
+    return { mode: x.ident ? "IDNT" : m.text, white: m.white, code };
+  }
+
+  /** Time of day for the TIME field, seconds: the host's, else the computer's clock. */
+  clock(): number {
+    const now = new Date(this.now());
+    return this.state.time ?? now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+  }
+
+  /** The flight plan window (setFlightPlan / updateFlightPlan), shown by FPL while there is a flight plan: its rows, the
+   * active one, and the plan's name. Legs already flown show blanks. Null while hidden. */
+  fplView(): { rows: Record<string, string>[]; active: number; name: string } | null {
+    const s = this.state;
+    const legs = this.ui.fpl && !this.ua ? s.route.map((r) => routePoint(r, s.points, s.airports)) : [];
+    if (!legs.length) return null;
+    const rows = legs.map((p, i) => {
+      const prev = legs[i - 1];
+      const leg = prev && p ? bearingDistance(prev.lat, prev.lon, p.lat, p.lon) : null;
+      const flown = i < s.activeLeg;
+      if (p?.hold) {
+        const h = holdRow(p.hold);
+        return { ID: h.Leg, Type: "", DTK: h.DTK, DIS: h.DIS };
+      }
+      return {
+        ID: (p?.id ?? String(s.route[i])).slice(0, 7),
+        Type: (p?.role ?? "").slice(0, 4).toLowerCase(), // v13 trainer: faf, map (FG1000 has no roles)
+        DTK: flown ? "___°" : leg ? deg3(leg.brg - s.magVar) : "",
+        DIS: flown ? "___nm" : leg ? `${leg.dist.toFixed(1)}nm` : "",
+      };
+    });
+    return { rows, active: s.activeLeg, name: planName(legs) };
+  }
+
+  /** The inset map (setInsetMapVisible): shown, its range and declutter, and pan mode's pointer with what is under it. */
+  insetView() {
+    const u = this.ui;
+    const s = this.state;
+    const on = u.inset && !this.ua;
+    const named = () => [...s.points, ...s.route.filter((r): r is MapPoint => typeof r !== "string")];
+    return { on, range: u.insetRange, dcltr: u.dcltr, pan: u.pan, info: on && u.pan ? panInfo(u.pan, this.panView(), s, named(), s.magVar) : null };
+  }
+
+  /** The inset map window pan mode moves over. */
+  panView(): PanView {
+    const g = this.host.inset ?? { w: 200, h: 200, px: 100, bar: 0 }; // shortcut: a stand-in for a host without a map
+    return { w: g.w, h: g.h, scale: g.px / this.ui.insetRange, up: 0, lat: this.state.lat, bar: g.bar };
+  }
+
+  /** The open window's contents; null with none, or one an unusual attitude removes (Pilot's Guide: the Bearing
+   * Information, Alerts and Annunciation windows can be displayed). */
+  windowView(): WindowView | null {
+    const u = this.ui;
+    const s = this.state;
+    const w = u.window;
+    if (w === null || (this.ua && w !== "ALERTS" && w !== "DME")) return null;
+    switch (w) {
+      case "NRST": return { kind: w, list: this.nearest(), cursor: u.cursor, info: u.nrstInfo };
+      case "TMR/REF": return { kind: w, time: this.timerValue(), up: u.timer.up, action: this.timerLabel(), field: TMR_FIELDS[u.cursor] };
+      case "DME": return { kind: w, source: u.dmeSource };
+      case "SETUP": return { kind: w };
+      case "DTO": {
+        const p = this.dtoPoint();
+        const apt = p?.type === "APT" ? s.airports.find((a) => a.id === p.id) : undefined;
+        const bd = p && bearingDistance(s.lat, s.lon, p.lat, p.lon);
+        return {
+          kind: w, id: this.dtoEntry.editing ? this.dtoEntry.value : p?.id ?? u.dto.id, act: u.dto.act,
+          name: p?.name ?? "", city: apt?.city ?? p?.city ?? "", crs: bd ? bd.brg - s.magVar : null, dis: bd ? bd.dist : null,
+        };
+      }
+      case "PROC": {
+        const f = this.proc;
+        if (f.view === "menu") return { kind: w, view: "menu", items: PROC_MENU.map((label, i) => ({ label, enabled: f.enabled(i) })), item: f.item };
+        if (f.view === "ask") return { kind: w, view: "ask", question: f.question(), yes: f.yes };
+        return {
+          kind: w, view: "select", proc: f.kind, grp: f.grp, airport: this.procEntry.editing ? this.procEntry.value : f.airport,
+          name: s.airports.find((a) => a.id === f.airport)?.name ?? null, procedure: f.procs()[f.apr]?.name ?? null, any: f.procs().length > 0,
+          trans: f.transitions()[f.trans] ?? "", rwy: f.runways()[f.rwy] ?? "", baro: f.baro,
+        };
+      }
+      case "MENU": return { kind: w, options: this.pageMenu().map((o) => ({ label: o.label, enabled: on(o) })), cursor: u.cursor };
+      case "TOOL": return { kind: w, rows: this.tool.rows(s) };
+      case "ALERTS": return { kind: w, alerts: this.alertList() };
+    }
+  }
+}
