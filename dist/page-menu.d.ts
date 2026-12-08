@@ -10,7 +10,7 @@ export declare function stepMenu(enabled: readonly boolean[], at: number, d: num
 /** The first option the cursor can stop on, or 0. */
 export declare const firstOption: (enabled: readonly boolean[]) => number;
 /** The flight plan page menu (PFD and MFD FPL), in the trainer's order. */
-export declare const FPL_OPTIONS: readonly ["Store Flight Plan", "Invert Flight Plan", "Delete Flight Plan", "Load Airway", "Expand Airways", "Remove Departure", "Remove Arrival", "Remove Approach", "Temperature Compensation", "Closest Point Of FPL", "Parallel Track", "Create New User Waypoint", "Select VNV Profile Window", "Cancel VNV", "VNV D→", "Create ATK Offset Waypoint", "Hold At Waypoint", "Hold At Present Position"];
+export declare const FPL_OPTIONS: readonly ["Activate Leg", "Store Flight Plan", "Invert Flight Plan", "Delete Flight Plan", "Load Airway", "Collapse Airways", "Remove Departure", "Remove Arrival", "Remove Approach", "Temperature Compensation", "Closest Point Of FPL", "Parallel Track", "Create New User Waypoint", "Select VNV Profile Window", "Cancel VNV", "VNV D→", "Create ATK Offset Waypoint", "Hold At Waypoint", "Hold At Present Position"];
 type Route = (string | MapPoint)[];
 type FplPatch = {
     route: Route;
@@ -35,6 +35,9 @@ export declare function airportInfoMenu(dest: string | undefined, go: {
 }): MenuOption[];
 /** NRST - NEAREST VOR's menu: it moves the cursor to the VOR list or the frequency, as the VOR and FREQ softkeys do. */
 export declare const nearestVorMenu: (select: (w: "LIST" | "FREQ") => void) => MenuOption[];
+/** NRST - NEAREST FREQUENCIES' PAGE MENU: each option puts the cursor in its window, as the softkeys do (the trainer).
+ * shortcut: the trainer's option order is not known; this follows the softkeys. */
+export declare const nearestFreqMenu: (select: (w: "ARTCC" | "FSS" | "WX") => void) => MenuOption[];
 /** AUX - TRIP PLANNING's menu: `mode` sets manual (true) or automatic inputs, as the MANUAL and AUTO softkeys do. */
 export declare const tripMenu: (mode: (manual: boolean) => void) => MenuOption[];
 /**

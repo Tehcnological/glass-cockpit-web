@@ -38,6 +38,7 @@ export declare class ProcFlow {
     pending: {
         act: () => void;
         from: "menu" | "select";
+        load?: boolean;
     } | null;
     grp: Grp;
     /** The selected procedure, transition and runway. */
@@ -60,9 +61,12 @@ export declare class ProcFlow {
     runways(): string[];
     private points;
     private loaded;
-    /** The ACTIVATE items need a loaded approach, ACTIVATE MISSED APPROACH one with missed approach legs. */
+    /** The ACTIVATE items need a loaded approach. ACTIVATE MISSED APPROACH (the trainer) needs it active, an approach leg
+     * flying, and no missed approach already in progress; and it needs missed approach legs to go to. */
     enabled(i: number): boolean;
     private confirm;
+    /** NOT APPROVED FOR GPS's question: the trainer asks it on LOAD? too. */
+    question(): "Load approach?" | "Activate approach?";
     /** Whether the small knob would spell the airport (keyboard typing goes there). */
     typing(): boolean;
     private order;

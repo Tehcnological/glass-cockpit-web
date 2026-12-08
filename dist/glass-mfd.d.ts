@@ -30,7 +30,7 @@ export interface MfdState extends Knobs {
     lon: number;
     /** Magnetic variation, degrees east positive: bearings on the pages are magnetic. */ magVar: number;
     /** Map range, nm from the aircraft to the edge of the map's short side. */ range: number;
-    /** NORTH UP, TRK UP, DTK UP or HDG UP; MAP SETUP changes it and reports it. */ orientation: Orientation;
+    /** NORTH UP, TRACK UP, DTK UP or HDG UP; MAP SETUP changes it and reports it. */ orientation: Orientation;
     /** Map symbols, and the VORs, NDBs and fixes the NRST and WPT pages list (`name`, `freq` and the rest fill in their details). */
     points: MapPoint[];
     airspaces: Airspace[];
@@ -44,6 +44,7 @@ export interface MfdState extends Knobs {
     /** Set by DIRECT TO: where the direct leg to the active waypoint starts. */ directFrom: LatLon | null;
     /** Vector-to-final is active (PROC): the active waypoint is the final approach fix, on the final course. */ vtf: boolean;
     /** Waypoint sequencing is suspended (the PFD's SUSP): set as the aircraft passes the approach's missed approach point, or while a hold is active. */ susp: boolean;
+    /** AUX - SYSTEM SETUP's GPS CDI selection, reported through `onChange`: pass it to `GpsCdi` as `selected`. 0 AUTO, 1 2.0 nm, 2 1.0 nm, 3 0.3 nm. */ gpsCdi: number;
     /** Barometric minimums, feet; null is off. Not drawn here: PROC's approach loading sets them for the PFD (reported through `onChange`). */ minimums: number | null;
     engine: Engine;
     /** Which NAV shows green as the CDI source. */ cdiSource: CdiSource;

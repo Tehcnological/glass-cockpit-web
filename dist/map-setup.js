@@ -2,6 +2,8 @@
 // something this package draws are here: Map, Airways and Profile; a row without `step` is shown grey.
 import { ORIENTATIONS, TRACK_VECTOR, stepRange } from "./map.js";
 const AIRWAY_MODES = ["Off", "All", "LO Only", "HI Only"];
+/** MAP SETUP's ORIENTATION values, by `ORIENTATIONS` (the trainer: mixed case, where the map's annunciation is upper case). */
+export const ORIENTATION_VALUES = ["North up", "Track up", "DTK up", "HDG up"];
 // Pilot's Guide, Table 5-4: an airway range goes up to 500 nm.
 const MAX_AIRWAY_RANGE = 500;
 const pick = (list, at, d) => list[Math.max(0, Math.min(list.length - 1, list.indexOf(at) + d))];
@@ -15,7 +17,7 @@ export const SETUP_GROUPS = [
     {
         name: "Map",
         rows: [
-            { label: "ORIENTATION", value: (s) => s.orientation, step: (s, d) => ({ orientation: pick(ORIENTATIONS, s.orientation, d) }) },
+            { label: "ORIENTATION", value: (s) => ORIENTATION_VALUES[ORIENTATIONS.indexOf(s.orientation)], step: (s, d) => ({ orientation: pick(ORIENTATIONS, s.orientation, d) }) },
             grey("AUTO ZOOM"), grey("LAND DATA"),
             // shortcut: TRACK VECTOR's on/off and look-ahead time are one field; the real unit has two.
             {

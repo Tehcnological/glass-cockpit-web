@@ -2,6 +2,9 @@ import { clamp, mod } from "./page.js";
 import { isLocalizer } from "./radio.js";
 /** The AFCS keys on the MFD's bezel, as bezel Controls. */
 export const AFCS_KEYS = ["AP", "FD", "HDG", "ALT", "NAV", "VNV", "APR", "BC", "VS", "FLC", "NOSE_UP", "NOSE_DN"];
+/** The AFCS status alerts in red, first shown first: AFCS (the trainer's word for a system failure), then the trainer's
+ * table order. PFT comes after them. */
+const ALERTS = [["system", "AFCS"], ["pitch", "PTCH"], ["roll", "ROLL"], ["pitchTrim", "PTRM"], ["rollTrim", "RTRM"], ["yawTrim", "YTRM"]];
 /** How long the preflight test runs, seconds. Assumed: the Pilot's Guide gives no time, only that it runs at power-up. */
 export const PFT_S = 5;
 // Pilot's Guide limits and steps.
@@ -152,7 +155,7 @@ export class Afcs {
     get testing() {
         return this.pftEnd !== 0 || !!this.s.faults?.pft;
     }
-    /** A ROLL, PTCH or SYS failure: no autopilot. */
+    /** A ROLL, PTCH or AFCS failure: no autopilot. */
     get servoFault() {
         const f = this.s.faults;
         return !!(f?.roll || f?.pitch || f?.system);
@@ -555,8 +558,9 @@ export class Afcs {
         const field = (text, color, f) => f && f.until > now ? { text, color: f.color, flash: true } : { text, color, flash: false };
         const ap = this.flash.ap && this.flash.ap.until > now ? this.flash.ap : undefined;
         const f = this.s.faults;
-        const alert = field(f?.system ? "SYS" : f?.pitch ? "PTCH" : f?.roll ? "ROLL" : this.pftEnd || f?.pft ? "PFT" : "", // nothing until it starts
-        f?.system || f?.pitch || f?.roll || f?.pft ? "red" : "white");
+        const fault = ALERTS.find(([k]) => f?.[k])?.[1];
+        const alert = field(fault ?? (this.pftEnd || f?.pft ? "PFT" : ""), // nothing until it starts
+        fault || f?.pft ? "red" : "white");
         const status = this.ap ? field(this.held ? "CWS" : "AP", this.held ? "white" : "green") : ap ? field("AP", ap.color, ap) : blank;
         if (!this.fdOn) {
             return { lateralArmed: blank, lateralActive: blank, status, verticalActive: blank, verticalReference: blank, verticalArmed: blank, airspeedRef: null, maxspd: false, alert };

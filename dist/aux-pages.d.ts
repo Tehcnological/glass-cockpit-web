@@ -14,6 +14,7 @@ export interface Setup {
     /** Page Navigation: seconds the page group tabs stay up, 2 to 10. */ timeout: number;
     /** Nearest Airports: the runway surface an airport needs. */ surface: (typeof SURFACES)[number];
     /** Nearest Airports: the runway length an airport needs, feet. */ minLength: number;
+    /** GPS CDI selected (the trainer's index, see `GpsCdi`): 0 AUTO, 1 2.0 nm, 2 1.0 nm, 3 0.3 nm. */ gpsCdi: number;
 }
 /** Pilot's Guide defaults; FG1000's data bar (GS, DTK, TRK, ETE) and page tab timeout (3 s). `offset`: the browser's. */
 export declare const setupDefaults: (offset?: number) => Setup;

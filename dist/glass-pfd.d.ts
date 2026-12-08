@@ -11,6 +11,7 @@ export type { Checklist } from "./mfd-pages.js";
 export type { MapPoint, Airspace, LatLon } from "./map.js";
 export type { Airport, Runway, Freq, Station, Procedure, ProcLeg } from "./nav.js";
 export { gpsApproved, sequenceLeg, vtfLeg, type Hold } from "./nav.js";
+export { GpsCdi, GPS_MESSAGES, CDI_SCALE, CDI_PHASE_ANN, approachWidth, cdiDots, terminal, type CdiPhase, type GpsCdiInput } from "./gps-cdi.js";
 export type { Radio, Radios, RadioFailure } from "./surround.js";
 export { DisplayBackup, displayModes, type DisplayMode } from "./display-backup.js";
 export type { DisplayOptions } from "./display.js";
@@ -193,7 +194,7 @@ export declare class GlassPfd {
     /** The AHRS alignment box, over FG1000's attitude red X. */ private alignBox;
     /** FG1000's ATTITUDE FAIL text, which the alignment box replaces. */ private alignText;
     /** The compass rose's N, 3, 6 ... 33, which a heading failure blanks. */ private roseLabels;
-    /** The AFCS status alert box above the airspeed tape (PFT, ROLL, PTCH, SYS). */ private alertBox;
+    /** The AFCS status alert box above the airspeed tape (PFT, AFCS, PTCH, ROLL, PTRM, RTRM, YTRM). */ private alertBox;
     private ui;
     /** Pan mode ends after a minute with no joystick input, as on the MFD. */
     private idle;
@@ -216,6 +217,9 @@ export declare class GlassPfd {
     private openWindow;
     private menu;
     private xpdrDigit;
+    private xpdrCancel;
+    /** A mode or code the pilot chose, which the readout holds for 2 s (the trainer). */
+    private xpdrSet;
     private ident;
     private later;
     private defaults;
@@ -229,6 +233,8 @@ export declare class GlassPfd {
     private timerField;
     private timerAction;
     private timerLabel;
+    /** The host's messages, then the PFD's own. */
+    private alertList;
     private tick;
     /** Merge new values into the state and redraw. */
     set(patch: Partial<PfdState>): void;
