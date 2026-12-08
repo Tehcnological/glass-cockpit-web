@@ -18,7 +18,7 @@ export const PX = 730, PW = 289, R = PX + PW - 12;
 export const pbox = (y: number, h: number, title: string, body = "") => groupBox({ x: PX, y, w: PW, h, title, body });
 /** Escaped data text, under the cursor (cyan box, black text) when `on`; the box a little wider, as textW runs short on W and M. */
 export const curText = (x: number, y: number, s: string, size: number, on: boolean, ink = CYAN, anchor = "start") =>
-  on ? hiText(x, y, esc(s), size, anchor, textW(s, size) * 1.1) : t(x, y, esc(s), size, ink, anchor);
+  on ? hiText(x, y, esc(s), size, anchor, textW(s, size) + (s.match(/[WM]/g)?.length ?? 0) * size * 0.2 + 2) : t(x, y, esc(s), size, ink, anchor);
 /** Text cut to about w units. */
 export const fit = (s: string, size: number, w: number) => {
   let out = s;
