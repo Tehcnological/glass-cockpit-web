@@ -38,7 +38,7 @@ export class ProcFlow {
   kind: ProcKind = "APR";
   yes = true;
   /** The activation NOT APPROVED FOR GPS asks about, and the view NO goes back to. */
-  pending: { act: () => void; from: "menu" | "select" } | null = null;
+  pending: { act: () => void; from: "menu" | "select"; load?: boolean } | null = null;
   grp: Grp = "APR";
   /** The selected procedure, transition and runway. */
   apr = 0;
@@ -61,7 +61,9 @@ export class ProcFlow {
     const s = this.h.s();
     const apts = this.planAirports();
     this.airport = apts[apts.length - 1]?.id ?? nearest(s.airports, s.lat, s.lon, 0, 1)[0]?.item.id ?? null;
-    [this.view, this.item, this.kind, this.grp, this.apr, this.trans, this.rwy, this.pending, this.baro] = ["menu", SELECT_APPROACH, "APR", "APR", 0, 0, 0, null, s.minimums ?? null];
+    [this.view, this.kind, this.grp, this.apr, this.trans, this.rwy, this.pending, this.baro] = ["menu", "APR", "APR", 0, 0, 0, null, s.minimums ?? null];
+    // The trainer opens on the most relevant ACTIVATE item: MISSED, then APPROACH, then VECTOR-TO-FINAL, else SELECT APPROACH.
+    this.item = [2, 1, 0].find((i) => this.enabled(i)) ?? SELECT_APPROACH;
     this.entry.cancel();
   }
 
@@ -100,18 +102,29 @@ export class ProcFlow {
     return loadedApproach(this.h.s().route);
   }
 
-  /** The ACTIVATE items need a loaded approach, ACTIVATE MISSED APPROACH one with missed approach legs. */
+  /** The ACTIVATE items need a loaded approach. ACTIVATE MISSED APPROACH (the trainer) needs it active, an approach leg
+   * flying, and no missed approach already in progress; and it needs missed approach legs to go to. */
   enabled(i: number) {
     const a = this.loaded();
-    if (i === 2) return !!a?.pts.some((p) => typeof p !== "string" && p.role === "MISSED");
+    if (i === 2) {
+      const s = this.h.s();
+      const leg = s.route[s.activeLeg];
+      return !!a && s.activeLeg >= a.start && !(typeof leg !== "string" && leg?.role === "MISSED") &&
+        a.pts.some((p) => typeof p !== "string" && p.role === "MISSED");
+    }
     return i >= SELECT_APPROACH || a !== null;
   }
 
-  // v13 trainer: activating an approach the GPS may not fly asks NOT APPROVED FOR GPS first, YES selected.
-  private confirm(name: string, act: () => void) {
+  // v13 trainer: loading or activating an approach the GPS may not fly asks NOT APPROVED FOR GPS first, YES selected.
+  private confirm(name: string, act: () => void, load = false) {
     if (gpsApproved(name)) return act();
-    this.pending = { act, from: this.view === "menu" ? "menu" : "select" };
+    this.pending = { act, from: this.view === "menu" ? "menu" : "select", load };
     [this.view, this.yes] = ["ask", true];
+  }
+
+  /** NOT APPROVED FOR GPS's question: the trainer asks it on LOAD? too. */
+  question() {
+    return this.pending?.load ? "Load approach?" : "Activate approach?";
   }
 
   /** Whether the small knob would spell the airport (keyboard typing goes there). */
@@ -166,7 +179,10 @@ export class ProcFlow {
     if (this.entry.editing) {
       const v = this.entry.ent();
       if (v) [this.airport, this.apr, this.trans, this.rwy, this.grp] = [v, 0, 0, 0, "APR"];
-    } else if (this.grp === "ACTIVATE" && p) this.confirm(p.name, () => this.load(true));
+    } else if ((this.grp === "ACTIVATE" || this.grp === "LOAD") && p && !p.kind) {
+      const act = this.grp === "ACTIVATE";
+      this.confirm(p.name, () => this.load(act), !act);
+    }
     else if (this.grp === "LOAD" || this.grp === "ACTIVATE") this.load(this.grp === "ACTIVATE");
     else {
       const order = this.order();

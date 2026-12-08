@@ -48,8 +48,7 @@ test("SUSP and ACTIVATE MISSED APPROACH: the first missed approach leg active", 
 const activateMissed = (s) => {
   const h = { s, changes: [] };
   h.flow = new ProcFlow({ s: () => h.s, change: (p) => h.changes.push(p), close: () => {} });
-  h.flow.open();
-  h.flow.fms(true, -1); // from SELECT APPROACH up to ACTIVATE MISSED APPROACH
+  h.flow.open(); // the trainer opens on ACTIVATE MISSED APPROACH with the approach active
   h.flow.ent();
   return h.changes[0];
 };

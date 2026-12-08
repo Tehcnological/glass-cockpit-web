@@ -2,7 +2,7 @@
 // racetrack and sequencing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FplTool, toolEnabled } from "../dist/fpl-tools.js";
+import { FplTool, holdDistance, holdLabel, holdTime, toolEnabled } from "../dist/fpl-tools.js";
 import { deleteEntry, holdAtPresentPosition, holdAtWaypoint, holdTrack, isHold, resumePatch, sequenceLeg, suspended } from "../dist/nav.js";
 import { fplMenu } from "../dist/page-menu.js";
 import { symbolPoints } from "../dist/map.js";
@@ -40,40 +40,63 @@ test("the hold window: course into the fix, right turns, 1 minute legs; LOAD? in
   assert.equal(rows.find((r) => r.label === "WAYPOINT").value, "C");
   assert.equal(rows.find((r) => r.label === "COURSE").value, "090°", "B to C is due east");
   assert.ok(rows.find((r) => r.label === "COURSE").cur);
-  assert.equal(rows.find((r) => r.label === "TURN").value, "Right");
-  assert.equal(rows.find((r) => r.label === "LEG").value, "Time");
-  assert.equal(rows.find((r) => r.label === "TIME").value, "1.0MIN");
+  assert.equal(rows.find((r) => r.label === "TURN").value, "RIGHT");
+  assert.equal(rows.find((r) => r.label === "LEG").value, "TIME");
+  assert.equal(rows.find((r) => r.label === "TIME").value, "1:00");
+  assert.equal(rows[3].value, "INBOUND");
   t.fms(s, false, -5); // 085
   assert.deepEqual(t.ent(s), { close: false });
-  t.fms(s, false, 1); // Left
+  t.ent(s); // INBOUND
+  t.fms(s, false, 1); // LEFT
   t.ent(s);
-  t.ent(s); // Time
-  t.fms(s, false, 1); // 1.5 min
-  assert.equal(t.rows(s).find((r) => r.label === "TIME").value, "1.5MIN");
+  t.ent(s); // TIME
+  t.fms(s, false, 1); // 1:30
+  assert.equal(t.rows(s).find((r) => r.label === "TIME").value, "1:30");
   t.ent(s);
   assert.ok(t.rows(s).at(-1).cur && t.rows(s).at(-1).label === "LOAD?");
   const want = holdAtWaypoint(s, 2, { course: 85, turn: "L", time: 1.5 });
   assert.deepEqual(t.ent(s), { patch: want, close: true });
 });
 
-test("the hold window: time in half minutes 0.5 to 5, or distance in nm; the large knob moves the cursor", () => {
+// The trainer: leg time 0:30 to 9:59, distance 1.0 to 99.9 nm, defaults by altitude.
+test("the hold window: time 0:30 to 9:59, or distance to 99.9 nm; the large knob moves the cursor", () => {
   const t = tool();
   t.open("Hold At Waypoint", s, 2);
-  t.fms(s, true, 3); // to the leg value
+  t.fms(s, true, 4); // to the leg value
   t.fms(s, false, -5);
-  assert.equal(t.rows(s).find((r) => r.label === "TIME").value, "0.5MIN");
-  t.fms(s, false, 20);
-  assert.equal(t.rows(s).find((r) => r.label === "TIME").value, "5.0MIN");
+  assert.equal(t.rows(s).find((r) => r.label === "TIME").value, "0:30");
+  t.fms(s, false, 40);
+  assert.equal(t.rows(s).find((r) => r.label === "TIME").value, "9:59");
   t.fms(s, true, -1);
-  t.fms(s, false, 1); // Distance
-  assert.equal(t.rows(s).find((r) => r.label === "LEG").value, "Distance");
-  assert.equal(t.rows(s).find((r) => r.label === "DISTANCE").value, "1NM");
+  t.fms(s, false, 1); // DIST
+  assert.equal(t.rows(s).find((r) => r.label === "LEG").value, "DIST");
+  assert.equal(t.rows(s).find((r) => r.label === "DISTANCE").value, "4.0NM", "the default below 6,500 ft");
   t.fms(s, true, 1);
   t.fms(s, false, 3);
   t.fms(s, true, 1);
   const h = t.ent(s).patch.route[3].hold;
-  assert.equal(h.distance, 4);
+  assert.equal(h.distance, 7);
   assert.equal(h.time, undefined);
+  t.open("Hold At Waypoint", s, 2);
+  t.fms(s, true, 3);
+  t.fms(s, false, 1);
+  t.fms(s, true, 1);
+  t.fms(s, false, 200);
+  assert.equal(t.rows(s).find((r) => r.label === "DISTANCE").value, "99.9NM");
+});
+
+test("the hold window's defaults by altitude, and OUTBOUND keeps the same hold", () => {
+  assert.deepEqual([holdTime(0), holdTime(14000), holdTime(14001)], [1, 1, 1.5]);
+  assert.deepEqual([6499, 6500, 14499, 20499, 26499, 34499, 38499, 44499, 46499, 46500].map(holdDistance), [4, 6, 6, 10, 11, 12, 13, 14, 15, 16]);
+  const t = tool();
+  const high = { ...s, alt: 16000 };
+  t.open("Hold At Waypoint", high, 2);
+  assert.equal(t.rows(high).find((r) => r.label === "TIME").value, "1:30");
+  t.ent(high);
+  t.fms(high, false, 1); // OUTBOUND
+  assert.deepEqual([t.rows(high)[2].value, t.rows(high)[3].value], ["270°", "OUTBOUND"]);
+  for (let i = 0; i < 4; i++) t.ent(high);
+  assert.deepEqual(t.ent(high).patch.route[3].hold, { course: 90, turn: "R", time: 1.5 });
 });
 
 test("CLR or MENU closes the hold window without a change", () => {
@@ -88,7 +111,7 @@ test("hold at present position: a user waypoint here, direct to it, the hold aft
   const rows = t.rows(s);
   assert.equal(rows[0].label, "HOLD AT P.POS");
   assert.equal(rows.find((r) => r.label === "COURSE").value, "045°", "the current track");
-  for (let i = 0; i < 4; i++) t.ent(s);
+  for (let i = 0; i < 5; i++) t.ent(s);
   const r = t.ent(s);
   assert.equal(r.close, true);
   assert.deepEqual(r.patch, holdAtPresentPosition(s, { course: 45, turn: "R", time: 1 }));
@@ -113,12 +136,27 @@ test("the PFD falls back to the heading for present position's course", () => {
   assert.equal(t.rows(pfd).find((r) => r.label === "COURSE").value, "200°");
 });
 
+// The trainer: Edit Hold, not Remove Hold, on a hold or its fix; the window opens on the hold there.
+test("Edit Hold: the label on a hold or its fix, and the window opens on that hold", () => {
+  const held = { ...s, route: holdAtWaypoint(s, 2, { course: 270, turn: "L", distance: 7 }).route }; // A B C hold D
+  assert.deepEqual([1, 2, 3, 4, null].map((i) => holdLabel(held.route, i)), ["Hold At Waypoint", "Edit Hold", "Edit Hold", "Hold At Waypoint", "Hold At Waypoint"]);
+  const t = tool();
+  t.open("Hold At Waypoint", held, 3);
+  const rows = t.rows(held);
+  assert.equal(rows.find((r) => r.label === "WAYPOINT").value, "C");
+  assert.deepEqual(["COURSE", "TURN", "LEG", "DISTANCE"].map((l) => rows.find((r) => r.label === l).value), ["270°", "LEFT", "DIST", "7.0NM"]);
+  for (let i = 0; i < 5; i++) t.ent(held);
+  const p = t.ent(held).patch;
+  assert.equal(p.route.length, 5, "replaced, not added");
+  assert.deepEqual(p.route[3].hold, { course: 270, turn: "L", distance: 7 });
+});
+
 test("which hold options the menu offers", () => {
   assert.ok(!toolEnabled("Hold At Waypoint", s, null), "needs a waypoint under the cursor");
   assert.ok(toolEnabled("Hold At Waypoint", s, 2));
   assert.ok(!toolEnabled("Hold At Waypoint", s, 4), "not on the empty row");
   const held = { ...s, route: holdAtWaypoint(s, 2, H).route };
-  assert.ok(!toolEnabled("Hold At Waypoint", held, 3), "on a hold: Remove Hold instead");
+  assert.ok(toolEnabled("Hold At Waypoint", held, 3), "on a hold: Edit Hold");
   assert.ok(!toolEnabled("Create ATK Offset Waypoint", held, 3), "no along track offset from a hold's zero-length leg");
   assert.ok(toolEnabled("Hold At Present Position", s, null));
   assert.ok(toolEnabled("Hold At Present Position", { ...s, route: [] }, null));

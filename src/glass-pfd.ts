@@ -23,7 +23,7 @@ import { XPDR_ENTRY_MS, XPDR_HOLD_MS, vfr, xpdrKey, xpdrModeText } from "./xpdr.
 import { cdiLabel, dmeText, nextBrg } from "./radio.js";
 import { BLANK as blank, CYAN, Highlighter, IdEntry, ListView, NS, dimKey, esc, firstRow, key as k, screenBox, type Key } from "./ui.js";
 import { firstOption, fplMenu, stepMenu } from "./page-menu.js";
-import { FPL_TOOLS, FplTool, holdRow, toolEnabled, type FplToolName } from "./fpl-tools.js";
+import { FPL_TOOLS, FplTool, holdRow, MENU_QUESTIONS, toolEnabled, type FplToolName, type ToolEnt } from "./fpl-tools.js";
 import { vsiPointer, vsiText } from "./vsi.js";
 import { uaIgnores, unusualAttitude } from "./unusual-attitude.js";
 import type { AfcsDisplay, AfcsField } from "./afcs.js";
@@ -496,6 +496,14 @@ export class GlassPfd {
           const o = this.pageMenu()[u.cursor];
           if (o?.tool) {
             this.tool.open(o.tool, this.state);
+            u.window = "TOOL";
+            return this.set({});
+          }
+          // The trainer asks before Delete Flight Plan and Invert Flight Plan.
+          const ask = o?.patch && MENU_QUESTIONS[o.label];
+          if (ask) {
+            const label = o.label;
+            this.tool.ask({ title: "", lines: ask, yes: "YES", no: "NO", patch: () => (this.pageMenu().find((x) => x.label === label)?.patch as ToolEnt["patch"]) ?? null });
             u.window = "TOOL";
             return this.set({});
           }
@@ -1114,7 +1122,7 @@ export class GlassPfd {
         PROC_MENU.forEach((m, i) => rows.push({ label: m, cells: [], color: f.enabled(i) ? CYAN : "#808080", cur: i === f.item }));
       } else if (f.view === "ask") {
         rows.push({ label: "- NOT APPROVED FOR GPS -", cells: [], title: true });
-        for (const t of ["GPS guidance is for", "monitoring only.", "Activate approach?"]) rows.push({ label: t, cells: [] });
+        for (const t of ["GPS guidance is for", "monitoring only.", f.question()]) rows.push({ label: t, cells: [] });
         rows.push({ label: "", cells: [{ text: "YES", right: 110, cur: f.yes }, { text: "NO", right: 190, cur: !f.yes }] });
       } else {
         const g = f.grp;

@@ -14,10 +14,11 @@ test("the cursor skips dim options and stops at the ends", () => {
 });
 
 test("the flight plan menu lists the trainer's options in its order", () => {
-  assert.equal(FPL_OPTIONS.length, 18);
-  assert.equal(FPL_OPTIONS[0], "Store Flight Plan");
-  assert.equal(FPL_OPTIONS[2], "Delete Flight Plan");
-  assert.equal(FPL_OPTIONS[17], "Hold At Present Position");
+  assert.equal(FPL_OPTIONS.length, 19);
+  assert.equal(FPL_OPTIONS[0], "Activate Leg", "the trainer's first option on the active flight plan");
+  assert.equal(FPL_OPTIONS[3], "Delete Flight Plan");
+  assert.equal(FPL_OPTIONS[5], "Collapse Airways", "airways start expanded");
+  assert.equal(FPL_OPTIONS[18], "Hold At Present Position");
   assert.deepEqual(fplMenu([], 0).map((o) => o.label), FPL_OPTIONS);
 });
 

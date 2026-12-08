@@ -4,8 +4,8 @@
 import { Page, clamp, deg3, mod } from "./page.js";
 import { mapGroup, mapUp, rangeLabel, type LatLon, type MapGeometry, type MapPoint } from "./map.js";
 import { SETUP_GROUPS, type MapSettings } from "./map-setup.js";
-import { bearingDistance, cancelDirectTo, cancelParallel, deleteEntry, directToPatch, findPoint, isHold, isParallel, latLon, nearest, planEntry, planName, procKind, routePoint, vtfEdit, type Airport, type Procedure, type ProcKind } from "./nav.js";
-import { FPL_TOOLS, FplTool, holdRow, toolEnabled, type FplToolName } from "./fpl-tools.js";
+import { bearingDistance, cancelDirectTo, cancelParallel, directToPatch, findPoint, isHold, latLon, nearest, planEntry, planName, procKind, routePoint, vtfEdit, type Airport, type Procedure, type ProcKind } from "./nav.js";
+import { activateLegConfirm, FPL_TOOLS, FplTool, holdLabel, holdRow, MENU_QUESTIONS, removeConfirm, toolEnabled, type Confirm, type FplToolName } from "./fpl-tools.js";
 import { BLANK, CYAN, Highlighter, IdEntry, ListView, NS, dimKey, esc, firstRow, key, type Key } from "./ui.js";
 import { airportInfoMenu, destination, firstOption, fplMenu, gpsStatusMenu, nearestVorMenu, stepMenu, tripMenu, type MenuOption } from "./page-menu.js";
 import type { MfdState } from "./glass-mfd.js";
@@ -998,21 +998,25 @@ const resolve = (s: MfdState, r: string | MapPoint) => routePoint(r, s.points, s
 
 // ActiveFlightPlanNarrow: the legs with desired track, distance and altitude; the arrow marks the active leg. With the
 // cursor on, the outer knob moves it and the inner knob opens WAYPOINT ENTRY, which adds a waypoint after the selected one.
-// shortcut: ENT on a leg activates it (the real unit's MENU > Activate Leg; FG1000's ENT does nothing), and CLR deletes
-// without asking.
+// The trainer asks first: Activate Leg (PAGE MENU, and ENT on a leg here, our shortcut; FG1000's ENT does nothing) opens
+// ACTIVATE LEG, and CLR asks Remove <IDENT>? (Remove Holding Pattern? on a hold).
 class FlightPlanPage extends MapPage {
   // PAGE MENU (v13 trainer's options): Invert, Delete and Remove Approach work here, and Closest Point of FPL, Parallel
   // Track, Create ATK Offset Waypoint and Hold At Waypoint (on the waypoint under the cursor) and Hold At Present
-  // Position open their windows; the rest are dim. With the cursor on a hold, Remove Hold takes Hold At Waypoint's place.
+  // Position open their windows; the rest are dim. On a hold, or a fix with one after it, the trainer's Edit Hold takes
+  // Hold At Waypoint's place and opens the hold window on it.
   pageMenu(): MenuOption[] {
     // Each option's change is worked out again from the state when ENT carries it out (the host may have moved on).
     const now = (label: string) => fplMenu(this.s.route, this.s.activeLeg).find((o) => o.label === label)?.patch;
     const sel = this.crsr ? this.rows.sel : null;
-    return fplMenu(this.s.route, this.s.activeLeg).map(({ label, patch }) => label === "Hold At Waypoint" && sel !== null && isHold(this.s.route[sel]) ? {
-      label: "Remove Hold",
-      act: () => this.clr(),
-    } : (FPL_TOOLS as readonly string[]).includes(label) ? {
+    return fplMenu(this.s.route, this.s.activeLeg).map(({ label, patch }) => label === "Activate Leg" ? {
       label,
+      act: sel !== null && activateLegConfirm(this.s, sel) ? () => this.ent() : undefined,
+    } : MENU_QUESTIONS[label] ? {
+      label,
+      act: patch && (() => this.ask({ title: "", lines: MENU_QUESTIONS[label]!, yes: "YES", no: "NO", patch: () => now(label) ?? null })),
+    } : (FPL_TOOLS as readonly string[]).includes(label) ? {
+      label: label === "Hold At Waypoint" ? holdLabel(this.s.route, sel) : label,
       act: toolEnabled(label as FplToolName, this.s, sel) ? () => this.m.open(this.tools().open(label as FplToolName, sel ?? 0)) : undefined,
     } : {
       label,
@@ -1060,18 +1064,17 @@ class FlightPlanPage extends MapPage {
     this.rows.sel = at;
   }
 
-  ent() {
-    const at = this.rows.sel;
-    const s = this.s;
-    // Activating a leg cancels Parallel Track (Pilot's Guide).
-    if (this.crsr && at > 0 && at < s.route.length) this.m.change({ ...(s.route.some(isParallel) && { route: cancelParallel(s.route) }), activeLeg: at, directFrom: null, vtf: false });
+  private ask(c: Confirm | null) {
+    if (c) this.m.open(this.tools().ask(c));
   }
 
+  ent() {
+    if (this.crsr) this.ask(activateLegConfirm(this.s, this.rows.sel));
+  }
+
+  // A fix's hold goes with it (deleteEntry).
   clr() {
-    const s = this.s;
-    const at = this.rows.sel;
-    if (!this.crsr || at >= s.route.length) return;
-    this.m.change(deleteEntry(s, at)); // a fix's hold goes with it
+    if (this.crsr) this.ask(removeConfirm(this.s, this.rows.sel));
   }
 
   draw() {
@@ -1393,8 +1396,9 @@ class ProceduresPage extends MfdPage {
     const label = (t: string, y: number, fill = CYAN) => `<text x="874" y="${y}" fill="${fill}" text-anchor="middle" style="${style};font-size:19.35px">${t}</text>`;
     let menu = "";
     for (let i = 0; i < PROC_MENU.length; i++) menu += text(`Menu${i}`, 740, 130 + i * 30);
-    // v13 trainer: ACTIVATE? on an approach the GPS may not fly asks first.
-    const ask = ["- NOT APPROVED FOR GPS -", "GPS guidance is for", "monitoring only.", "Activate approach?"].map((t, i) => label(t, 300 + i * 30, "#ffffff")).join("");
+    // v13 trainer: LOAD? or ACTIVATE? on an approach the GPS may not fly asks first; the question is drawn with the flow.
+    const ask = ["- NOT APPROVED FOR GPS -", "GPS guidance is for", "monitoring only."].map((t, i) => label(t, 300 + i * 30, "#ffffff")).join("") +
+      text("Question", 874, 390, "#ffffff", 19.35, "middle");
     // The loading page covers the page under it, from the engine strip to the screen's right edge.
     g.innerHTML =
       `<g id="ProceduresSelect"><rect x="150" y="53.5" width="874" height="690" fill="#000000"/><g id="ProceduresPanel"/></g>` +
@@ -1473,6 +1477,7 @@ class ProceduresPage extends MfdPage {
       this.p.text(`Menu${i}`, PROC_MENU[i], f.enabled(i) ? CYAN : "#808080");
       this.m.hl.set(this.p.el(`Menu${i}`), f.view === "menu" && this.crsr && i === f.item);
     }
+    this.p.text("Question", f.question());
     this.p.text("Yes", "YES");
     this.p.text("No", "NO");
     this.m.hl.set(this.p.el("Yes"), f.view === "ask" && f.yes);
@@ -1661,6 +1666,13 @@ export class FplToolPage extends MfdPage {
 
   open(name: FplToolName, sel: number) {
     this.tool.open(name, this.s, sel);
+    this.crsr = true;
+    return this;
+  }
+
+  /** The flight plan's question (ACTIVATE LEG, Remove ...?, Delete or Invert), in this window. */
+  ask(c: Confirm) {
+    this.tool.ask(c);
     this.crsr = true;
     return this;
   }
