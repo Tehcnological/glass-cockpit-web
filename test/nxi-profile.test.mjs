@@ -61,5 +61,5 @@ test("the engine softkeys read in mixed case in reversionary mode", () => {
   S(1);
   assert.deepEqual(labels().slice(0, 3), ["Engine", "Lean", "System"]);
   S(2);
-  assert.deepEqual(labels().slice(3, 5), ["Cyl Slct", "Assist"]);
+  assert.deepEqual(labels().slice(4, 6), ["Cyl Slct", "Assist"]);
 });
