@@ -22,6 +22,10 @@ test("en route to terminal ramps linearly over 1 nm flown", () => {
   assert.equal(fly(c, { phase: 2 }, 0.245).fullScale, 1, "snaps to 1.0 within 0.01");
   assert.equal(fly(c, { phase: 2 }, 5).fullScale, 1);
   near(fly(c, { phase: 1 }, 0.5).fullScale, 1.5, "and back out");
+  const d = new GpsCdi();
+  fly(d, { phase: 2 }, 5);
+  for (let k = 0; k < 10; k++) fly(d, { phase: 1 }, 0.001);
+  near(d.fullScale, 1.01, "small steps leave 1.0 too");
 });
 
 test("no ramp without a valid ground speed", () => {

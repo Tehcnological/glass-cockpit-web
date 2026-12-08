@@ -66,7 +66,7 @@ export class GpsCdi {
       let fs = this.fullScale + (this.to - this.from) * ((gs * i.dt) / 3600);
       fs = this.to < this.from ? Math.max(fs, this.to) : Math.min(fs, this.to);
       fs = Math.min(RAMP_MAX, Math.max(MIN_SCALE, fs));
-      this.fullScale = Math.abs(fs - 1) < 0.01 ? 1 : fs;
+      this.fullScale = this.to === 1 && Math.abs(fs - 1) < 0.01 ? 1 : fs; // only on the way to 1.0, or it would never leave
     } else if (phase === 4) {
       const width = i.approachWidth ?? approachWidth(0);
       if (fafNm > 2) [this.fullScale, this.fafFrom, this.fafD0] = [1, 1, 2];
