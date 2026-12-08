@@ -19,6 +19,7 @@ import { MIN_BLANK, minView, stepBaro } from "./apr-info.js";
 import { PanIdle, panInfo, panMarkup, panMove, panStart, panTarget, type Pan, type PanView } from "./pan.js";
 import { bearingDistance, bestApproach, directToPatch, cancelDirectTo, findPoint, latLon, nearest, nrstFreq, planName, resumePatch, routePoint, suspended, type Airport, type Procedure } from "./nav.js";
 import { alertsKey, seenAlerts } from "./alerts.js";
+import { XPDR_ENTRY_MS, XPDR_HOLD_MS, vfr, xpdrKey, xpdrModeText } from "./xpdr.js";
 import { cdiLabel, dmeText } from "./radio.js";
 import { BLANK as blank, CYAN, Highlighter, IdEntry, ListView, NS, dimKey, esc, firstRow, key as k, screenBox, type Key } from "./ui.js";
 import { firstOption, fplMenu, stepMenu } from "./page-menu.js";
@@ -287,6 +288,8 @@ export class GlassPfd {
     layers: { TRAFFIC: false, TOPO: false, TERRAIN: false } as Record<string, boolean>,
     synvis: { PATHWAY: false, "SYN TERR": false, "HRZN HDG": false, APTSIGNS: false } as Record<string, boolean>,
     wind: 0, meters: false, hpa: false, xpdrEdit: null as string | null, fpl: false,
+    /** When the code entry last changed; the code VFR goes back to; what a mode key or new code holds on the readout. */
+    xpdrAt: 0, vfrSaved: null as string | null, xpdrHold: { until: 0 } as { until: number; mode?: XpdrMode; code?: string },
     timer: { up: true, running: false, base: 0, since: 0 },
     /** The messages the ALERTS window has shown. */ alertsSeen: [] as string[],
     /** PFD > DME shows the DME window; DME TUNING picks its NAV radio. */ dme: false, dmeSource: "NAV1" as "NAV1" | "NAV2",
@@ -508,7 +511,8 @@ export class GlassPfd {
         else if (u.window === "PROC") this.proc.ent();
         return this.set({});
       case "CLR":
-        if (u.window === "NRST" && u.nrstInfo) u.nrstInfo = false;
+        if (u.menu === "code" && u.xpdrEdit !== null) this.xpdrCancel();
+        else if (u.window === "NRST" && u.nrstInfo) u.nrstInfo = false;
         else if (u.window === "DTO" && this.dtoEntry.editing) this.dtoEntry.cancel();
         else if (u.window === "PROC") this.proc.clr();
         else if (u.window === "MENU" && u.menuOf === "DTO") u.window = "DTO";
@@ -625,9 +629,16 @@ export class GlassPfd {
         return [blank, blank, blank, blank, blank, k("METERS", () => (u.meters = !u.meters), u.meters), blank,
           k("IN", () => (u.hpa = false), !u.hpa), k("HPA", () => (u.hpa = true), u.hpa), blank, back("pfd"), alerts];
       case "xpdr": {
-        const mode = (m: XpdrMode) => k(m, () => this.change({ xpdr: { ...s.xpdr, mode: m } }), s.xpdr.mode === m);
+        const mode = (m: XpdrMode) => k(m, () => this.xpdrSet({ mode: m }), s.xpdr.mode === m);
+        // The trainer: VFR toggles back to the code it replaced; CODE opens the entry on the first digit.
+        const toggleVfr = () => {
+          const v = vfr(s.xpdr.code, u.vfrSaved);
+          u.vfrSaved = v.saved;
+          u.xpdrEdit = null;
+          this.xpdrSet({ code: v.code });
+        };
         return [blank, blank, mode("STBY"), mode("ON"), mode("ALT"), mode("GND"),
-          k("VFR", () => this.change({ xpdr: { ...s.xpdr, code: "1200" } })), k("CODE", () => this.go("code")),
+          k("VFR", toggleVfr), k("CODE", () => { u.xpdrEdit = ""; u.xpdrAt = Date.now(); this.go("code"); }),
           k("IDENT", () => this.ident()), blank, back("top"), alerts];
       }
       case "engine":
@@ -637,22 +648,34 @@ export class GlassPfd {
         return [...engineKeys(u.menu as EngineMenu, (m) => () => this.go(m), this.strip), back(engineBack(u.menu as EngineMenu)), alerts]; // reached only from ENGINE
       case "code":
         return [...[0, 1, 2, 3, 4, 5, 6, 7].map((d) => k(String(d), () => this.xpdrDigit(String(d)))),
-          k("IDENT", () => this.ident()), k("BKSP", () => this.xpdrDigit("BKSP")), back("xpdr"), alerts];
+          k("IDENT", () => this.ident()), k("BKSP", () => this.xpdrDigit("BKSP")), k("BACK", () => this.xpdrCancel()), alerts];
     }
   }
 
-  // PFDInstrumentsController.setTransponderDigit: four digits set the code; BKSP takes one back.
+  // PFDInstrumentsController.setTransponderDigit: four digits set the code; BKSP takes one back. The trainer: BKSP with
+  // nothing typed cancels the entry; each key restarts its 10 s timeout (tick).
   private xpdrDigit(d: string) {
     const u = this.ui;
-    const code = d === "BKSP" ? (u.xpdrEdit ?? "").slice(0, -1) : (u.xpdrEdit ?? "") + d;
-    if (code.length === 4) {
-      u.xpdrEdit = null;
+    const r = xpdrKey(u.xpdrEdit ?? "", d);
+    u.xpdrEdit = r.typed;
+    u.xpdrAt = Date.now();
+    if (r.code) {
+      u.vfrSaved = null;
       this.go("top");
-      this.change({ xpdr: { ...this.state.xpdr, code } });
-    } else {
-      u.xpdrEdit = code;
-      this.later(45, () => { u.xpdrEdit = null; }); // transponderEditResetTimer
-    }
+      this.xpdrSet({ code: r.code });
+    } else if (r.typed === null) this.go("xpdr");
+  }
+
+  // The trainer: BACK or CLR during code entry drops the digits typed; the code shows again.
+  private xpdrCancel() {
+    this.ui.xpdrEdit = null;
+    this.go("xpdr");
+  }
+
+  /** A mode or code the pilot chose, which the readout holds for 2 s (the trainer). */
+  private xpdrSet(patch: { mode?: XpdrMode; code?: string }) {
+    this.ui.xpdrHold = { ...patch, until: Date.now() + XPDR_HOLD_MS };
+    this.change({ xpdr: { ...this.state.xpdr, ...patch } });
   }
 
   // setTransponderIdent: IDNT for 18 seconds; cancels a code entry and returns to the top menu.
@@ -775,6 +798,12 @@ export class GlassPfd {
   private tick() {
     const t = this.ui.timer;
     if (t.running && !t.up && this.timerValue() === 0) Object.assign(t, { up: true, base: 0, since: Date.now() }); // counts down to zero, then up
+    const u = this.ui;
+    if (u.xpdrEdit !== null && Date.now() - u.xpdrAt > XPDR_ENTRY_MS) {
+      u.xpdrEdit = null; // the trainer: entry times out 10 s after the last key, back to the code and the top menu
+      this.go("top");
+      return this.set({});
+    }
     this.updateXpdr();
     if (this.ui.window === "TMR/REF") this.drawWindow();
   }
@@ -893,12 +922,15 @@ export class GlassPfd {
   }
 
   // updateTransponder and updateTime: white in OFF, STBY, TEST; green in GND, ON, ALT. A code being entered shows
-  // what is typed so far.
+  // what is typed so far. The trainer: OFF and TEST read STBY, and a mode or code just chosen holds for 2 s.
   private updateXpdr() {
     const x = this.state.xpdr;
-    const color = ["GND", "ON", "ALT"].includes(x.mode) ? "#33ff33" : "#ffffff";
-    this.p.text("XPDR-MODE-text", x.ident ? "IDNT" : x.mode, color);
-    const code = this.ui.xpdrEdit === null ? x.code.padStart(4, "0") : this.ui.xpdrEdit.padEnd(4, " ");
+    const h = this.ui.xpdrHold;
+    const held = Date.now() < h.until;
+    const m = xpdrModeText((held && h.mode) || x.mode);
+    const color = m.white ? "#ffffff" : "#33ff33";
+    this.p.text("XPDR-MODE-text", x.ident ? "IDNT" : m.text, color);
+    const code = this.ui.xpdrEdit === null ? ((held && h.code) || x.code).padStart(4, "0") : this.ui.xpdrEdit.padEnd(4, " ");
     for (let i = 0; i < 4; i++) this.p.text(`XPDR-DIGIT-${3 - i}-text`, code[i], color);
     const now = new Date();
     const t = this.state.time ?? now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
