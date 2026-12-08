@@ -1786,7 +1786,11 @@ class SystemSetupPage extends PanelPage {
 
   fms(outer: boolean, d: number) {
     if (outer) this.at = clamp(this.at + (d > 0 ? 1 : -1), 0, SETUP_FIELDS.length - 1);
-    else stepSetup(this.m.ui.setup, this.at, d);
+    else {
+      const s = this.m.ui.setup;
+      stepSetup(s, this.at, d);
+      if (s.gpsCdi !== this.m.s.gpsCdi) this.m.change({ gpsCdi: s.gpsCdi });
+    }
     return true;
   }
 
@@ -1806,7 +1810,7 @@ class SystemSetupPage extends PanelPage {
       greyBox("FLIGHT DIRECTOR", [["ACTIVE FORMAT", "SINGLE CUE"]]),
       { title: "MFD DATA BAR FIELDS", rows: field("MFD DATA BAR FIELDS") },
       { title: "PAGE NAVIGATION", rows: field("PAGE NAVIGATION") },
-      greyBox("GPS CDI", [["SELECTED", "AUTO"], ["SYSTEM CDI", "____"]]),
+      { title: "GPS CDI", rows: [...field("GPS CDI"), { label: "SYSTEM CDI", value: "____", dim: true }] },
       greyBox("COM CONFIG", [["CHANNEL SPACING", "25.0 KHZ"]]),
       { title: "NEAREST AIRPORT", rows: field("NEAREST AIRPORT") },
     ]);

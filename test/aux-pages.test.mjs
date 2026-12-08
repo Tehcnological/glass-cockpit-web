@@ -47,7 +47,7 @@ test("the data bar fields", () => {
 
 test("system setup field labels are the trainer's", () => {
   assert.deepEqual(SETUP_FIELDS.map((f) => f.label), ["TIME FORMAT", "TIME OFFSET", "FIELD 1", "FIELD 2", "FIELD 3", "FIELD 4",
-    "CHANGE ON 1st CLICK", "TIMEOUT SECONDS", "RNWY SURFACE", "MIN LENGTH"]);
+    "CHANGE ON 1st CLICK", "TIMEOUT SECONDS", "SELECTED", "RNWY SURFACE", "MIN LENGTH"]);
 });
 
 test("system setup fields step with the small knob", () => {
@@ -69,6 +69,11 @@ test("system setup fields step with the small knob", () => {
   assert.equal(s.minLength, 0);
   stepSetup(s, at("MIN LENGTH"), 25);
   assert.equal(setupValue(s, at("MIN LENGTH")), "2500FT");
+  assert.equal(setupValue(s, at("SELECTED")), "AUTO");
+  stepSetup(s, at("SELECTED"), 2);
+  assert.equal(setupValue(s, at("SELECTED")), "1.0NM");
+  stepSetup(s, at("SELECTED"), 5);
+  assert.equal(s.gpsCdi, 3, "AUTO, 2.0, 1.0 and 0.3 nm");
 });
 
 test("generic timer: START?, STOP?, RESET?; a countdown reaching zero counts up", () => {
