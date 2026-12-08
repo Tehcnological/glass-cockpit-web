@@ -11,6 +11,7 @@ import { firstRow } from "../ui-model.js";
 import { rangeLabel } from "../map.js";
 import { drawPfd, type PfdDraw, type BearingDraw } from "./pfd-draw.js";
 import { drawNxiMap, mapIndicators } from "./map-draw.js";
+import { eisStrip, engineDraw } from "./mfd-draw.js";
 import { NXI, PARENTS, nxiUi, type NxiKey } from "./profile.js";
 import {
   DEFS, CYAN, GREEN, YELLOW, MAG, LGRAY, NEAR_WHITE, DIS_GRAY, t, valUnit, hiText, button, popDivider, scrollBar, mapAirport, deg3,
@@ -124,8 +125,8 @@ export class NxiPfd {
       vdev: s.gs === null ? null : { letter: "G", ink: GREEN, dev: s.gs * 2 },
       marker: s.marker || null,
       vs: s.vsi, selVs: vsRef,
-      // shortcut: the PFD's state has no ground track, so the track bug sits under the lubber line; add one with GS.
-      hdg: n.hsiTrack ? s.heading : s.heading, selHdg: s.headingBug, trk: s.heading, turn: s.turnRate * 6,
+      // HSI Track (Layout): the rose follows GPS track in place of heading (PDF 158). With no track, the bug sits under the lubber line.
+      hdg: n.hsiTrack && s.track !== undefined ? s.track : s.heading, selHdg: s.headingBug, trk: s.track ?? s.heading, turn: s.turnRate * 6,
       cdi: {
         src: s.cdiSource === "OFF" ? "" : cdiLabel(s.cdiSource, radios), mode: s.cdiSource === "GPS" ? (s.obs ? "OBS" : s.gpsMode) : "",
         crs: s.course, dev: s.cdiValid ? (32 * Math.max(-2.4, Math.min(2.4, s.cdiDots))) : 0, toFrom: s.cdiValid ? (s.from ? "FROM" : "TO") : null,
@@ -138,7 +139,7 @@ export class NxiPfd {
       },
       com: { act: [radios.com1.active.toFixed(3), radios.com2.active.toFixed(3)], stby: [radios.com1.standby.toFixed(3), radios.com2.standby.toFixed(3)], tune: u.sel.com },
       status: {
-        dtk: leg ? deg3(leg.brg) : "___°", dis: leg ? `${leg.dis.toFixed(1)}NM` : "__._NM", brg: leg ? deg3(leg.brg) : "___°", gs: "___KT",
+        dtk: leg ? deg3(leg.brg) : "___°", dis: leg ? `${leg.dis.toFixed(1)}NM` : "__._NM", brg: leg ? deg3(leg.brg) : "___°", gs: s.groundspeed === undefined ? "___KT" : `${Math.round(s.groundspeed)}KT`, ...(s.track === undefined ? { trk: "___°" } : {}),
         lat: ua ? "" : field(afcs?.lateralActive), latArm: ua ? "" : field(afcs?.lateralArmed), ap: field(afcs?.status),
         vert: ua ? "" : field(afcs?.verticalActive), vertArm: ua ? "" : field(afcs?.verticalArmed),
       },
@@ -157,18 +158,22 @@ export class NxiPfd {
       popups: [],
     };
     const v = c.insetView();
-    if (n.layout === "inset" && v.on) draw.inset = { body: this.map(s, v.range, v.dcltr, { x: 2, y: 482, w: 236, h: 195, cx: 120, cy: 579.5, px: 97.5 }) };
+    // Reversionary mode (PDF 29, 119): the engine strip down the left, OAT right of it, the inset map lower right.
+    const rev = s.reversionary;
+    if (rev) { draw.oatX = 150; draw.extra = eisStrip(engineDraw(s.engine), "normal"); }
+    const slot = rev ? { x: 720, y: 488, w: 300, h: 190 } : { x: 2, y: 482, w: 236, h: 195 };
+    if (n.layout === "inset" && v.on) draw.inset = { ...slot, body: this.map(s, v.range, v.dcltr, { ...slot, cx: slot.x + slot.w / 2, cy: slot.y + slot.h / 2, px: slot.h / 2 }) };
     if (n.layout === "hsi" && !ua) draw.hsiMap = { body: this.map(s, v.range, v.dcltr, { x: 286, y: 460, w: 350, h: 350, cx: 461, cy: 637, px: 175 }, "HDG UP"), range: rangeParts(v.range) };
     const w = c.windowView(), f = c.fplView();
     const popup = w ? this.windowPopup(w) : f ? this.fplPopup(f) : null;
     if (popup) draw.popups.push(popup);
-    if (s.wind === null && u.wind) draw.extra = t(287.5, 480, "NO WIND DATA", 14, "#ffffff", "middle");
+    if (s.wind === null && u.wind) draw.extra = (draw.extra ?? "") + t(287.5, 480, "NO WIND DATA", 14, "#ffffff", "middle");
     if (afcs?.alert.text) draw.top = `<rect x="155" y="58" width="85" height="20" rx="3" fill="#000000" stroke="#ffffff"/>` + t(197.5, 74, esc(afcs.alert.text), 16, AFCS_INK[afcs.alert.color], "middle");
     return draw;
   }
 
   private map(s: PfdState, range: number, dcltr: number, m: { x: number; y: number; w: number; h: number; cx: number; cy: number; px: number }, orientation: "NORTH UP" | "HDG UP" = "NORTH UP") {
-    const md = { ...s, range, orientation, groundspeed: 0 };
+    const md = { ...s, range, orientation };
     return drawNxiMap(md, m, dcltr) + (orientation === "NORTH UP" ? mapIndicators(md, m, rangeParts(range), false) : "");
   }
 

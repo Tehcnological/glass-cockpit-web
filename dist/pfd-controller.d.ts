@@ -35,6 +35,9 @@ export interface PfdState {
     /** Degrees Celsius. */ oat: number;
     /** Magnetic heading, degrees. */ heading: number;
     /** Rate of turn, degrees per second, positive right. */ turnRate: number;
+    /** GPS ground track, magnetic degrees, and groundspeed, knots, as the MFD takes them; absent when unknown. The NXi skin shows TRK, GS and the track bug. */
+    track?: number;
+    groundspeed?: number;
     /** Degrees. */ headingBug: number;
     cdiSource: CdiSource;
     /** Selected course, degrees. */ course: number;

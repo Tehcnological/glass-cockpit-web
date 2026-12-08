@@ -22,7 +22,7 @@ const blank = (n) => Array(n).fill("_").join(" ");
 const spaced = (s) => s.replace(/^(_+)(\D*)$/, (_, b, u) => blank(b.length) + u);
 const dim = (on, ink = CYAN) => (on ? ink : DIS_GRAY);
 // The narrow view: the map from the engine strip to x 590, the panel to the right.
-const FPL_MAP = { x: AREA.x, y: AREA.y, w: 440, h: AREA.h, cx: AREA.x + 220, cy: AREA.y + AREA.h / 2, px: 200 };
+export const FPL_MAP = { x: AREA.x, y: AREA.y, w: 440, h: AREA.h, cx: AREA.x + 220, cy: AREA.y + AREA.h / 2, px: 200 };
 const FPL_ROWS = 9, PITCH = 34;
 // PROC loading and Waypoint Information panels: x 730, 289 wide.
 const PX = 730, PW = 289;

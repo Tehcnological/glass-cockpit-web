@@ -1,4 +1,5 @@
 import { type SoftkeyDraw, type NavBarDraw, type ComBarDraw } from "./kit.js";
+import type { Engine } from "../mfd-controller.js";
 /** The metal shade of fuel and cylinder bars. */
 export declare const MFD_DEFS = "<linearGradient id=\"nxi-metal\"><stop offset=\"0\" stop-color=\"#505050\"/><stop offset=\".3\" stop-color=\"#ffffff\"/><stop offset=\".7\" stop-color=\"#ffffff\"/><stop offset=\"1\" stop-color=\"#505050\"/></linearGradient>";
 /** A gauge's scale: [from, to, color] bands, tick values, [value, color] limit lines, and how its value reads. */
@@ -23,6 +24,8 @@ export interface EngineDraw {
     battAmps?: number;
     fuel: [number, number];
 }
+/** The strip's values from the MFD's engine state; its EGT, 0 to 1 of the scale, read over the 1100 to 1600 F gauge. */
+export declare const engineDraw: (e: Engine) => EngineDraw;
 export declare const GAUGES_172S: Record<string, Gauge>;
 /** A value takes the color of the band it is in, else white. */
 export declare const bandInk: (v: number, bands?: Gauge["bands"]) => string;

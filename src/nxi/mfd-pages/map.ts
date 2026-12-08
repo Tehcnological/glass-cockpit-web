@@ -27,7 +27,8 @@ export function rangeParts(r: number): [string, string] {
 /** The navigation map for a page, full or beside its data: what `base.navMap` asks for, centered where the page says. */
 export function pageMap(c: MfdController, page: MfdPage, m: MapGeometry, extra: Partial<MapData> = {}): string {
   const s = c.state, u = c.ui;
-  const pan = m === MAP_FULL ? u.pan : null;
+  // Pan mode moves the full map, or the page's own map on a page that pans (the flight plan page).
+  const pan = m === MAP_FULL || page.pans ? u.pan : null;
   const center = pan?.center ?? page.center() ?? undefined;
   const md = { ...s, center, up: pan?.up, trackVector: m === MAP_FULL ? u.trackVector : 0, airways: c.airways(), nearestLine: page.nearestLine() ?? undefined, ...extra };
   let out = clip(m === MAP_FULL ? "map-full" : "map-partial", m, drawNxiMap(md, m, u.dcltr)) + mapIndicators(md, m, rangeParts(s.range), false);

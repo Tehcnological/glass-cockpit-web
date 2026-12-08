@@ -3,7 +3,6 @@ import { type MfdState } from "../mfd-controller.js";
 import type { MfdOptions } from "../glass-mfd.js";
 import type { MfdPage } from "../mfd/page.js";
 import { type SoftkeyDraw } from "./kit.js";
-import { type EngineDraw } from "./mfd-draw.js";
 export declare class NxiMfd {
     private options;
     readonly svg: SVGSVGElement;
@@ -35,7 +34,7 @@ export declare class NxiMfd {
         };
         fields: [string, string, (string | undefined)?][];
         title: string;
-        engine: EngineDraw;
+        engine: import("./mfd-draw.js").EngineDraw;
         eis: "normal";
         page: string;
         popups: string[];

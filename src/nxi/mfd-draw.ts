@@ -5,6 +5,7 @@ import {
   W, CYAN, MAG, GREEN, YELLOW, RED, LGRAY, NEAR_WHITE, FRAME_GRAY, LINE_GRAY, PANEL_GRAY, DIS_GRAY, t, g, pol, ray, sector,
   groupBox, mfdWindow, textW, softkeyBar, navBar, comBar, type SoftkeyDraw, type NavBarDraw, type ComBarDraw,
 } from "./kit.js";
+import type { Engine } from "../mfd-controller.js";
 
 /** The metal shade of fuel and cylinder bars. */
 export const MFD_DEFS = `<linearGradient id="nxi-metal"><stop offset="0" stop-color="#505050"/><stop offset=".3" stop-color="#ffffff"/><stop offset=".7" stop-color="#ffffff"/><stop offset="1" stop-color="#505050"/></linearGradient>`;
@@ -16,6 +17,11 @@ export interface EngineDraw {
   rpm: number; egt: number; fuelFlow: number; oilPsi: number; oilF: number; amps?: number; volts: number; battAmps?: number;
   fuel: [number, number];
 }
+
+/** The strip's values from the MFD's engine state; its EGT, 0 to 1 of the scale, read over the 1100 to 1600 F gauge. */
+export const engineDraw = (e: Engine): EngineDraw => ({
+  rpm: e.rpm, egt: 1100 + e.egt * 500, fuelFlow: e.fuelFlow, oilPsi: e.oilPressure, oilF: e.oilTemp, volts: e.volts, fuel: [e.fuelLeft, e.fuelRight],
+});
 
 // A Cessna 172S's markings (Pilot's Guide, the EIS figures).
 export const GAUGES_172S: Record<string, Gauge> = {

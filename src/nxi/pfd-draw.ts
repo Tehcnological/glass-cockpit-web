@@ -27,7 +27,7 @@ export interface PfdDraw {
   hdg: number; selHdg: number; trk: number; turn: number;
   cdi: { src: string; mode?: string; crs: number; dev: number; toFrom: "TO" | "FROM" | null; flag?: string; dr?: boolean; devInk?: string; crsLabel?: string };
   brg1: BearingDraw | null; brg2: BearingDraw | null;
-  nav: NavBarDraw; com: ComBarDraw; status: Omit<StatusDraw, "trk" | "vertRef">;
+  nav: NavBarDraw; com: ComBarDraw; /** `trk` replaces the track readout (dashes with no track). */ status: Omit<StatusDraw, "trk" | "vertRef"> & { trk?: string };
   oat: number; oatX?: number;
   xpdr: { code: string; mode: string; fill: string; entry?: string | null; fms?: boolean };
   tmr: string; lcl: string;

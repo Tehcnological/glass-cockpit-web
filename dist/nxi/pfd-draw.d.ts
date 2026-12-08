@@ -62,8 +62,10 @@ export interface PfdDraw {
     brg1: BearingDraw | null;
     brg2: BearingDraw | null;
     nav: NavBarDraw;
-    com: ComBarDraw;
-    status: Omit<StatusDraw, "trk" | "vertRef">;
+    com: ComBarDraw; /** `trk` replaces the track readout (dashes with no track). */
+    status: Omit<StatusDraw, "trk" | "vertRef"> & {
+        trk?: string;
+    };
     oat: number;
     oatX?: number;
     xpdr: {

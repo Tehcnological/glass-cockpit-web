@@ -4,6 +4,10 @@
 import { W, CYAN, MAG, GREEN, YELLOW, RED, LGRAY, NEAR_WHITE, FRAME_GRAY, LINE_GRAY, PANEL_GRAY, DIS_GRAY, t, g, pol, ray, sector, groupBox, mfdWindow, textW, softkeyBar, navBar, comBar, } from "./kit.js";
 /** The metal shade of fuel and cylinder bars. */
 export const MFD_DEFS = `<linearGradient id="nxi-metal"><stop offset="0" stop-color="#505050"/><stop offset=".3" stop-color="#ffffff"/><stop offset=".7" stop-color="#ffffff"/><stop offset="1" stop-color="#505050"/></linearGradient>`;
+/** The strip's values from the MFD's engine state; its EGT, 0 to 1 of the scale, read over the 1100 to 1600 F gauge. */
+export const engineDraw = (e) => ({
+    rpm: e.rpm, egt: 1100 + e.egt * 500, fuelFlow: e.fuelFlow, oilPsi: e.oilPressure, oilF: e.oilTemp, volts: e.volts, fuel: [e.fuelLeft, e.fuelRight],
+});
 // A Cessna 172S's markings (Pilot's Guide, the EIS figures).
 export const GAUGES_172S = {
     rpm: { title: "RPM", min: 0, max: 2700, bands: [[2100, 2700, GREEN]], ticks: [0, 500, 1000, 1500, 2000, 2500], limits: [[2700, RED]] },

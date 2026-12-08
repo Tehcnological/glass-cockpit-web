@@ -8,14 +8,14 @@ import type { MfdOptions } from "../glass-mfd.js";
 import type { MfdPage } from "../mfd/page.js";
 import { dataBar as dataField } from "../aux-pages.js";
 import { DEFS, t, NEAR_WHITE, type SoftkeyDraw } from "./kit.js";
-import { MFD_DEFS, drawMfd, pageGroupWindow, type EngineDraw } from "./mfd-draw.js";
+import { MFD_DEFS, drawMfd, engineDraw, pageGroupWindow } from "./mfd-draw.js";
 import { NXI_MFD, NXI_TITLES, NXI_PAGE_NAMES, NXI_OPTIONAL } from "./mfd-profile.js";
 import type { NxiKey } from "./profile.js";
-import { MAP_PAGES } from "./mfd-pages/map.js";
+import { MAP_PAGES, MAP_FULL } from "./mfd-pages/map.js";
 import { WPT_PAGES } from "./mfd-pages/wpt.js";
 import { NRST_PAGES } from "./mfd-pages/nrst.js";
 import { AUX_PAGES } from "./mfd-pages/aux-group.js";
-import { FPL_PAGES, FPL_WINDOWS } from "./mfd-pages/fpl.js";
+import { FPL_PAGES, FPL_WINDOWS, FPL_MAP } from "./mfd-pages/fpl.js";
 import { WINDOWS } from "./mfd-pages/windows.js";
 import type { PageDraw } from "./mfd-pages/page.js";
 
@@ -44,7 +44,7 @@ export class NxiMfd {
     this.c = new MfdController({
       draw: () => this.draw(), onChange: (p) => this.options.onChange?.(p), onInput: (i) => this.options.onInput?.(i),
       onScheduler: (m) => this.options.onScheduler?.(m),
-      panWindow: () => ({ w: 874, h: 678, px: 339, bar: 40 }),
+      panWindow: (p) => { const m = p.pans ? FPL_MAP : MAP_FULL; return { w: m.w, h: m.h, px: m.px, bar: 40 }; },
     }, NXI_MFD);
     this.clock = setInterval(() => this.c.tick(), 1000);
     if (options.bezel) this.unbezel = bezelInput(svg, (i) => this.input(i), options.afcsKeys ?? true);
@@ -82,9 +82,7 @@ export class NxiMfd {
     const base = c.base, page = c.current, win = c.window;
     const r = s.radios;
     const e = s.engine;
-    const engine: EngineDraw = {
-      rpm: e.rpm, egt: 1100 + e.egt * 500, fuelFlow: e.fuelFlow, oilPsi: e.oilPressure, oilF: e.oilTemp, volts: e.volts, fuel: [e.fuelLeft, e.fuelRight],
-    };
+    const engine = engineDraw(e);
     const fields = u.setup.dataBar.map((f) => {
       const v = dataField(f, s, c.now(), u.setup), m = v.match(/^(.*?)([a-zA-Z]+)$/);
       return (m && /\d/.test(m[1]) ? [f, m[1], m[2].toUpperCase()] : [f, v]) as [string, string, string?];
