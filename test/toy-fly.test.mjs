@@ -48,7 +48,7 @@ test("KitDemo.vue owns an Afcs: takes Cockpit's key event, passes afcs and fd to
   assert.match(kit, /from "glass-cockpit-web\/afcs"/);
   assert.doesNotMatch(kit, /^import(?! type)[^\n]*from "glass-cockpit-web";/m, "no runtime import of the display bundle");
   assert.match(kit, /new Afcs\(\{ maxSpeed: 140 \}\)/);
-  const [c, ...more] = tags(kit, "Cockpit");
+  const [c, ...more] = kit.match(/<Cockpit\b[\s\S]*?<\/Cockpit>/g) ?? [];
   assert.equal(more.length, 0);
   for (const attr of [':afcs="', ':fd="', '@aligned="', '@key="', ':layout="', ':autopilot="', '@layout="']) assert.ok(c.includes(attr), attr);
   assert.match(kit, /props\.autopilot && \(raf = requestAnimationFrame/, "no autopilot loop without the autopilot");

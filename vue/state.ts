@@ -1,4 +1,4 @@
-// One aircraft state for the instrument kit. Topic tools set it; Steam.vue and Glass.vue draw it.
+// One aircraft state for the instrument kit. Topic tools set it; Glass.vue draws it.
 export interface FlightState {
   /** Degrees, nose up positive. */ pitch: number;
   /** Degrees, right wing down positive. */ roll: number;
