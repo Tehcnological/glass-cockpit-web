@@ -87,7 +87,9 @@ export const softkeyBar = (keys: SoftkeyDraw[]) => {
     const w = W / 12, x = i * w, y = 733, h = 35, r = 5, base = k.pill ? y + 20 : y + 24, ink = (k.state && INK[k.state]) ?? "#ffffff";
     const d = `M${x} ${y + h}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h}`;
     return `<path d="${d}" fill="${(k.state && FILL[k.state]) ?? "url(#nxi-key)"}" stroke="url(#nxi-key-edge)"/>` +
-      (k.value ? t(x + 6, base, k.label, 17, ink) + t(x + w - 6, base, k.value, 17, k.state === "disabled" ? "#106060" : CYAN, "end")
+      // A value too wide to sit beside its label goes under it.
+      (k.value && textW(k.label, 17) + textW(k.value, 17) > w - 16 ? t(x + w / 2, y + 15, k.label, 15, ink, "middle") + t(x + w / 2, y + 31, k.value, 15, k.state === "disabled" ? "#106060" : CYAN, "middle")
+        : k.value ? t(x + 6, base, k.label, 17, ink) + t(x + w - 6, base, k.value, 17, k.state === "disabled" ? "#106060" : CYAN, "end")
         : t(x + w / 2, base, k.label, 17, ink, "middle")) +
       (k.pill ? `<rect x="${x + w / 2 - 15}" y="${y + 25}" width="30" height="4" rx="2" fill="url(#nxi-pill-${k.pill})"/>` : "");
   };
