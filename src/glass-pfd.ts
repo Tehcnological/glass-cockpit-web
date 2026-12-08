@@ -18,7 +18,7 @@ import { ProcFlow, PROC_MENU } from "./procedures.js";
 import { MIN_BLANK, minView, stepBaro } from "./apr-info.js";
 import { PanIdle, panInfo, panMarkup, panMove, panStart, panTarget, type Pan, type PanView } from "./pan.js";
 import { bearingDistance, bestApproach, directToPatch, cancelDirectTo, findPoint, latLon, nearest, nrstFreq, planName, resumePatch, routePoint, suspended, type Airport, type Procedure } from "./nav.js";
-import { alertsKey, seenAlerts } from "./alerts.js";
+import { TIMER_EXPIRED, alertsKey, seenAlerts } from "./alerts.js";
 import { XPDR_ENTRY_MS, XPDR_HOLD_MS, vfr, xpdrKey, xpdrModeText } from "./xpdr.js";
 import { cdiLabel, dmeText, nextBrg } from "./radio.js";
 import { BLANK as blank, CYAN, Highlighter, IdEntry, ListView, NS, dimKey, esc, firstRow, key as k, screenBox, type Key } from "./ui.js";
@@ -290,7 +290,7 @@ export class GlassPfd {
     /** When the code entry last changed; the code VFR goes back to; what a mode key or new code holds on the readout. */
     /** The heading the lubber line box shows. */ hdgShown: null as number | null,
     xpdrAt: 0, vfrSaved: null as string | null, xpdrHold: { until: 0 } as { until: number; mode?: XpdrMode; code?: string },
-    timer: { up: true, running: false, base: 0, since: 0 },
+    timer: { up: true, running: false, base: 0, since: 0 }, /** TIMER EXPIRD is posted. */ timerExpired: false,
     /** The messages the ALERTS window has shown. */ alertsSeen: [] as string[],
     /** PFD > DME shows the DME window; DME TUNING picks its NAV radio. */ dme: false, dmeSource: "NAV1" as "NAV1" | "NAV2",
     /** The window the PAGE MENU belongs to. */ menuOf: "FPL" as "FPL" | "DTO",
@@ -570,8 +570,8 @@ export class GlassPfd {
   private menu(): Key[] {
     const u = this.ui;
     const s = this.state;
-    u.alertsSeen = seenAlerts(s.alerts, u.alertsSeen, u.window === "ALERTS");
-    const a = alertsKey(s.alerts, u.alertsSeen);
+    u.alertsSeen = seenAlerts(this.alertList(), u.alertsSeen, u.window === "ALERTS");
+    const a = alertsKey(this.alertList(), u.alertsSeen);
     // shortcut: the trainer flashes ADVISORY; it is lit steadily here, flash once there is a blink timer.
     const alerts = k(a.label, () => this.openWindow("ALERTS"), u.window === "ALERTS" || a.unread);
     const back = (to: Menu) => k("BACK", () => this.go(to));
@@ -784,6 +784,7 @@ export class GlassPfd {
   private timerAction() {
     const t = this.ui.timer;
     if (TMR_FIELDS[this.ui.cursor] !== "action") return;
+    this.ui.timerExpired = false;
     if (t.running) Object.assign(t, { base: this.timerValue(), running: false });
     else if (t.base > 0 && t.up) t.base = 0;
     else Object.assign(t, { running: true, since: Date.now() });
@@ -794,15 +795,25 @@ export class GlassPfd {
     return t.running ? "STOP?" : t.base > 0 && t.up ? "RESET?" : "START?";
   }
 
+  /** The host's messages, then the PFD's own. */
+  private alertList() {
+    return this.ui.timerExpired ? [...this.state.alerts, TIMER_EXPIRED] : this.state.alerts;
+  }
+
   private tick() {
-    const t = this.ui.timer;
-    if (t.running && !t.up && this.timerValue() === 0) Object.assign(t, { up: true, base: 0, since: Date.now() }); // counts down to zero, then up
     const u = this.ui;
+    const t = u.timer;
+    let redraw = false;
+    if (t.running && !t.up && this.timerValue() === 0) {
+      Object.assign(t, { up: true, base: 0, since: Date.now() }); // counts down to zero, then up
+      redraw = u.timerExpired = true; // the trainer posts TIMER EXPIRD until the timer is next started, stopped or reset
+    }
     if (u.xpdrEdit !== null && Date.now() - u.xpdrAt > XPDR_ENTRY_MS) {
       u.xpdrEdit = null; // the trainer: entry times out 10 s after the last key, back to the code and the top menu
       this.go("top");
-      return this.set({});
+      redraw = true;
     }
+    if (redraw) return this.set({});
     this.updateXpdr();
     if (this.ui.window === "TMR/REF") this.drawWindow();
   }
@@ -1139,7 +1150,7 @@ export class GlassPfd {
         rows.push({ label: r.label, cells, title: r.title, color: r.dim ? "#808080" : undefined, cur: !!r.cur && r.value === undefined });
       }
     } else {
-      for (const a of s.alerts) rows.push({ label: a, cells: [] });
+      for (const a of this.alertList()) rows.push({ label: a, cells: [] });
     }
     const line = Math.min(22, (h - 8) / Math.max(rows.length, 1));
     const width = (text: string) => text.length * 10 + 8; // shortcut: estimated text width for the cursor box
