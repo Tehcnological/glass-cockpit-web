@@ -58,3 +58,18 @@ test("the map boxes flight plan labels, the active one magenta, and halos the re
   assert.match(m, /paint-order:stroke">XY</); // a halo label
   assert.ok(balanced(mapIndicators(s, geo, ["10", "NM"])));
 });
+
+test("the MFD frame draws balanced markup with the engine strip and page group window", async () => {
+  const { drawMfd, pageGroupWindow, pageMenu } = await import("../dist/nxi/mfd-draw.js");
+  const m = drawMfd({
+    nav: { stby: ["114.80", "116.60"], act: ["113.30", "110.60"] }, com: { act: ["120.700", "121.500"], stby: ["118.400", "126.025"] },
+    fields: [["GS", "100", "KT"], ["DTK", "245°"], ["TRK", "092°"], ["ETE", "02:31"]], title: "Map - Navigation Map",
+    engine: { rpm: 2400, egt: 1400, fuelFlow: 10, oilPsi: 60, oilF: 190, volts: 28.1, fuel: [20, 18] }, eis: "normal", page: "",
+    popups: [pageGroupWindow(["Map", "WPT"], "Map", [{ name: "Navigation Map" }, { name: "IFR/VFR Charts", dim: true }], 0), pageMenu([{ text: "Map Settings" }, { text: "Declutter", dim: true }], 0)],
+    softkeys: keyRow("Engine"),
+  });
+  assert.ok(balanced(m));
+  assert.match(m, />Map - Navigation Map</);
+  assert.match(m, />38</); // fuel total
+  assert.match(m, /fill:#404040" text-anchor="start">IFR\/VFR Charts</); // an option the aircraft lacks
+});
