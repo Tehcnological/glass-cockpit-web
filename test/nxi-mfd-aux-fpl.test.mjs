@@ -1,0 +1,83 @@
+// The NXi MFD's Aux, FPL, PROC loading and checklist pages and the flight plan's windows draw balanced markup with no
+// data and with a flight plan, procedures and checklists.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { MfdController } from "../dist/mfd-controller.js";
+import { NXI_MFD } from "../dist/nxi/mfd-profile.js";
+import { AUX_PAGES } from "../dist/nxi/mfd-pages/aux-group.js";
+import { FPL_PAGES, FPL_WINDOWS } from "../dist/nxi/mfd-pages/fpl.js";
+
+// Every element closes, in order (no DOM in node, so a tag stack).
+function balanced(markup) {
+  const stack = [];
+  for (const [, close, name, self] of markup.matchAll(/<(\/?)([a-zA-Z]+)[^>]*?(\/?)>/g)) {
+    if (self) continue;
+    if (!close) stack.push(name);
+    else if (stack.pop() !== name) return false;
+  }
+  return stack.length === 0;
+}
+
+const points = [
+  { id: "KAAA", type: "APT", lat: 33.4, lon: -112 }, { id: "ABC", type: "VOR", lat: 33.5, lon: -111.85 },
+  { id: "WPONE", type: "WPT", lat: 33.45, lon: -111.95 }, { id: "KBBB", type: "APT", lat: 33.7, lon: -111.7 },
+];
+const airports = [
+  { id: "KAAA", name: "Demo <Field>", city: "Demo", use: "PUBLIC", lat: 33.4, lon: -112, elev: 1200, runways: [], freqs: [], approaches: ["ILS RWY 36"] },
+  { id: "KBBB", name: "Other Field", lat: 33.7, lon: -111.7, elev: 1500, runways: [], freqs: [], approaches: [] },
+];
+const leg = (fix, lat, role) => ({ fix, lat, lon: -112, type: "TF", alt: null, role });
+const procedures = [{ airport: "KAAA", name: "ILS RWY 36", transitions: { VECTORS: [] }, legs: [leg("ONEIF", 33.25, "IF"), leg("TWOFA", 33.32, "FAF"), leg("RW36", 33.395, "MAP")] }];
+const checklists = [{ group: "NORMAL", name: "Before Takeoff", items: Array.from({ length: 14 }, (_, i) => ({ name: `Item ${i}`, value: "CHECK & SET" })) }];
+const DATA = { points, airports, procedures, checklists, route: ["KBBB", "ABC", "WPONE", "KAAA"], activeLeg: 2 };
+
+function make(data) {
+  const c = new MfdController({ now: () => Date.UTC(2026, 11, 8, 21, 32), later: () => () => {} }, NXI_MFD);
+  c.set({ lat: 33.42, lon: -112.02, groundspeed: 100, track: 90, alt: 3000, ...data });
+  return c;
+}
+
+for (const [name, data] of [["no data", {}], ["a flight plan", DATA]]) {
+  test(`the Aux, FPL and checklist pages draw balanced markup with ${name}`, () => {
+    const c = make(data);
+    for (const [pages, names] of [[AUX_PAGES, ["TripPlanning", "Utility", "GPSStatus", "SystemSetup", "SystemStatus"]], [FPL_PAGES, ["ActiveFlightPlanNarrow", "Checklist"]]]) {
+      for (const n of names) {
+        const page = c.page(n);
+        assert.ok(page, n);
+        for (const crsr of [false, true]) {
+          page.crsr = crsr;
+          const m = pages[n](c, page);
+          assert.ok(m.length > 0 && balanced(m), `${n}, cursor ${crsr}`);
+        }
+      }
+    }
+  });
+
+  test(`PROC loading and the flight plan's windows draw balanced markup with ${name}`, () => {
+    const c = make(data), w = c.windows;
+    for (const kind of ["APR", "SID", "STAR"]) {
+      w.procedures.open();
+      w.procedures.flow.select(kind);
+      assert.equal(w.procedures.windowed, false);
+      assert.ok(balanced(FPL_PAGES.Procedures(c, w.procedures)), kind);
+    }
+    w.waypointEntry.open(() => {}, 1);
+    assert.ok(balanced(FPL_WINDOWS.WaypointEntry(c, w.waypointEntry)), "spelling");
+    w.waypointEntry.fms(false, -1); // the submenu
+    assert.ok(balanced(FPL_WINDOWS.WaypointEntry(c, w.waypointEntry)), "submenu");
+    for (const tool of ["Parallel Track", "Closest Point Of FPL", "Hold At Present Position"]) assert.ok(balanced(FPL_WINDOWS.FplTool(c, w.fplTool.open(tool, 1))), tool);
+  });
+}
+
+test("the flight plan shows its legs, the active one magenta, and escapes names", () => {
+  const c = make(DATA);
+  const m = FPL_PAGES.ActiveFlightPlanNarrow(c, c.page("ActiveFlightPlanNarrow"));
+  assert.match(m, />KBBB \/ KAAA</);
+  assert.match(m, /fill:#ff00ff"[^>]*>WPONE</);
+  const p = c.windows.procedures;
+  p.open();
+  p.flow.select("APR");
+  const proc = FPL_PAGES.Procedures(c, p);
+  assert.match(proc, /Demo &#60;Field&#62;/);
+  assert.match(proc, />ONEIF</);
+});
