@@ -1,5 +1,5 @@
 import type { Airport, Hold } from "./nav.js";
-import type { IdEntry } from "./ui.js";
+import type { Speller } from "./procedures.js";
 import type { LatLon, MapPoint } from "./map.js";
 export declare const FPL_TOOLS: readonly ["Closest Point Of FPL", "Parallel Track", "Create ATK Offset Waypoint", "Hold At Waypoint", "Hold At Present Position"];
 export type FplToolName = (typeof FPL_TOOLS)[number];
@@ -80,7 +80,7 @@ export declare class FplTool {
     private hold;
     /** The question asked, when the window is one (see ask). */
     confirm: Confirm | null;
-    constructor(entry: IdEntry);
+    constructor(entry: Speller);
     /** Opens a question instead of a tool's window, on its first choice. */
     ask(c: Confirm): void;
     /** Opens `name`'s window; `sel` is the flight plan waypoint under the cursor (ATK, Hold At Waypoint). */

@@ -3,7 +3,7 @@
 // does a minute with no joystick input. ENT on a waypoint opens its WPT page.
 // DOM-free so the tests can run it.
 import { bearingDistance, latLon } from "./nav.js";
-import { deg3 } from "./page.js";
+import { deg3, later, type Later } from "./page.js";
 import { esc } from "./ui.js";
 import type { LatLon, MapGeometry, MapPoint } from "./map.js";
 
@@ -18,23 +18,23 @@ export const PAN_WPT_PAGES: Partial<Record<MapPoint["type"], string>> = { APT: "
 
 /** Pan mode's idle timer: one timeout, started with pan mode, restarted by each joystick move, stopped when pan ends. */
 export class PanIdle {
-  private t: ReturnType<typeof setTimeout> | undefined;
-  constructor(private end: () => void) {}
+  private cancel: (() => void) | undefined;
+  constructor(private end: () => void, private after: Later = later) {}
   /** Call on every redraw: starts the timer when pan mode has started, stops it when pan mode has ended. */
   sync(panning: boolean) {
     if (!panning) this.stop();
-    else if (this.t === undefined) this.moved();
+    else if (this.cancel === undefined) this.moved();
   }
   moved() {
-    clearTimeout(this.t);
-    this.t = setTimeout(() => {
-      this.t = undefined;
+    this.cancel?.();
+    this.cancel = this.after(PAN_IDLE_MS / 1000, () => {
+      this.cancel = undefined;
       this.end();
-    }, PAN_IDLE_MS);
+    });
   }
   stop() {
-    clearTimeout(this.t);
-    this.t = undefined;
+    this.cancel?.();
+    this.cancel = undefined;
   }
 }
 /** How close to the map's edge the pointer may go. */

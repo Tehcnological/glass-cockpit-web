@@ -1,3 +1,4 @@
+import { type Later } from "./page.js";
 import type { LatLon, MapGeometry, MapPoint } from "./map.js";
 /** Pixels the pointer moves for one joystick click. */
 export declare const PAN_STEP = 12;
@@ -9,8 +10,9 @@ export declare const PAN_WPT_PAGES: Partial<Record<MapPoint["type"], string>>;
 /** Pan mode's idle timer: one timeout, started with pan mode, restarted by each joystick move, stopped when pan ends. */
 export declare class PanIdle {
     private end;
-    private t;
-    constructor(end: () => void);
+    private after;
+    private cancel;
+    constructor(end: () => void, after?: Later);
     /** Call on every redraw: starts the timer when pan mode has started, stops it when pan mode has ended. */
     sync(panning: boolean): void;
     moved(): void;

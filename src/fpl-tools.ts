@@ -5,7 +5,7 @@
 import { atkOffset, bearingDistance, cancelParallel, closestPointOfFpl, deleteEntry, findPoint, holdAtPresentPosition, holdAtWaypoint, isApproach, isHold, isParallel, parallelTrack, routePoint, vtfEdit } from "./nav.js";
 import type { Airport, Hold } from "./nav.js";
 import { deg3, mod } from "./page.js";
-import type { IdEntry } from "./ui.js";
+import type { Speller } from "./procedures.js";
 import type { LatLon, MapPoint } from "./map.js";
 
 export const FPL_TOOLS = ["Closest Point Of FPL", "Parallel Track", "Create ATK Offset Waypoint", "Hold At Waypoint", "Hold At Present Position"] as const;
@@ -114,7 +114,7 @@ export class FplTool {
   /** The question asked, when the window is one (see ask). */
   confirm: Confirm | null = null;
 
-  constructor(private entry: IdEntry) {}
+  constructor(private entry: Speller) {}
 
   /** Opens a question instead of a tool's window, on its first choice. */
   ask(c: Confirm) {
