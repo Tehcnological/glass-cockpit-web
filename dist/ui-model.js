@@ -48,6 +48,10 @@ export class IdSpeller {
     get editing() {
         return this.chars !== null;
     }
+    /** The character the knob is on while editing. */
+    get cursor() {
+        return this.pos;
+    }
     inner(d) {
         if (!this.chars) {
             this.chars = Array(this.size).fill("_");

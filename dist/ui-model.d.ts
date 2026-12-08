@@ -21,7 +21,7 @@ export declare function firstRow(sel: number, len: number, size: number): number
  * character at the cursor; the outer moves the cursor; ENT ends it.
  */
 export declare class IdSpeller {
-    protected size: number;
+    readonly size: number;
     /** A key typed on the computer keyboard (a letter, a digit, or "" for Backspace), taken by the next inner turn in
      * place of turning: it goes in at the cursor, which moves on. Not on the real unit; NXi takes its keypad this way.
      * One for every speller (subclasses share it). */
@@ -31,6 +31,8 @@ export declare class IdSpeller {
     protected pos: number;
     constructor(size: number);
     get editing(): boolean;
+    /** The character the knob is on while editing. */
+    get cursor(): number;
     inner(d: number): void;
     /** Returns whether the entry took the turn. */
     outer(d: number): boolean;

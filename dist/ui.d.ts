@@ -32,7 +32,10 @@ export declare class ListView extends ListCursor {
         trough: string;
         thumb: string;
     } | undefined);
-    draw(rows: Record<string, string>[], crsr: boolean, hl: Highlighter): void;
+    /** `cur` holds the selection when a model keeps it (the MFD's pages); by default this list's own. */
+    draw(rows: Record<string, string>[], crsr: boolean, hl: Highlighter, cur?: {
+        sel: number;
+    }): void;
 }
 /** An element's bounding box in screen coordinates. */
 export declare function screenBox(screen: SVGGElement, e: SVGGraphicsElement): DOMRect;
@@ -46,3 +49,5 @@ export declare class IdEntry extends IdSpeller {
     constructor(p: Page, size: number, name?: string);
     draw(value: string, crsr: boolean, hl: Highlighter): void;
 }
+/** Draws speller `e`'s entry as IdEntry does, for a speller a model keeps. */
+export declare function drawIdEntry(p: Page, e: Pick<IdSpeller, "editing" | "value" | "cursor" | "size">, value: string, crsr: boolean, hl: Highlighter, name?: string): void;

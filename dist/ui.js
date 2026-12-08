@@ -71,28 +71,30 @@ export class ListView extends ListCursor {
                 this.thumbTravel = Math.max(0, trough.height - thumb.height);
         }
     }
-    draw(rows, crsr, hl) {
-        this.sel = clamp(this.sel, 0, Math.max(0, rows.length - 1));
-        const top = firstRow(this.sel, rows.length, this.size);
+    /** `cur` holds the selection when a model keeps it (the MFD's pages); by default this list's own. */
+    draw(rows, crsr, hl, cur = this) {
+        cur.sel = clamp(cur.sel, 0, Math.max(0, rows.length - 1));
+        const sel = cur.sel;
+        const top = firstRow(sel, rows.length, this.size);
         for (let i = 0; i < this.size; i++) {
             const row = rows[top + i];
             for (const c of this.cols) {
                 const name = `${c}${i}`;
                 if (c === "Arrow") {
-                    this.p.show(name, !!row && top + i === this.sel);
+                    this.p.show(name, !!row && top + i === sel);
                     continue;
                 }
                 this.p.show(name, !!row);
                 this.p.text(name, row?.[c] ?? "");
             }
-            hl.set(this.p.el(`${this.hi}${i}`), crsr && !!row && top + i === this.sel);
+            hl.set(this.p.el(`${this.hi}${i}`), crsr && !!row && top + i === sel);
         }
         if (this.scroll) {
             const many = rows.length > this.size;
             this.p.show(this.scroll.trough, many);
             this.p.show(this.scroll.thumb, many);
             if (many)
-                this.p.tf(this.scroll.thumb, { ty: (this.thumbTravel * this.sel) / (rows.length - 1) });
+                this.p.tf(this.scroll.thumb, { ty: (this.thumbTravel * sel) / (rows.length - 1) });
         }
     }
 }
@@ -117,22 +119,26 @@ export class IdEntry extends IdSpeller {
         this.name = name;
     }
     draw(value, crsr, hl) {
-        const ed = this.chars;
-        // Without an element per character, the whole entry shows in the value element.
-        if (!this.p.el(`${this.name}${this.size - 1}`)) {
-            this.p.text(this.name, ed ? this.value : value);
-            hl.set(this.p.el(this.name), crsr || !!ed);
-            for (let i = 0; i < this.size; i++)
-                this.p.show(`${this.name}${i}`, false);
-            return;
-        }
-        this.p.show(this.name, !ed);
-        this.p.text(this.name, value);
-        hl.set(this.p.el(this.name), crsr && !ed);
-        for (let i = 0; i < this.size; i++) {
-            this.p.show(`${this.name}${i}`, !!ed);
-            this.p.text(`${this.name}${i}`, ed?.[i] ?? "");
-            hl.set(this.p.el(`${this.name}${i}`), !!ed && i === this.pos);
-        }
+        drawIdEntry(this.p, this, value, crsr, hl, this.name);
+    }
+}
+/** Draws speller `e`'s entry as IdEntry does, for a speller a model keeps. */
+export function drawIdEntry(p, e, value, crsr, hl, name = "ID") {
+    const ed = e.editing;
+    // Without an element per character, the whole entry shows in the value element.
+    if (!p.el(`${name}${e.size - 1}`)) {
+        p.text(name, ed ? e.value : value);
+        hl.set(p.el(name), crsr || ed);
+        for (let i = 0; i < e.size; i++)
+            p.show(`${name}${i}`, false);
+        return;
+    }
+    p.show(name, !ed);
+    p.text(name, value);
+    hl.set(p.el(name), crsr && !ed);
+    for (let i = 0; i < e.size; i++) {
+        p.show(`${name}${i}`, ed);
+        p.text(`${name}${i}`, ed ? e.value[i] : "");
+        hl.set(p.el(`${name}${i}`), ed && i === e.cursor);
     }
 }
