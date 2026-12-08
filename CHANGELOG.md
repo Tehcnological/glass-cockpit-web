@@ -4,6 +4,22 @@ Notable changes. The package is installed from GitHub, so a version here is the 
 
 ## Unreleased
 
+- Behavior from Garmin's G1000 trainer (v13.02, Cessna 172S), written fresh here from its behavior (see "Where it follows the G1000 trainer" in the README):
+  - PFD XPDR: VFR toggles back to the previous code; code entry times out 10 s after the last key, not 45 s; BKSP on an empty entry, BACK and CLR cancel it; OFF and TEST read STBY; a chosen mode or code holds on the readout for 2 s. New module `xpdr.ts`.
+  - Three-digit heading, course and bearing readouts show north as 360, not 000; the PFD heading box has 0.7 deg hysteresis.
+  - PFD: BRG1 cycles NAV1, GPS, ADF, OFF and BRG2 NAV2, GPS, ADF, OFF.
+  - PFD TMR/REF: the countdown reaching zero posts the TIMER EXPIRD advisory.
+  - PROC opens on the most relevant ACTIVATE item; ACTIVATE MISSED APPROACH needs the approach active; NOT APPROVED FOR GPS is asked on LOAD? too.
+  - FPL PAGE MENU: Activate Leg first, opening an ACTIVATE LEG window; ENT on a row opens it too. CLR, Delete Flight Plan and Invert Flight Plan ask first. Edit Hold replaces Remove Hold; Expand Airways reads Collapse Airways.
+  - Parallel Track: LEFT/RIGHT, a status and reason line, fields locked while active. New export `parallelUnavailable`.
+  - Hold windows: INBOUND/OUTBOUND, TIME/DIST, altitude-based defaults, limits 0:30 to 9:59 and 1.0 to 99.9 nm. ToolState takes an optional `alt`. New exports `holdTime`, `holdDistance`, `holdLabel`, `activateLegConfirm`, `removeConfirm`, `MENU_QUESTIONS`.
+  - MFD map: the trainer's 28 RANGE steps (500 ft to 2000 nm), starting at 5 nm instead of 10. New export `DEFAULT_RANGE`; `RANGES` changed. The traffic map steps 1, 2, 6, 12, 24 and 40 nm, starting at 6.
+  - Changed: `orientation` TRK UP is now TRACK UP. MAP SETUP shows North up, Track up, DTK up and HDG up.
+  - MFD: Declutter in the PAGE MENU names the current level; NRST - NEAREST FREQUENCIES has a PAGE MENU; AUX - SYSTEM SETUP uses the trainer's labels.
+  - EIS: GAL REM keeps ENGINE, LEAN and SYSTEM in slots 1 to 3, with -10, -1, +1, +10 GAL and new 35 GAL and 53 GAL presets in slots 4 to 9. New export `TABS_GAL` (35).
+  - New `GpsCdi` (`gps-cdi.ts`): the trainer's GPS CDI full scale by phase (4.0, 2.0, 1.0, 0.3 nm), 1 nm ramps between en route, terminal and angular, the approach ramp over the 2 nm before the FAF and the selected GPS CDI cap; with `CDI_SCALE`, `cdiDots`, `approachWidth`, `terminal` (30 nm in, 31 nm out) and `GPS_MESSAGES`.
+  - AUX - SYSTEM SETUP: GPS CDI SELECTED (AUTO, 2.0NM, 1.0NM, 0.3NM) works and is reported as the new `MfdState.gpsCdi`. The README's GPS failure alert text is now the trainer's "Loss of GPS navigation. GPS fail."
+  - AFCS: a system failure shows AFCS, not SYS. New `faults.pitchTrim`, `rollTrim` and `yawTrim` show PTRM, RTRM and YTRM; the autopilot stays engaged.
 - Fixed: the PFD's attitude and heading failures now look as IFH Figure 7-73 shows an AHRS failure. `failed.attitude` blacks out the attitude area behind the red X (no sky, ground or pitch ladder; the roll scale and aircraft symbol stay), and `failed.heading` blanks the heading readout under the HDG flag and the compass rose's labels (the ticks, selected heading and course boxes stay). FG1000 left both up behind its flags. The same applies while the AHRS aligns at power-up.
 - `KitDemo.vue`: on a tablet, where the cockpit covers the whole window and the site's nav, the bar has Exit (to `/`) beside the credit line.
 - Knobs by touch or pen (new `knob-touch.ts`): slide a single knob to turn it and tap to push; tap a dual knob or RANGE for a see-through popout beside it with finger-sized turn, direction and push keys (hold to repeat, CRS 5° a repeat; a tap anywhere outside the keys, the knob included, only closes it). A pressed single knob shows a long vertical line with a dot in the middle. By touch or pen the knob arrows (and RANGE's printed ones) are bezel art: a press on one is its knob's, and they light on hover only for the mouse. Timing constants (`MOVE_PX`, `SLIDE_PX`, `TAP_MS`, `GUARD_MS`, `IDLE_MS`, `KEY_PX`) are internal to `src/knob-touch.ts`. A fast HDG slide turns 5° a detent. The mouse is unchanged.

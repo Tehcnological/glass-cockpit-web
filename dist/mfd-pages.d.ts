@@ -1,6 +1,6 @@
 import { Page } from "./page.js";
 import { type LatLon, type MapGeometry, type MapPoint } from "./map.js";
-import { type FplToolName } from "./fpl-tools.js";
+import { type Confirm, type FplToolName } from "./fpl-tools.js";
 import { Highlighter, type Key } from "./ui.js";
 import { type MenuOption } from "./page-menu.js";
 import type { MfdState } from "./glass-mfd.js";
@@ -194,6 +194,8 @@ export declare class FplToolPage extends MfdPage {
     private g;
     constructor(m: Mfd, screen: SVGGElement, after: Element);
     open(name: FplToolName, sel: number): this;
+    /** The flight plan's question (ACTIVATE LEG, Remove ...?, Delete or Invert), in this window. */
+    ask(c: Confirm): this;
     typing(): boolean;
     fms(outer: boolean, d: number): boolean;
     ent(): void;

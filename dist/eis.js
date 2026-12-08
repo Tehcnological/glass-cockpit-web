@@ -3,7 +3,7 @@
 // The LEAN and SYSTEM pages are this package's own (Pilot's Guide; FG1000 has no art or logic for them): see EisStrip.
 import { clamp } from "./page.js";
 import { BLANK, CYAN, NS, dimKey, key } from "./ui.js";
-import { FuelCalc, LeanAssist } from "./lean.js";
+import { FULL_GAL, FuelCalc, LeanAssist, TABS_GAL } from "./lean.js";
 // EIS.new: pointer name, min, max, travel in px (PFD.PointerElement).
 const POINTERS = [
     ["FuelFlowPointer", "fuelFlow", 0, 20], ["OilPressurePointer", "oilPressure", 0, 115], ["OilTempPointer", "oilTemp", 0, 245],
@@ -26,14 +26,15 @@ export const eisView = (menu) => menu === "lean" ? "lean" : menu === "system" ||
 /** Where BACK goes from an engine menu. */
 export const engineBack = (menu) => (menu === "engine" ? "top" : menu === "galrem" ? "system" : "engine");
 /** EIS engineMenu's first ten softkeys. v13 trainer: LEAN's and SYSTEM's keys where the trainer has them (FG1000 packs
- * them after SYSTEM). Pilot's Guide: CYL SLCT is disabled in ASSIST, and GAL REM opens -10, -1, +1 and +10 GAL (their
- * slots are a guess, as the trainer was not checked). `s` is the strip's lean assist and fuel calculator. */
+ * them after SYSTEM), and GAL REM's after the page keys: -10, -1, +1 and +10 GAL, then presets to the tabs (`TABS_GAL`)
+ * and full (`FULL_GAL`). Pilot's Guide: CYL SLCT is disabled in ASSIST. `s` is the strip's lean assist and fuel calculator. */
 export function engineKeys(menu, to, s = { lean: new LeanAssist(), fuel: new FuelCalc() }) {
+    const k = (m) => key(m.toUpperCase(), to(m), eisView(menu) === m);
     if (menu === "galrem") {
         const gal = (n) => key(`${n > 0 ? "+" : ""}${n} GAL`, () => s.fuel.adjust(n));
-        return [BLANK, BLANK, BLANK, BLANK, gal(-10), gal(-1), gal(1), gal(10), BLANK, BLANK];
+        const preset = (n) => key(`${n} GAL`, () => s.fuel.adjust(n - s.fuel.remaining));
+        return [k("engine"), k("lean"), k("system"), gal(-10), gal(-1), gal(1), gal(10), preset(TABS_GAL), preset(FULL_GAL), BLANK];
     }
-    const k = (m) => key(m.toUpperCase(), to(m), menu === m);
     const own = {
         engine: [BLANK, BLANK, BLANK, BLANK, BLANK, BLANK, BLANK],
         lean: [BLANK, s.lean.on ? dimKey("CYL SLCT") : key("CYL SLCT", () => s.lean.cylSlct()), key("ASSIST", () => s.lean.assist(), s.lean.on), BLANK, BLANK, BLANK, BLANK],

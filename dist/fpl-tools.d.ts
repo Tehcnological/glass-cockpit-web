@@ -14,6 +14,7 @@ export type ToolState = LatLon & {
     magVar: number;
     /** Magnetic, for Hold At Present Position's course: the MFD's track, else the PFD's heading. */ track?: number;
     heading?: number;
+    /** Feet, for the hold's default leg time and distance; missing counts as 0 ft (the trainer's invalid altitude). */ alt?: number;
 };
 export interface ToolRow {
     label: string;
@@ -36,12 +37,36 @@ export type ToolEnt = {
 };
 /** Whether the flight plan menu offers `name`; ATK and Hold At Waypoint need the waypoint `sel` under the cursor. */
 export declare function toolEnabled(name: FplToolName, s: ToolState, sel: number | null): boolean;
+/** The trainer's label for Hold At Waypoint's slot: Edit Hold on a hold, or on a fix with a hold after it. */
+export declare const holdLabel: (route: Route, sel: number | null) => "Hold At Waypoint" | "Edit Hold";
+/** A question the flight plan asks before a change (the trainer): its lines, its two choices, and the change the
+ * first makes, worked out from the state when ENT carries it out (null: nothing to do by then). */
+export interface Confirm {
+    title: string;
+    lines: string[];
+    yes: string;
+    no: string;
+    patch: (s: ToolState) => ToolEnt["patch"] | null;
+}
+/** The trainer's questions for the PAGE MENU's Delete Flight Plan and Invert Flight Plan (lines split to fit). */
+export declare const MENU_QUESTIONS: Record<string, string[]>;
+/** CLR on the flight plan entry `at` (the trainer asks first): Remove <IDENT>?, or Remove Holding Pattern? on a hold. */
+export declare function removeConfirm(s: ToolState, at: number): Confirm | null;
+/** The trainer's ACTIVATE LEG window for the leg into entry `at`: from and to, ACTIVATE or CANCEL. Null where there is
+ * no leg to activate (the first entry, past the end, or a waypoint that does not resolve). */
+export declare function activateLegConfirm(s: ToolState, at: number): Confirm | null;
+/** Why Parallel Track cannot be activated, as the trainer words it, or null when it can. */
+export declare function parallelUnavailable(s: ToolState, side: "L" | "R", nm: number): string | null;
 /** A hold leg's flight plan row, MFD and PFD (our own): HOLD, the inbound course, the turns. */
 export declare const holdRow: (h: Hold) => {
     Leg: string;
     DTK: string;
     DIS: string;
 };
+/** The trainer's default hold leg time, minutes: 1:00 at or below 14,000 ft, 1:30 above. */
+export declare const holdTime: (alt: number) => 1 | 1.5;
+/** The trainer's default hold leg distance, nm, by altitude (feet). */
+export declare function holdDistance(alt: number): number;
 export declare class FplTool {
     private entry;
     name: FplToolName;
@@ -53,7 +78,11 @@ export declare class FplTool {
     private ref;
     private found;
     private hold;
+    /** The question asked, when the window is one (see ask). */
+    confirm: Confirm | null;
     constructor(entry: IdEntry);
+    /** Opens a question instead of a tool's window, on its first choice. */
+    ask(c: Confirm): void;
     /** Opens `name`'s window; `sel` is the flight plan waypoint under the cursor (ATK, Hold At Waypoint). */
     open(name: FplToolName, s: ToolState, sel?: number): void;
     /** The hold's default inbound course, magnetic: the leg into the waypoint (from the aircraft on the first), or for

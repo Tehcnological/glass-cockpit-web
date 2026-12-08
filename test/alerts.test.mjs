@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alertsKey, seenAlerts } from "../dist/alerts.js";
+import { readFileSync } from "node:fs";
+import { TIMER_EXPIRED, alertsKey, seenAlerts } from "../dist/alerts.js";
 
 test("unread messages turn the key into ADVISORY", () => {
   assert.deepEqual(alertsKey([], []), { label: "ALERTS", unread: false });
@@ -19,4 +20,13 @@ test("the window reads every message; a removed message is forgotten, so it is u
   assert.deepEqual(seenAlerts(["B"], ["A", "B"], false), ["B"]);
   const seen = seenAlerts([], seenAlerts(["A"], [], true), false);
   assert.deepEqual(alertsKey(["A"], seen), { label: "ADVISORY", unread: true });
+});
+
+test("the countdown timer reaching zero posts TIMER EXPIRD, which lights ADVISORY", () => {
+  const src = readFileSync(new URL("../src/glass-pfd.ts", import.meta.url), "utf8");
+  assert.equal(TIMER_EXPIRED, "TIMER EXPIRD - Timer has expired.");
+  assert.deepEqual(alertsKey(["A", TIMER_EXPIRED], ["A"]), { label: "ADVISORY", unread: true });
+  assert.match(src, /redraw = u\.timerExpired = true/);
+  assert.match(src, /up: t\.up \|\| t\.base === 0/, "a countdown started from zero counts up without TIMER EXPIRD");
+  assert.match(src, /alertsKey\(this\.alertList\(\), u\.alertsSeen\)/);
 });

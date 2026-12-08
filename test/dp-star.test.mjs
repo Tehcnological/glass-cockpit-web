@@ -185,7 +185,8 @@ test("SELECT DEPARTURE opens on the plan's departure airport and steps departure
 test("SELECT ARRIVAL opens on the destination and steps arrival, transition, runway, then LOAD? before the approach", () => {
   const h = host();
   h.s.route.push(W("ONEIF", { approach: "RNAV (GPS) RWY 12", role: "IF" }));
-  h.flow.open();
+  h.flow.open(); // on ACTIVATE APPROACH, the approach loaded
+  h.flow.fms(false, 1);
   h.flow.fms(false, 1);
   h.flow.ent();
   assert.deepEqual([h.flow.kind, h.flow.airport], ["STAR", "KTUS"]);

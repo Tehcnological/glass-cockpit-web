@@ -35,8 +35,8 @@ export interface Airspace {
     cls: "B" | "C" | "D";
     rings: [number, number][][];
 }
-/** Map orientations, as MAP SETUP offers them (Pilot's Guide); FG1000 has north up and heading up. */
-export declare const ORIENTATIONS: readonly ["NORTH UP", "TRK UP", "DTK UP", "HDG UP"];
+/** Map orientations in MAP SETUP's order, as the map annunciates them (the trainer); FG1000 has north up and heading up. */
+export declare const ORIENTATIONS: readonly ["NORTH UP", "TRACK UP", "DTK UP", "HDG UP"];
 export type Orientation = (typeof ORIENTATIONS)[number];
 /** MAP SETUP's track vector look-ahead times, seconds; 0 is off (Pilot's Guide: 30 s to 20 min, 60 s the default). */
 export declare const TRACK_VECTOR: number[];
@@ -48,7 +48,7 @@ export interface MapData {
     /** Map range, nm from the aircraft to the edge of the map's short side. */ range: number;
     orientation: Orientation;
     /** The map's rotation, degrees, in place of the orientation's: pan mode holds it still. */ up?: number;
-    /** For TRK UP, DTK UP and the track vector: ground track and desired track, degrees, and groundspeed, knots. */ track?: number;
+    /** For TRACK UP, DTK UP and the track vector: ground track and desired track, degrees, and groundspeed, knots. */ track?: number;
     dtk?: number | null;
     groundspeed?: number;
     /** Track vector look-ahead, seconds; 0 or absent draws none. */ trackVector?: number;
@@ -95,10 +95,22 @@ export interface MapGeometry {
     px: number;
 }
 export declare const RANGES: number[];
+/** The trainer's default navigation map range, nm. */
+export declare const DEFAULT_RANGE = 5;
 /** The next range out (dir 1) or in (dir -1) from `r`. */
 export declare function stepRange(r: number, dir: number): number;
 export declare const rangeLabel: (r: number) => string;
 export declare const DCLTR: string[];
+/** The navigation map PAGE MENU's declutter option at `level` (the trainer: it names the current level past 0). */
+export declare const declutterOption: (level: number) => string;
+/** The traffic map's outer ranges, nm (the trainer: 1 to 40 nm, 6 nm at first); the inner ring is the step below. */
+export declare const TRAFFIC_RANGES: number[];
+export declare const TRAFFIC_DEFAULT = 2;
+/** The traffic map's ring labels at step `i` of `TRAFFIC_RANGES`: no inner ring at the first. */
+export declare const trafficRings: (i: number) => {
+    inner: string | null;
+    outer: string;
+};
 /** The map's rotation, degrees: pan mode's held rotation, else the orientation's. DTK UP with no desired track turns to the track. */
 export declare function mapUp(s: Pick<MapData, "orientation" | "heading" | "up" | "track" | "dtk" | "magVar">): number;
 /** Where the track vector ends: the aircraft's position after `secs` along its track at its groundspeed. */

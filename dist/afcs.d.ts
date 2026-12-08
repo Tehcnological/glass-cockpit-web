@@ -18,11 +18,12 @@ export type AfcsInput = Pick<PfdState, "pitch" | "roll" | "heading" | "ias" | "a
     } | null;
     /** On the ground the GA switch selects takeoff mode. */ onGround?: boolean;
     /**
-     * AFCS failures the host flags (Pilot's Guide, AFCS status alerts): `roll` (ROLL), `pitch` (PTCH) and `system` (SYS)
-     * disconnect the autopilot and keep it off, the flight director staying; `pft` fails the preflight test (PFT in red),
-     * which keeps both off.
+     * AFCS failures the host flags (Pilot's Guide, AFCS status alerts; the trainer's strings): `roll` (ROLL), `pitch`
+     * (PTCH) and `system` (AFCS) disconnect the autopilot and keep it off, the flight director staying; `pitchTrim`,
+     * `rollTrim` and `yawTrim` (PTRM, RTRM, YTRM) only show, the pilot disengaging the autopilot; `pft` fails the
+     * preflight test (PFT in red), which keeps both off.
      */
-    faults?: Partial<Record<"roll" | "pitch" | "system" | "pft", boolean>>;
+    faults?: Partial<Record<"roll" | "pitch" | "system" | "pitchTrim" | "rollTrim" | "yawTrim" | "pft", boolean>>;
 };
 export interface AfcsField {
     text: string;
@@ -40,7 +41,7 @@ export interface AfcsDisplay {
     /** FLC's airspeed reference, knots, with its bug; null hides them. */ airspeedRef: number | null;
     /** Overspeed: MAXSPD flashes yellow in the airspeed reference box. */ maxspd: boolean;
     /** The AFCS status alert above the airspeed tape: PFT (white while the preflight test runs, red if it failed), or
-     * ROLL, PTCH or SYS in red; blank otherwise. */ alert: AfcsField;
+     * AFCS, PTCH, ROLL, PTRM, RTRM or YTRM in red; blank otherwise. */ alert: AfcsField;
 }
 export interface AfcsOutput {
     /** Command bars, degrees; null when the flight director is off. */ fd: {
@@ -90,7 +91,7 @@ export declare class Afcs {
     update(s: AfcsInput, now: number): AfcsOutput;
     /** The preflight test is running, or has failed. */
     private get testing();
-    /** A ROLL, PTCH or SYS failure: no autopilot. */
+    /** A ROLL, PTCH or AFCS failure: no autopilot. */
     private get servoFault();
     /** Flight director on in its default modes, Roll Hold and Pitch Hold. */
     private activate;

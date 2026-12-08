@@ -1,3 +1,9 @@
+/** The next bearing pointer source: BRG1 cycles NAV1, GPS, ADF, OFF and BRG2 NAV2, GPS, ADF, OFF (Pilot's Guide, which the
+ * trainer follows; FG1000 cycles both through OFF, NAV1, NAV2, GPS, ADF). */
+export function nextBrg(side, b) {
+    const cycle = [side === 1 ? "NAV1" : "NAV2", "GPS", "ADF", "OFF"];
+    return cycle[(cycle.indexOf(b) + 1) % cycle.length];
+}
 // shortcut: flat-earth distance and bearing; within a degree inside 200 nm. Use a great circle if scenarios go farther.
 const nm = (lat1, lon1, lat2, lon2) => Math.hypot((lon2 - lon1) * Math.cos(((lat1 + lat2) / 2) * (Math.PI / 180)), lat2 - lat1) * 60;
 export function tuneNav(radios, points, lat, lon) {

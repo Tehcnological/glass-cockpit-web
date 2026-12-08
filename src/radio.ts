@@ -1,6 +1,13 @@
 // NAV radios tuned to VORs in the map points: the station ID next to the frequency and the magnetic bearing and
 // distance to it, for the BRG pointers and the CRS knob push.
-import type { CdiSource, MapPoint, Pointer, Radios } from "./glass-pfd.js";
+import type { BrgSource, CdiSource, MapPoint, Pointer, Radios } from "./glass-pfd.js";
+
+/** The next bearing pointer source: BRG1 cycles NAV1, GPS, ADF, OFF and BRG2 NAV2, GPS, ADF, OFF (Pilot's Guide, which the
+ * trainer follows; FG1000 cycles both through OFF, NAV1, NAV2, GPS, ADF). */
+export function nextBrg(side: 1 | 2, b: BrgSource): BrgSource {
+  const cycle: BrgSource[] = [side === 1 ? "NAV1" : "NAV2", "GPS", "ADF", "OFF"];
+  return cycle[(cycle.indexOf(b) + 1) % cycle.length];
+}
 
 // shortcut: flat-earth distance and bearing; within a degree inside 200 nm. Use a great circle if scenarios go farther.
 const nm = (lat1: number, lon1: number, lat2: number, lon2: number) =>

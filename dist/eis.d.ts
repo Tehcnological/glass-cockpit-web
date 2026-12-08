@@ -11,8 +11,8 @@ export declare const eisView: (menu: string) => "engine" | "lean" | "system";
 /** Where BACK goes from an engine menu. */
 export declare const engineBack: (menu: EngineMenu) => "top" | "engine" | "system";
 /** EIS engineMenu's first ten softkeys. v13 trainer: LEAN's and SYSTEM's keys where the trainer has them (FG1000 packs
- * them after SYSTEM). Pilot's Guide: CYL SLCT is disabled in ASSIST, and GAL REM opens -10, -1, +1 and +10 GAL (their
- * slots are a guess, as the trainer was not checked). `s` is the strip's lean assist and fuel calculator. */
+ * them after SYSTEM), and GAL REM's after the page keys: -10, -1, +1 and +10 GAL, then presets to the tabs (`TABS_GAL`)
+ * and full (`FULL_GAL`). Pilot's Guide: CYL SLCT is disabled in ASSIST. `s` is the strip's lean assist and fuel calculator. */
 export declare function engineKeys(menu: EngineMenu, to: (m: EngineMenu) => () => void, s?: {
     lean: LeanAssist;
     fuel: FuelCalc;

@@ -2,24 +2,77 @@
 // Hold At Waypoint and Hold At Present Position, shared by the MFD page and the PFD window, from the Pilot's Guide's
 // steps (FG1000 has none). Window titles and field names are drawn here, not the trainer's. DOM-free, so it can be
 // tested on its own.
-import { atkOffset, bearingDistance, cancelParallel, closestPointOfFpl, findPoint, holdAtPresentPosition, holdAtWaypoint, isHold, isParallel, parallelTrack, routePoint, vtfEdit } from "./nav.js";
+import { atkOffset, bearingDistance, cancelParallel, closestPointOfFpl, deleteEntry, findPoint, holdAtPresentPosition, holdAtWaypoint, isApproach, isHold, isParallel, parallelTrack, routePoint, vtfEdit } from "./nav.js";
 import { deg3, mod } from "./page.js";
 export const FPL_TOOLS = ["Closest Point Of FPL", "Parallel Track", "Create ATK Offset Waypoint", "Hold At Waypoint", "Hold At Present Position"];
 /** Whether the flight plan menu offers `name`; ATK and Hold At Waypoint need the waypoint `sel` under the cursor. */
 export function toolEnabled(name, s, sel) {
     if (name === "Hold At Present Position")
         return true;
-    // On a hold, the menu offers Remove Hold in Hold At Waypoint's place.
+    // On a hold (Edit Hold) too.
     if (name === "Hold At Waypoint")
-        return sel !== null && !isHold(s.route[sel]) && !!routePoint(s.route[sel] ?? "", s.points, s.airports);
+        return sel !== null && !!routePoint(s.route[sel] ?? "", s.points, s.airports);
     const legs = s.route.filter((r) => routePoint(r, s.points, s.airports)).length > 1;
     // Not from a hold: its leg has no length to measure along.
     return name === "Create ATK Offset Waypoint" ? legs && sel !== null && sel < s.route.length && !isHold(s.route[sel]) : legs;
 }
+/** The trainer's label for Hold At Waypoint's slot: Edit Hold on a hold, or on a fix with a hold after it. */
+export const holdLabel = (route, sel) => sel !== null && (isHold(route[sel]) || isHold(route[sel + 1])) ? "Edit Hold" : "Hold At Waypoint";
+/** The trainer's questions for the PAGE MENU's Delete Flight Plan and Invert Flight Plan (lines split to fit). */
+export const MENU_QUESTIONS = {
+    "Delete Flight Plan": ["Delete all waypoints", "in flight plan?"],
+    "Invert Flight Plan": ["Invert active", "flight plan?"],
+};
+/** CLR on the flight plan entry `at` (the trainer asks first): Remove <IDENT>?, or Remove Holding Pattern? on a hold. */
+export function removeConfirm(s, at) {
+    const r = s.route[at];
+    const p = r === undefined ? undefined : routePoint(r, s.points, s.airports);
+    if (r === undefined)
+        return null;
+    const line = isHold(r) ? "Remove Holding Pattern?" : `Remove ${p?.id ?? String(r)}?`;
+    // shortcut: the shared dialog's button labels are not known; YES and NO.
+    return { title: "", lines: [line], yes: "YES", no: "NO", patch: (now) => (now.route[at] === r ? deleteEntry(now, at) : null) };
+}
+/** The trainer's ACTIVATE LEG window for the leg into entry `at`: from and to, ACTIVATE or CANCEL. Null where there is
+ * no leg to activate (the first entry, past the end, or a waypoint that does not resolve). */
+export function activateLegConfirm(s, at) {
+    const at2 = (i) => routePoint(s.route[i] ?? "", s.points, s.airports);
+    const [from, to] = [at2(at - 1), at2(at)];
+    if (at < 1 || !from || !to)
+        return null;
+    // Activating a leg cancels Parallel Track (Pilot's Guide).
+    return {
+        title: "ACTIVATE LEG", lines: [`${from.id} → ${to.id}`], yes: "ACTIVATE", no: "CANCEL",
+        patch: (now) => (now.route[at] === s.route[at] ? { ...(now.route.some(isParallel) && { route: cancelParallel(now.route) }), activeLeg: at, directFrom: null, vtf: false } : null),
+    };
+}
+/** Why Parallel Track cannot be activated, as the trainer words it, or null when it can. */
+export function parallelUnavailable(s, side, nm) {
+    if (parallelTrack(s, side, nm))
+        return null;
+    if (s.directFrom)
+        return "Not Allowed for Active Leg";
+    const leg = cancelParallel(s.route)[s.activeLeg];
+    if (leg !== undefined && isApproach(leg))
+        return "Approach Leg Active";
+    return "Invalid Route Geometry";
+}
 const isHoldTool = (name) => name === "Hold At Waypoint" || name === "Hold At Present Position";
 /** A hold leg's flight plan row, MFD and PFD (our own): HOLD, the inbound course, the turns. */
 export const holdRow = (h) => ({ Leg: "HOLD", DTK: deg3(h.course), DIS: h.turn === "R" ? "RIGHT" : "LEFT" });
-const HOLD_ROWS = 4; // course, turn, leg type, leg length; then LOAD?
+const HOLD_ROWS = 5; // course, INBOUND/OUTBOUND, turn, leg type, leg length; then LOAD?
+/** The trainer's default hold leg time, minutes: 1:00 at or below 14,000 ft, 1:30 above. */
+export const holdTime = (alt) => (alt > 14000 ? 1.5 : 1);
+/** The trainer's default hold leg distance, nm, by altitude (feet). */
+export function holdDistance(alt) {
+    const steps = [[6500, 4], [14500, 6], [20500, 10], [26500, 11], [34500, 12], [38500, 13], [44500, 14], [46500, 15]];
+    return steps.find(([ft]) => alt < ft)?.[1] ?? 16;
+}
+/** Minutes as the trainer's M:SS. */
+const minSec = (min) => {
+    const s = Math.round(min * 60);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
 export class FplTool {
     entry;
     name = "Parallel Track";
@@ -30,17 +83,34 @@ export class FplTool {
     sel = 0;
     ref = null;
     found = null;
-    // The hold: inbound course (magnetic), turns, legs by time (minutes) or distance (nm).
-    hold = { course: 360, turn: "R", byTime: true, time: 1, dist: 1 };
+    // The hold: course (magnetic) inbound or outbound, turns, legs by time (minutes) or distance (nm).
+    hold = { course: 360, outbound: false, turn: "R", byTime: true, time: 1, dist: 4 };
+    /** The question asked, when the window is one (see ask). */
+    confirm = null;
     constructor(entry) {
         this.entry = entry;
     }
+    /** Opens a question instead of a tool's window, on its first choice. */
+    ask(c) {
+        [this.confirm, this.row] = [c, 0];
+        this.entry.cancel();
+    }
     /** Opens `name`'s window; `sel` is the flight plan waypoint under the cursor (ATK, Hold At Waypoint). */
     open(name, s, sel = 0) {
+        // Edit Hold on the hold leg: the window is its fix's.
+        if (name === "Hold At Waypoint" && isHold(s.route[sel]) && sel > 0)
+            sel--;
+        this.confirm = null;
         [this.name, this.sel, this.row, this.side, this.nm, this.offset, this.ref, this.found] = [name, sel, 0, "L", 1, 1, null, null];
-        // shortcut: 1 minute legs and right turns, the standard hold; time in 0.5 minute steps from 0.5 to 5, distance in
-        // 1 nm steps from 1 to 30. Our own limits; upgrade if the Pilot's Guide gives them.
-        this.hold = { course: Math.round(this.inbound(s)) || 360, turn: "R", byTime: true, time: 1, dist: 1 };
+        // The trainer: right turns, inbound, and leg time and distance defaults by the aircraft's altitude.
+        const alt = s.alt ?? 0;
+        this.hold = { course: Math.round(this.inbound(s)) || 360, outbound: false, turn: "R", byTime: true, time: holdTime(alt), dist: holdDistance(alt) };
+        // Edit Hold: the window opens on the hold already there; LOAD? replaces it.
+        const held = name === "Hold At Waypoint" ? s.route[sel + 1] : undefined;
+        if (isHold(held)) {
+            const h = held.hold;
+            Object.assign(this.hold, { course: h.course, turn: h.turn, byTime: h.distance === undefined }, h.time !== undefined && { time: h.time }, h.distance !== undefined && { dist: h.distance });
+        }
         this.entry.cancel();
         // Pilot's Guide: with Parallel Track on, the window opens on CANCEL PARALLEL TRACK?.
         if (name === "Parallel Track" && s.route.some(isParallel))
@@ -63,9 +133,13 @@ export class FplTool {
     }
     holdOf() {
         const h = this.hold;
-        return { course: h.course, turn: h.turn, ...(h.byTime ? { time: h.time } : { distance: h.dist }) };
+        const course = h.outbound ? mod(h.course + 179, 360) + 1 : h.course;
+        return { course, turn: h.turn, ...(h.byTime ? { time: h.time } : { distance: h.dist }) };
     }
     rows(s) {
+        const c = this.confirm;
+        if (c)
+            return [{ label: c.title, title: true }, ...c.lines.map((label) => ({ label })), { label: c.yes, cur: this.row === 0 }, { label: c.no, cur: this.row === 1 }];
         if (isHoldTool(this.name)) {
             const h = this.hold;
             const w = routePoint(s.route[this.sel] ?? "", s.points, s.airports);
@@ -73,11 +147,12 @@ export class FplTool {
                 { label: this.name === "Hold At Waypoint" ? "HOLD AT WAYPOINT" : "HOLD AT P.POS", title: true },
                 { label: "WAYPOINT", value: this.name === "Hold At Waypoint" ? w?.id ?? "" : "P.POS" },
                 { label: "COURSE", value: deg3(h.course), cur: this.row === 0 },
-                { label: "TURN", value: h.turn === "R" ? "Right" : "Left", cur: this.row === 1 },
-                { label: "LEG", value: h.byTime ? "Time" : "Distance", cur: this.row === 2 },
+                { label: "", value: h.outbound ? "OUTBOUND" : "INBOUND", cur: this.row === 1 },
+                { label: "TURN", value: h.turn === "R" ? "RIGHT" : "LEFT", cur: this.row === 2 },
+                { label: "LEG", value: h.byTime ? "TIME" : "DIST", cur: this.row === 3 },
                 h.byTime
-                    ? { label: "TIME", value: `${h.time.toFixed(1)}MIN`, cur: this.row === 3 }
-                    : { label: "DISTANCE", value: `${h.dist}NM`, cur: this.row === 3 },
+                    ? { label: "TIME", value: minSec(h.time), cur: this.row === 4 }
+                    : { label: "DISTANCE", value: `${h.dist.toFixed(1)}NM`, cur: this.row === 4 },
                 { label: "LOAD?", cur: this.row === HOLD_ROWS },
             ];
         }
@@ -98,38 +173,53 @@ export class FplTool {
                 { label: "OFFSET", value: `${this.offset > 0 ? "+" : ""}${this.offset}NM`, cur: true },
             ];
         }
+        // The trainer: a status line under the fields; while active the fields are grey and locked.
         const on = s.route.some(isParallel);
+        const why = on ? null : parallelUnavailable(s, this.side, this.nm);
+        const status = on ? [{ label: "Parallel Track Active" }] : why ? [{ label: "Parallel Track Unavailable" }, { label: why }] : [];
         return [
             { label: "PARALLEL TRACK", title: true },
-            { label: "DIRECTION", value: this.side === "L" ? "Left" : "Right", cur: this.row === 0 },
-            { label: "DISTANCE", value: `${this.nm}NM`, cur: this.row === 1 },
+            { label: "DIRECTION", value: this.side === "L" ? "LEFT" : "RIGHT", cur: this.row === 0, dim: on },
+            { label: "DISTANCE", value: `${this.nm}NM`, cur: this.row === 1, dim: on },
+            ...status,
             on
                 ? { label: "CANCEL PARALLEL TRACK?", cur: this.row === 2 }
-                : { label: "ACTIVATE PARALLEL TRACK?", cur: this.row === 2, dim: !parallelTrack(s, this.side, this.nm) },
+                : { label: "ACTIVATE PARALLEL TRACK?", cur: this.row === 2, dim: !!why },
         ];
     }
     /** The FMS knob: the small one picks a value (spells, on Closest Point), the large one moves (ATK: by 10 nm). */
     // shortcut: ATK's distance changes by 1 nm (small) or 10 nm (large), not digit by digit; upgrade if a lesson needs it.
     /** Whether the small knob would spell (Closest Point's waypoint; keyboard typing goes there). */
     typing() {
-        return this.name === "Closest Point Of FPL";
+        return !this.confirm && this.name === "Closest Point Of FPL";
     }
     fms(_s, outer, d) {
+        if (this.confirm) {
+            this.row = d > 0 ? 1 : 0;
+            return;
+        }
         if (isHoldTool(this.name)) {
-            // shortcut: the course steps 1 degree a click, not digit by digit; upgrade if a lesson needs it.
+            // shortcut: the course steps 1 degree, the time half a minute and the distance 1 nm a click, where the trainer
+            // takes digits; upgrade if a lesson needs it. Limits are the trainer's: 0:30 to 9:59, 1.0 to 99.9 nm.
             const h = this.hold;
             if (outer)
                 this.row = Math.max(0, Math.min(HOLD_ROWS, this.row + d));
             else if (this.row === 0)
                 h.course = mod(h.course - 1 + d, 360) + 1;
+            // The same hold: the course shown turns to the other direction's.
             else if (this.row === 1)
-                h.turn = h.turn === "R" ? "L" : "R";
+                [h.outbound, h.course] = [!h.outbound, mod(h.course + 179, 360) + 1];
             else if (this.row === 2)
-                h.byTime = !h.byTime;
-            else if (this.row === 3 && h.byTime)
-                h.time = Math.max(0.5, Math.min(5, h.time + d / 2));
+                h.turn = h.turn === "R" ? "L" : "R";
             else if (this.row === 3)
-                h.dist = Math.max(1, Math.min(30, h.dist + d));
+                h.byTime = !h.byTime;
+            else if (this.row === 4 && h.byTime) {
+                // Steps stay on the half minute below the 9:59 cap.
+                const half = (d < 0 ? Math.ceil : Math.floor)(h.time * 2) / 2;
+                h.time = Math.max(0.5, Math.min(599 / 60, half + d / 2));
+            }
+            else if (this.row === 4)
+                h.dist = Math.max(1, Math.min(99.9, h.dist + d));
         }
         else if (this.name === "Closest Point Of FPL") {
             if (outer)
@@ -144,6 +234,8 @@ export class FplTool {
             const k = (this.offset > 0 ? this.offset - 1 : this.offset) + d * (outer ? 10 : 1);
             this.offset = Math.max(-999, Math.min(999, k >= 0 ? k + 1 : k));
         }
+        else if (_s.route.some(isParallel))
+            this.row = 2; // active: only CANCEL PARALLEL TRACK?
         else if (outer)
             this.row = Math.max(0, Math.min(2, this.row + d));
         else if (this.row === 0)
@@ -153,12 +245,18 @@ export class FplTool {
     }
     /** CLR: cancels an identifier being spelled; otherwise true, the window closes. */
     clr() {
+        if (this.confirm)
+            return true; // as the second choice
         if (!this.entry.editing)
             return true;
         this.entry.cancel();
         return false;
     }
     ent(s) {
+        if (this.confirm) {
+            const patch = this.row === 0 ? this.confirm.patch(s) : null;
+            return patch ? { patch, close: true } : { close: true };
+        }
         if (isHoldTool(this.name)) {
             if (this.row < HOLD_ROWS) {
                 this.row++;

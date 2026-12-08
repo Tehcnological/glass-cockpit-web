@@ -2,8 +2,8 @@
 // NavigationMapStyles.nas, ConfigStore.nas; Copyright 2018 Stuart Buchanan, GPL-2.0-or-later) drawn from the points given.
 import { clipRect, TEXT_GLIDE } from "./page.js";
 import { holdTrack } from "./nav.js";
-/** Map orientations, as MAP SETUP offers them (Pilot's Guide); FG1000 has north up and heading up. */
-export const ORIENTATIONS = ["NORTH UP", "TRK UP", "DTK UP", "HDG UP"];
+/** Map orientations in MAP SETUP's order, as the map annunciates them (the trainer); FG1000 has north up and heading up. */
+export const ORIENTATIONS = ["NORTH UP", "TRACK UP", "DTK UP", "HDG UP"];
 /** MAP SETUP's track vector look-ahead times, seconds; 0 is off (Pilot's Guide: 30 s to 20 min, 60 s the default). */
 export const TRACK_VECTOR = [0, 30, 60, 120, 300, 600, 1200];
 // Pilot's Guide, Table 5-4: the map range at or under which each airway type shows by default; MAP SETUP changes it.
@@ -35,16 +35,27 @@ export function symbolPoints(s, declutter = 0) {
     const drawn = new Set([...byId.keys(), ...extra.map((p) => p.id)]);
     return [...s.points, ...extra, ...preview.filter((p) => !drawn.has(p.id))].filter((p) => pinned.has(p.id) || (declutter <= DECLUTTER[p.type] && (s.range <= LAYER_RANGE[p.type] || onAirway.has(p.id))));
 }
-// Constants.nas RANGES, nm; the RANGE knob steps through them.
-export const RANGES = [500, 750, 1000, 1500, 2000].map((ft) => ft / 6076.12)
-    .concat([0.5, 0.75, 1, 2, 3, 4, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 75, 100, 200, 500, 1000, 1500, 2000]);
+// The trainer's 28 map ranges, nm, 500 ft to 2000 nm; the RANGE knob steps through them. Departs from FG1000's
+// Constants.nas RANGES (750 ft, 0.75, 4, 6, 12, 25, 40 and 75 nm, and none of 800 ft, 1.5, 5, 80, 150, 300 or 800 nm).
+export const RANGES = [500, 800, 1000, 1500, 2000, 3000, 5000].map((ft) => ft / 6076.12)
+    .concat([1, 1.5, 2, 3, 5, 8, 10, 15, 20, 30, 50, 80, 100, 150, 200, 300, 500, 800, 1000, 1500, 2000]);
+/** The trainer's default navigation map range, nm. */
+export const DEFAULT_RANGE = 5;
 /** The next range out (dir 1) or in (dir -1) from `r`. */
 export function stepRange(r, dir) {
     return dir > 0 ? RANGES.find((x) => x > r + 1e-6) ?? RANGES[RANGES.length - 1] : [...RANGES].reverse().find((x) => x < r - 1e-6) ?? RANGES[0];
 }
-export const rangeLabel = (r) => (r < 0.5 ? `${Math.round(r * 6076.12)}ft` : `${r}nm`);
+// 3000 and 5000 ft read 0.5nm and 0.8nm, as in the Pilot's Guide's range list.
+export const rangeLabel = (r) => (r < 0.4 ? `${Math.round(r * 6076.12)}ft` : r < 1 ? `${r.toFixed(1)}nm` : `${r}nm`);
 // NavMap.DCLTR: the declutter softkey's labels, level 0 to 3.
 export const DCLTR = ["DCLTR", "DCLTR-1", "DCLTR-2", "DCLTR-3"];
+/** The navigation map PAGE MENU's declutter option at `level` (the trainer: it names the current level past 0). */
+export const declutterOption = (level) => (level ? `Declutter (Current ${DCLTR[level]})` : "Declutter");
+/** The traffic map's outer ranges, nm (the trainer: 1 to 40 nm, 6 nm at first); the inner ring is the step below. */
+export const TRAFFIC_RANGES = [1, 2, 6, 12, 24, 40];
+export const TRAFFIC_DEFAULT = 2;
+/** The traffic map's ring labels at step `i` of `TRAFFIC_RANGES`: no inner ring at the first. */
+export const trafficRings = (i) => ({ inner: i > 0 ? `${TRAFFIC_RANGES[i - 1]}nm` : null, outer: `${TRAFFIC_RANGES[i]}nm` });
 const rgb = (r, g, b) => `rgb(${r * 255},${g * 255},${b * 255})`;
 // ConfigStore.nas layerRanges: each layer shows at map ranges up to `range` nm and declutter levels up to `declutter`.
 // Flight plan points always show.
@@ -65,7 +76,7 @@ export function mapUp(s) {
     const v = s.magVar ?? 0;
     if (s.orientation === "HDG UP")
         return s.heading + v;
-    if (s.orientation === "TRK UP")
+    if (s.orientation === "TRACK UP")
         return (s.track ?? s.heading) + v;
     if (s.orientation === "DTK UP")
         return (s.dtk ?? s.track ?? s.heading) + v;

@@ -2,12 +2,12 @@
 // draws into its FG1000 SVG (src/fg1000/<page>.svg, prefix <page>) and takes the FMS knob, CRSR, ENT and CLR while its
 // cursor is on. Pages FG1000 has no data for show their title, their softkeys, and NO DATA.
 import { Page, clamp, deg3, mod } from "./page.js";
-import { mapGroup, mapUp, rangeLabel } from "./map.js";
+import { TRAFFIC_DEFAULT, TRAFFIC_RANGES, declutterOption, mapGroup, mapUp, rangeLabel, trafficRings } from "./map.js";
 import { SETUP_GROUPS } from "./map-setup.js";
-import { bearingDistance, cancelDirectTo, cancelParallel, deleteEntry, directToPatch, findPoint, isHold, isParallel, latLon, nearest, planEntry, planName, procKind, routePoint, vtfEdit } from "./nav.js";
-import { FPL_TOOLS, FplTool, holdRow, toolEnabled } from "./fpl-tools.js";
+import { bearingDistance, cancelDirectTo, cancelParallel, directToPatch, findPoint, isHold, latLon, nearest, planEntry, planName, procKind, routePoint, vtfEdit } from "./nav.js";
+import { activateLegConfirm, FPL_TOOLS, FplTool, holdLabel, holdRow, MENU_QUESTIONS, removeConfirm, toolEnabled } from "./fpl-tools.js";
 import { BLANK, CYAN, IdEntry, ListView, NS, dimKey, esc, firstRow, key } from "./ui.js";
-import { airportInfoMenu, destination, firstOption, fplMenu, gpsStatusMenu, nearestVorMenu, stepMenu, tripMenu } from "./page-menu.js";
+import { airportInfoMenu, destination, firstOption, fplMenu, gpsStatusMenu, nearestFreqMenu, nearestVorMenu, stepMenu, tripMenu } from "./page-menu.js";
 import { panStart } from "./pan.js";
 import { PROC_MENU, ProcFlow } from "./procedures.js";
 import { AprInfo } from "./apr-info.js";
@@ -174,7 +174,7 @@ class NavigationMapPage extends MfdPage {
             : { label: "Measure Bearing/Distance", act: () => (u.pan = { ...panStart(s, mapUp(s)), from: { lat: s.lat, lon: s.lon } }) };
         const profile = { label: u.layers.PROFILE ? "Hide Profile View" : "Show Profile View", act: () => (u.layers.PROFILE = !u.layers.PROFILE) };
         return [
-            { label: "Map Setup", act: () => this.m.open(this.setup().open()) }, { label: "Declutter", act: () => (u.dcltr = (u.dcltr + 1) % 4) },
+            { label: "Map Setup", act: () => this.m.open(this.setup().open()) }, { label: declutterOption(u.dcltr), act: () => (u.dcltr = (u.dcltr + 1) % 4) },
             measure, { label: "Show Chart" }, profile,
         ];
     }
@@ -184,7 +184,7 @@ class TrafficPage extends MfdPage {
     op = false;
     alt = "NORMAL";
     menu = "top";
-    ri = 1;
+    ri = TRAFFIC_DEFAULT;
     keys() {
         const k = (label, act, lit = false) => key(label, act, lit);
         if (this.menu === "alt") {
@@ -197,7 +197,7 @@ class TrafficPage extends MfdPage {
         });
     }
     range(d) {
-        this.ri = clamp(this.ri + (d > 0 ? 1 : -1), 0, 2);
+        this.ri = clamp(this.ri + (d > 0 ? 1 : -1), 0, TRAFFIC_RANGES.length - 1);
         return true;
     }
     show(on) {
@@ -207,10 +207,10 @@ class TrafficPage extends MfdPage {
     draw() {
         this.p.text("OpMode", this.op ? "OPERATING" : "STANDBY");
         this.p.text("AltMode", this.alt === "UNREST" ? "UNRESTRICTED" : this.alt);
-        const inner = [null, "2nm", "4nm"][this.ri];
+        const { inner, outer } = trafficRings(this.ri);
         this.p.show("InnerRange", !!inner);
         this.p.text("InnerRange", inner ?? "");
-        this.p.text("OuterRange", ["2nm", "6nm", "12nm"][this.ri]);
+        this.p.text("OuterRange", outer);
     }
 }
 // NearestAirports: the airport list, then the selected airport's runways, frequencies and approaches.
@@ -409,6 +409,9 @@ class NearestFrequenciesPage extends MfdPage {
     keys() {
         const g = (grp) => key(grp, () => ((this.crsr = true), (this.grp = grp)), this.crsr && this.grp === grp);
         return this.m.topKeys({ 5: g("ARTCC"), 6: g("FSS"), 7: g("WX") });
+    }
+    pageMenu() {
+        return nearestFreqMenu((grp) => ((this.crsr = true), (this.grp = grp)));
     }
     toggleCrsr() {
         super.toggleCrsr();
@@ -930,23 +933,27 @@ class ChecklistPage extends MfdPage {
 const resolve = (s, r) => routePoint(r, s.points, s.airports);
 // ActiveFlightPlanNarrow: the legs with desired track, distance and altitude; the arrow marks the active leg. With the
 // cursor on, the outer knob moves it and the inner knob opens WAYPOINT ENTRY, which adds a waypoint after the selected one.
-// shortcut: ENT on a leg activates it (the real unit's MENU > Activate Leg; FG1000's ENT does nothing), and CLR deletes
-// without asking.
+// The trainer asks first: Activate Leg (PAGE MENU, and ENT on a leg here, our shortcut; FG1000's ENT does nothing) opens
+// ACTIVATE LEG, and CLR asks Remove <IDENT>? (Remove Holding Pattern? on a hold).
 class FlightPlanPage extends MapPage {
     entry;
     tools;
     // PAGE MENU (v13 trainer's options): Invert, Delete and Remove Approach work here, and Closest Point of FPL, Parallel
     // Track, Create ATK Offset Waypoint and Hold At Waypoint (on the waypoint under the cursor) and Hold At Present
-    // Position open their windows; the rest are dim. With the cursor on a hold, Remove Hold takes Hold At Waypoint's place.
+    // Position open their windows; the rest are dim. On a hold, or a fix with one after it, the trainer's Edit Hold takes
+    // Hold At Waypoint's place and opens the hold window on it.
     pageMenu() {
         // Each option's change is worked out again from the state when ENT carries it out (the host may have moved on).
         const now = (label) => fplMenu(this.s.route, this.s.activeLeg).find((o) => o.label === label)?.patch;
         const sel = this.crsr ? this.rows.sel : null;
-        return fplMenu(this.s.route, this.s.activeLeg).map(({ label, patch }) => label === "Hold At Waypoint" && sel !== null && isHold(this.s.route[sel]) ? {
-            label: "Remove Hold",
-            act: () => this.clr(),
-        } : FPL_TOOLS.includes(label) ? {
+        return fplMenu(this.s.route, this.s.activeLeg).map(({ label, patch }) => label === "Activate Leg" ? {
             label,
+            act: sel !== null && activateLegConfirm(this.s, sel) ? () => this.ent() : undefined,
+        } : MENU_QUESTIONS[label] ? {
+            label,
+            act: patch && (() => this.ask({ title: "", lines: MENU_QUESTIONS[label], yes: "YES", no: "NO", patch: () => now(label) ?? null })),
+        } : FPL_TOOLS.includes(label) ? {
+            label: label === "Hold At Waypoint" ? holdLabel(this.s.route, sel) : label,
             act: toolEnabled(label, this.s, sel) ? () => this.m.open(this.tools().open(label, sel ?? 0)) : undefined,
         } : {
             label,
@@ -992,19 +999,18 @@ class FlightPlanPage extends MapPage {
         this.m.change({ route, activeLeg, ...vtfEdit(s.vtf, at, s.activeLeg) });
         this.rows.sel = at;
     }
-    ent() {
-        const at = this.rows.sel;
-        const s = this.s;
-        // Activating a leg cancels Parallel Track (Pilot's Guide).
-        if (this.crsr && at > 0 && at < s.route.length)
-            this.m.change({ ...(s.route.some(isParallel) && { route: cancelParallel(s.route) }), activeLeg: at, directFrom: null, vtf: false });
+    ask(c) {
+        if (c)
+            this.m.open(this.tools().ask(c));
     }
+    ent() {
+        if (this.crsr)
+            this.ask(activateLegConfirm(this.s, this.rows.sel));
+    }
+    // A fix's hold goes with it (deleteEntry).
     clr() {
-        const s = this.s;
-        const at = this.rows.sel;
-        if (!this.crsr || at >= s.route.length)
-            return;
-        this.m.change(deleteEntry(s, at)); // a fix's hold goes with it
+        if (this.crsr)
+            this.ask(removeConfirm(this.s, this.rows.sel));
     }
     draw() {
         const s = this.s;
@@ -1330,8 +1336,9 @@ class ProceduresPage extends MfdPage {
         let menu = "";
         for (let i = 0; i < PROC_MENU.length; i++)
             menu += text(`Menu${i}`, 740, 130 + i * 30);
-        // v13 trainer: ACTIVATE? on an approach the GPS may not fly asks first.
-        const ask = ["- NOT APPROVED FOR GPS -", "GPS guidance is for", "monitoring only.", "Activate approach?"].map((t, i) => label(t, 300 + i * 30, "#ffffff")).join("");
+        // v13 trainer: LOAD? or ACTIVATE? on an approach the GPS may not fly asks first; the question is drawn with the flow.
+        const ask = ["- NOT APPROVED FOR GPS -", "GPS guidance is for", "monitoring only."].map((t, i) => label(t, 300 + i * 30, "#ffffff")).join("") +
+            text("Question", 874, 390, "#ffffff", 19.35, "middle");
         // The loading page covers the page under it, from the engine strip to the screen's right edge.
         g.innerHTML =
             `<g id="ProceduresSelect"><rect x="150" y="53.5" width="874" height="690" fill="#000000"/><g id="ProceduresPanel"/></g>` +
@@ -1400,6 +1407,7 @@ class ProceduresPage extends MfdPage {
             this.p.text(`Menu${i}`, PROC_MENU[i], f.enabled(i) ? CYAN : "#808080");
             this.m.hl.set(this.p.el(`Menu${i}`), f.view === "menu" && this.crsr && i === f.item);
         }
+        this.p.text("Question", f.question());
         this.p.text("Yes", "YES");
         this.p.text("No", "NO");
         this.m.hl.set(this.p.el("Yes"), f.view === "ask" && f.yes);
@@ -1574,6 +1582,12 @@ export class FplToolPage extends MfdPage {
         this.crsr = true;
         return this;
     }
+    /** The flight plan's question (ACTIVATE LEG, Remove ...?, Delete or Invert), in this window. */
+    ask(c) {
+        this.tool.ask(c);
+        this.crsr = true;
+        return this;
+    }
     typing() {
         return this.tool.typing();
     }
@@ -1669,8 +1683,12 @@ class SystemSetupPage extends PanelPage {
     fms(outer, d) {
         if (outer)
             this.at = clamp(this.at + (d > 0 ? 1 : -1), 0, SETUP_FIELDS.length - 1);
-        else
-            stepSetup(this.m.ui.setup, this.at, d);
+        else {
+            const s = this.m.ui.setup;
+            stepSetup(s, this.at, d);
+            if (s.gpsCdi !== this.m.s.gpsCdi)
+                this.m.change({ gpsCdi: s.gpsCdi });
+        }
         return true;
     }
     draw() {
@@ -1688,7 +1706,7 @@ class SystemSetupPage extends PanelPage {
             greyBox("FLIGHT DIRECTOR", [["ACTIVE FORMAT", "SINGLE CUE"]]),
             { title: "MFD DATA BAR FIELDS", rows: field("MFD DATA BAR FIELDS") },
             { title: "PAGE NAVIGATION", rows: field("PAGE NAVIGATION") },
-            greyBox("GPS CDI", [["SELECTED", "AUTO"], ["SYSTEM CDI", "____"]]),
+            { title: "GPS CDI", rows: [...field("GPS CDI"), { label: "SYSTEM CDI", value: "____", dim: true }] },
             greyBox("COM CONFIG", [["CHANNEL SPACING", "25.0 KHZ"]]),
             { title: "NEAREST AIRPORT", rows: field("NEAREST AIRPORT") },
         ]);

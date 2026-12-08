@@ -27,12 +27,17 @@ export type AfcsInput = Pick<
   vnv?: { dev: number | null; target: number; vsr: number } | null;
   /** On the ground the GA switch selects takeoff mode. */ onGround?: boolean;
   /**
-   * AFCS failures the host flags (Pilot's Guide, AFCS status alerts): `roll` (ROLL), `pitch` (PTCH) and `system` (SYS)
-   * disconnect the autopilot and keep it off, the flight director staying; `pft` fails the preflight test (PFT in red),
-   * which keeps both off.
+   * AFCS failures the host flags (Pilot's Guide, AFCS status alerts; the trainer's strings): `roll` (ROLL), `pitch`
+   * (PTCH) and `system` (AFCS) disconnect the autopilot and keep it off, the flight director staying; `pitchTrim`,
+   * `rollTrim` and `yawTrim` (PTRM, RTRM, YTRM) only show, the pilot disengaging the autopilot; `pft` fails the
+   * preflight test (PFT in red), which keeps both off.
    */
-  faults?: Partial<Record<"roll" | "pitch" | "system" | "pft", boolean>>;
+  faults?: Partial<Record<"roll" | "pitch" | "system" | "pitchTrim" | "rollTrim" | "yawTrim" | "pft", boolean>>;
 };
+
+/** The AFCS status alerts in red, first shown first: AFCS (the trainer's word for a system failure), then the trainer's
+ * table order. PFT comes after them. */
+const ALERTS = [["system", "AFCS"], ["pitch", "PTCH"], ["roll", "ROLL"], ["pitchTrim", "PTRM"], ["rollTrim", "RTRM"], ["yawTrim", "YTRM"]] as const;
 
 export interface AfcsField { text: string; color: "white" | "green" | "yellow" | "red"; flash: boolean }
 /** What the PFD draws: the AFCS status box in its header, and the airspeed reference box above the airspeed tape. */
@@ -42,7 +47,7 @@ export interface AfcsDisplay {
   /** FLC's airspeed reference, knots, with its bug; null hides them. */ airspeedRef: number | null;
   /** Overspeed: MAXSPD flashes yellow in the airspeed reference box. */ maxspd: boolean;
   /** The AFCS status alert above the airspeed tape: PFT (white while the preflight test runs, red if it failed), or
-   * ROLL, PTCH or SYS in red; blank otherwise. */ alert: AfcsField;
+   * AFCS, PTCH, ROLL, PTRM, RTRM or YTRM in red; blank otherwise. */ alert: AfcsField;
 }
 export interface AfcsOutput {
   /** Command bars, degrees; null when the flight director is off. */ fd: { pitch: number; roll: number } | null;
@@ -201,7 +206,7 @@ export class Afcs {
     return this.pftEnd !== 0 || !!this.s.faults?.pft;
   }
 
-  /** A ROLL, PTCH or SYS failure: no autopilot. */
+  /** A ROLL, PTCH or AFCS failure: no autopilot. */
   private get servoFault() {
     const f = this.s.faults;
     return !!(f?.roll || f?.pitch || f?.system);
@@ -560,8 +565,9 @@ export class Afcs {
       f && f.until > now ? { text, color: f.color, flash: true } : { text, color, flash: false };
     const ap = this.flash.ap && this.flash.ap.until > now ? this.flash.ap : undefined;
     const f = this.s.faults;
-    const alert = field(f?.system ? "SYS" : f?.pitch ? "PTCH" : f?.roll ? "ROLL" : this.pftEnd || f?.pft ? "PFT" : "", // nothing until it starts
-      f?.system || f?.pitch || f?.roll || f?.pft ? "red" : "white");
+    const fault = ALERTS.find(([k]) => f?.[k])?.[1];
+    const alert = field(fault ?? (this.pftEnd || f?.pft ? "PFT" : ""), // nothing until it starts
+      fault || f?.pft ? "red" : "white");
     const status = this.ap ? field(this.held ? "CWS" : "AP", this.held ? "white" : "green") : ap ? field("AP", ap.color, ap) : blank;
     if (!this.fdOn) {
       return { lateralArmed: blank, lateralActive: blank, status, verticalActive: blank, verticalReference: blank, verticalArmed: blank, airspeedRef: null, maxspd: false, alert };

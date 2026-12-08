@@ -1,4 +1,7 @@
-import type { CdiSource, MapPoint, Pointer, Radios } from "./glass-pfd.js";
+import type { BrgSource, CdiSource, MapPoint, Pointer, Radios } from "./glass-pfd.js";
+/** The next bearing pointer source: BRG1 cycles NAV1, GPS, ADF, OFF and BRG2 NAV2, GPS, ADF, OFF (Pilot's Guide, which the
+ * trainer follows; FG1000 cycles both through OFF, NAV1, NAV2, GPS, ADF). */
+export declare function nextBrg(side: 1 | 2, b: BrgSource): BrgSource;
 export declare function tuneNav(radios: Radios, points: MapPoint[], lat: number, lon: number): {
     radios: {
         nav1: import("./surround.js").Radio & {

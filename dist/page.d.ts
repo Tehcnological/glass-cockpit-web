@@ -12,6 +12,8 @@ export declare const clamp: (v: number, lo: number, hi: number) => number;
 export declare const mod: (a: number, b: number) => number;
 export declare const pad: (s: string | number, n: number, c?: string) => string;
 export declare const deg3: (d: number) => string;
+/** `v`, or `shown` while `v` is within `band` degrees of it, so a readout does not flicker (the trainer's heading box, 0.7°). */
+export declare const steady: (shown: number | null, v: number, band: number) => number;
 export declare const matrixAttr: (m: DOMMatrix) => string;
 /** An element's own transform attribute as one matrix, read without layout. */
 export declare function ownMatrix(e: SVGGraphicsElement): DOMMatrix;

@@ -17,7 +17,7 @@ export const firstOption = (enabled: readonly boolean[]) => Math.max(0, enabled.
 
 /** The flight plan page menu (PFD and MFD FPL), in the trainer's order. */
 export const FPL_OPTIONS = [
-  "Store Flight Plan", "Invert Flight Plan", "Delete Flight Plan", "Load Airway", "Expand Airways", "Remove Departure",
+  "Activate Leg", "Store Flight Plan", "Invert Flight Plan", "Delete Flight Plan", "Load Airway", "Collapse Airways", "Remove Departure",
   "Remove Arrival", "Remove Approach", "Temperature Compensation", "Closest Point Of FPL", "Parallel Track",
   "Create New User Waypoint", "Select VNV Profile Window", "Cancel VNV", "VNV D→", "Create ATK Offset Waypoint",
   "Hold At Waypoint", "Hold At Present Position",
@@ -73,6 +73,11 @@ export function airportInfoMenu(dest: string | undefined,
 /** NRST - NEAREST VOR's menu: it moves the cursor to the VOR list or the frequency, as the VOR and FREQ softkeys do. */
 export const nearestVorMenu = (select: (w: "LIST" | "FREQ") => void): MenuOption[] =>
   [{ label: "Select VOR Window", act: () => select("LIST") }, { label: "Select Frequency Window", act: () => select("FREQ") }];
+
+/** NRST - NEAREST FREQUENCIES' PAGE MENU: each option puts the cursor in its window, as the softkeys do (the trainer).
+ * shortcut: the trainer's option order is not known; this follows the softkeys. */
+export const nearestFreqMenu = (select: (w: "ARTCC" | "FSS" | "WX") => void): MenuOption[] =>
+  (["ARTCC", "FSS", "WX"] as const).map((w) => ({ label: `Select ${w} Window`, act: () => select(w) }));
 
 /** AUX - TRIP PLANNING's menu: `mode` sets manual (true) or automatic inputs, as the MANUAL and AUTO softkeys do. */
 export const tripMenu = (mode: (manual: boolean) => void): MenuOption[] => [
