@@ -20,7 +20,7 @@ import { PanIdle, panInfo, panMarkup, panMove, panStart, panTarget, type Pan, ty
 import { bearingDistance, bestApproach, directToPatch, cancelDirectTo, findPoint, latLon, nearest, nrstFreq, planName, resumePatch, routePoint, suspended, type Airport, type Procedure } from "./nav.js";
 import { alertsKey, seenAlerts } from "./alerts.js";
 import { XPDR_ENTRY_MS, XPDR_HOLD_MS, vfr, xpdrKey, xpdrModeText } from "./xpdr.js";
-import { cdiLabel, dmeText } from "./radio.js";
+import { cdiLabel, dmeText, nextBrg } from "./radio.js";
 import { BLANK as blank, CYAN, Highlighter, IdEntry, ListView, NS, dimKey, esc, firstRow, key as k, screenBox, type Key } from "./ui.js";
 import { firstOption, fplMenu, stepMenu } from "./page-menu.js";
 import { FPL_TOOLS, FplTool, holdRow, toolEnabled, type FplToolName } from "./fpl-tools.js";
@@ -182,7 +182,6 @@ type Menu = "top" | "inset" | "pfd" | "wind" | "synvis" | "hsi" | "altunit" | "x
 /** Whether a PAGE MENU option can be chosen: it makes a change or opens a window. */
 const on = (o: { patch?: object | null; tool?: string }) => !!(o.patch || o.tool);
 type Window = "TMR/REF" | "NRST" | "ALERTS" | "DME" | "SETUP" | "MENU" | "DTO" | "PROC" | "TOOL" | null;
-const BRG_SOURCES: BrgSource[] = ["OFF", "NAV1", "NAV2", "GPS", "ADF"];
 const VSPEEDS: VSpeed[] = ["Vglide", "Vr", "Vx", "Vy"];
 const TMR_FIELDS = ["time", "dir", "action", "Vglide", "Vr", "Vx", "Vy", "minimums", "minalt"] as const;
 const FONT = `font-family="'Liberation Sans',Arial,sans-serif" font-size="18"`;
@@ -606,12 +605,11 @@ export class GlassPfd {
           toggle(u.layers, "TRAFFIC"), dimKey("TOPO"), dimKey("TERRAIN"), blank, dimKey("PRECIP"), blank, dimKey("METAR"), back("top"), alerts,
         ];
       case "pfd": {
-        const next = (b: BrgSource) => BRG_SOURCES[(BRG_SOURCES.indexOf(b) + 1) % BRG_SOURCES.length];
         return [
           k("SYN VIS", () => this.go("synvis")), k("DFLTS", () => this.defaults()), k("WIND", () => this.go("wind")),
           k("DME", () => (u.dme = !u.dme), u.dme), // v13 trainer: the DME window (FG1000 has the artwork, no key)
-          k("BRG1", () => this.change({ brg1: next(s.brg1) }), s.brg1 !== "OFF"), k("HSI FRMT", () => this.go("hsi")),
-          k("BRG2", () => this.change({ brg2: next(s.brg2) }), s.brg2 !== "OFF"), blank, k("ALT UNIT", () => this.go("altunit")),
+          k("BRG1", () => this.change({ brg1: nextBrg(1, s.brg1) }), s.brg1 !== "OFF"), k("HSI FRMT", () => this.go("hsi")),
+          k("BRG2", () => this.change({ brg2: nextBrg(2, s.brg2) }), s.brg2 !== "OFF"), blank, k("ALT UNIT", () => this.go("altunit")),
           k("STD BARO", () => this.change({ baro: 29.92 })), back("top"), alerts,
         ];
       }
