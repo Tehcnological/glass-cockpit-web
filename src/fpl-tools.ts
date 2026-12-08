@@ -235,7 +235,11 @@ export class FplTool {
       else if (this.row === 1) [h.outbound, h.course] = [!h.outbound, mod(h.course + 179, 360) + 1];
       else if (this.row === 2) h.turn = h.turn === "R" ? "L" : "R";
       else if (this.row === 3) h.byTime = !h.byTime;
-      else if (this.row === 4 && h.byTime) h.time = Math.max(0.5, Math.min(599 / 60, h.time + d / 2));
+      else if (this.row === 4 && h.byTime) {
+        // Steps stay on the half minute below the 9:59 cap.
+        const half = (d < 0 ? Math.ceil : Math.floor)(h.time * 2) / 2;
+        h.time = Math.max(0.5, Math.min(599 / 60, half + d / 2));
+      }
       else if (this.row === 4) h.dist = Math.max(1, Math.min(99.9, h.dist + d));
     } else if (this.name === "Closest Point Of FPL") {
       if (outer) this.entry.outer(d);

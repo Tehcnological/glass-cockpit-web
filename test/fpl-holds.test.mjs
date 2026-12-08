@@ -67,6 +67,9 @@ test("the hold window: time 0:30 to 9:59, or distance to 99.9 nm; the large knob
   assert.equal(t.rows(s).find((r) => r.label === "TIME").value, "0:30");
   t.fms(s, false, 40);
   assert.equal(t.rows(s).find((r) => r.label === "TIME").value, "9:59");
+  t.fms(s, false, -1);
+  assert.equal(t.rows(s).find((r) => r.label === "TIME").value, "9:30", "back on the half minute below the cap");
+  t.fms(s, false, 1);
   t.fms(s, true, -1);
   t.fms(s, false, 1); // DIST
   assert.equal(t.rows(s).find((r) => r.label === "LEG").value, "DIST");

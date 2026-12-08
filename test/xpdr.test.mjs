@@ -34,4 +34,7 @@ test("entry times out 10 s after the last key; a choice holds 2 s; BACK and CLR 
   assert.doesNotMatch(src, /later\(45/);
   assert.match(src, /k\("BACK", \(\) => this\.xpdrCancel\(\)\)/);
   assert.match(src, /u\.menu === "code" && u\.xpdrEdit !== null\) this\.xpdrCancel\(\)/);
+  // An open window answers CLR first (a TOOL question, PROC, DTO), then code entry.
+  const clr = src.slice(src.indexOf('case "CLR":'), src.indexOf('case "DTO":'));
+  assert.ok(clr.indexOf('u.window === "TOOL"') < clr.indexOf("this.xpdrCancel()"));
 });

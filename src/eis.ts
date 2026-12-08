@@ -38,7 +38,7 @@ export const engineBack = (menu: EngineMenu) => (menu === "engine" ? "top" : men
  * them after SYSTEM), and GAL REM's after the page keys: -10, -1, +1 and +10 GAL, then presets to the tabs (`TABS_GAL`)
  * and full (`FULL_GAL`). Pilot's Guide: CYL SLCT is disabled in ASSIST. `s` is the strip's lean assist and fuel calculator. */
 export function engineKeys(menu: EngineMenu, to: (m: EngineMenu) => () => void, s = { lean: new LeanAssist(), fuel: new FuelCalc() }): Key[] {
-  const k = (m: EngineMenu) => key(m.toUpperCase(), to(m), menu === m);
+  const k = (m: EngineMenu) => key(m.toUpperCase(), to(m), eisView(menu) === m);
   if (menu === "galrem") {
     const gal = (n: number) => key(`${n > 0 ? "+" : ""}${n} GAL`, () => s.fuel.adjust(n));
     const preset = (n: number) => key(`${n} GAL`, () => s.fuel.adjust(n - s.fuel.remaining));

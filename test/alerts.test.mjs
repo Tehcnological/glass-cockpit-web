@@ -27,5 +27,6 @@ test("the countdown timer reaching zero posts TIMER EXPIRD, which lights ADVISOR
   assert.equal(TIMER_EXPIRED, "TIMER EXPIRD - Timer has expired.");
   assert.deepEqual(alertsKey(["A", TIMER_EXPIRED], ["A"]), { label: "ADVISORY", unread: true });
   assert.match(src, /redraw = u\.timerExpired = true/);
+  assert.match(src, /up: t\.up \|\| t\.base === 0/, "a countdown started from zero counts up without TIMER EXPIRD");
   assert.match(src, /alertsKey\(this\.alertList\(\), u\.alertsSeen\)/);
 });

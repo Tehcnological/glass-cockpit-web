@@ -70,6 +70,7 @@ const labels = (m, s) => engineKeys(m, () => () => {}, s).map((k) => k.label);
 
 test("engine keys: GAL REM keeps the page keys, then -10, -1, +1, +10 GAL and the 35 and 53 GAL presets (the trainer); BACK goes to SYSTEM", () => {
   assert.deepEqual(labels("galrem"), ["ENGINE", "LEAN", "SYSTEM", "-10 GAL", "-1 GAL", "+1 GAL", "+10 GAL", "35 GAL", "53 GAL", ""]);
+  assert.deepEqual(engineKeys("galrem", () => () => {}).filter((k) => k.lit).map((k) => k.label), ["SYSTEM"], "GAL REM shows the SYSTEM page");
   assert.deepEqual(["engine", "lean", "system", "galrem"].map(engineBack), ["top", "engine", "engine", "system"]);
   assert.deepEqual(["engine", "lean", "system", "galrem", "top", "map"].map(eisView), ["engine", "lean", "system", "system", "engine", "engine"]);
 });

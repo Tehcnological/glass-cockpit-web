@@ -520,12 +520,13 @@ export class GlassPfd {
         else if (u.window === "PROC") this.proc.ent();
         return this.set({});
       case "CLR":
-        if (u.menu === "code" && u.xpdrEdit !== null) this.xpdrCancel();
-        else if (u.window === "NRST" && u.nrstInfo) u.nrstInfo = false;
+        if (u.window === "NRST" && u.nrstInfo) u.nrstInfo = false;
         else if (u.window === "DTO" && this.dtoEntry.editing) this.dtoEntry.cancel();
         else if (u.window === "PROC") this.proc.clr();
         else if (u.window === "MENU" && u.menuOf === "DTO") u.window = "DTO";
         else if (u.window === "TOOL") u.window = this.tool.clr() ? null : u.window;
+        // Windows take CLR first; with none to answer it, CLR cancels XPDR code entry.
+        else if (u.menu === "code" && u.xpdrEdit !== null) this.xpdrCancel();
         else if (u.window) u.window = null;
         return this.set({});
       case "DTO": {
@@ -796,7 +797,8 @@ export class GlassPfd {
     this.ui.timerExpired = false;
     if (t.running) Object.assign(t, { base: this.timerValue(), running: false });
     else if (t.base > 0 && t.up) t.base = 0;
-    else Object.assign(t, { running: true, since: Date.now() });
+    // A countdown from zero has nothing to count down: it counts up, with no TIMER EXPIRD.
+    else Object.assign(t, { running: true, since: Date.now(), up: t.up || t.base === 0 });
   }
 
   private timerLabel() {
