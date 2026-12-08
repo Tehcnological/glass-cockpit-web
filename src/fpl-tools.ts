@@ -15,6 +15,7 @@ type Route = (string | MapPoint)[];
 export type ToolState = LatLon & {
   points: MapPoint[]; airports: Airport[]; route: Route; activeLeg: number; directFrom: LatLon | null; vtf: boolean; magVar: number;
   /** Magnetic, for Hold At Present Position's course: the MFD's track, else the PFD's heading. */ track?: number; heading?: number;
+  /** Feet, for the hold's default leg time and distance; missing counts as 0 ft (the trainer's invalid altitude). */ alt?: number;
 };
 export interface ToolRow { label: string; value?: string; cur?: boolean; dim?: boolean; title?: boolean }
 /** What ENT does: the change to make, if any, and whether the window closes. */
@@ -44,7 +45,22 @@ const isHoldTool = (name: FplToolName) => name === "Hold At Waypoint" || name ==
 /** A hold leg's flight plan row, MFD and PFD (our own): HOLD, the inbound course, the turns. */
 export const holdRow = (h: Hold) => ({ Leg: "HOLD", DTK: deg3(h.course), DIS: h.turn === "R" ? "RIGHT" : "LEFT" });
 
-const HOLD_ROWS = 4; // course, turn, leg type, leg length; then LOAD?
+const HOLD_ROWS = 5; // course, INBOUND/OUTBOUND, turn, leg type, leg length; then LOAD?
+
+/** The trainer's default hold leg time, minutes: 1:00 at or below 14,000 ft, 1:30 above. */
+export const holdTime = (alt: number) => (alt > 14000 ? 1.5 : 1);
+
+/** The trainer's default hold leg distance, nm, by altitude (feet). */
+export function holdDistance(alt: number): number {
+  const steps: [number, number][] = [[6500, 4], [14500, 6], [20500, 10], [26500, 11], [34500, 12], [38500, 13], [44500, 14], [46500, 15]];
+  return steps.find(([ft]) => alt < ft)?.[1] ?? 16;
+}
+
+/** Minutes as the trainer's M:SS. */
+const minSec = (min: number) => {
+  const s = Math.round(min * 60);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
 
 export class FplTool {
   name: FplToolName = "Parallel Track";
@@ -55,17 +71,17 @@ export class FplTool {
   private sel = 0;
   private ref: string | null = null;
   private found: { brg: number; dist: number } | null = null;
-  // The hold: inbound course (magnetic), turns, legs by time (minutes) or distance (nm).
-  private hold = { course: 360, turn: "R" as "L" | "R", byTime: true, time: 1, dist: 1 };
+  // The hold: course (magnetic) inbound or outbound, turns, legs by time (minutes) or distance (nm).
+  private hold = { course: 360, outbound: false, turn: "R" as "L" | "R", byTime: true, time: 1, dist: 4 };
 
   constructor(private entry: IdEntry) {}
 
   /** Opens `name`'s window; `sel` is the flight plan waypoint under the cursor (ATK, Hold At Waypoint). */
   open(name: FplToolName, s: ToolState, sel = 0) {
     [this.name, this.sel, this.row, this.side, this.nm, this.offset, this.ref, this.found] = [name, sel, 0, "L", 1, 1, null, null];
-    // shortcut: 1 minute legs and right turns, the standard hold; time in 0.5 minute steps from 0.5 to 5, distance in
-    // 1 nm steps from 1 to 30. Our own limits; upgrade if the Pilot's Guide gives them.
-    this.hold = { course: Math.round(this.inbound(s)) || 360, turn: "R", byTime: true, time: 1, dist: 1 };
+    // The trainer: right turns, inbound, and leg time and distance defaults by the aircraft's altitude.
+    const alt = s.alt ?? 0;
+    this.hold = { course: Math.round(this.inbound(s)) || 360, outbound: false, turn: "R", byTime: true, time: holdTime(alt), dist: holdDistance(alt) };
     this.entry.cancel();
     // Pilot's Guide: with Parallel Track on, the window opens on CANCEL PARALLEL TRACK?.
     if (name === "Parallel Track" && s.route.some(isParallel)) this.row = 2;
@@ -86,7 +102,8 @@ export class FplTool {
 
   private holdOf(): Hold {
     const h = this.hold;
-    return { course: h.course, turn: h.turn, ...(h.byTime ? { time: h.time } : { distance: h.dist }) };
+    const course = h.outbound ? mod(h.course + 179, 360) + 1 : h.course;
+    return { course, turn: h.turn, ...(h.byTime ? { time: h.time } : { distance: h.dist }) };
   }
 
   rows(s: ToolState): ToolRow[] {
@@ -97,11 +114,12 @@ export class FplTool {
         { label: this.name === "Hold At Waypoint" ? "HOLD AT WAYPOINT" : "HOLD AT P.POS", title: true },
         { label: "WAYPOINT", value: this.name === "Hold At Waypoint" ? w?.id ?? "" : "P.POS" },
         { label: "COURSE", value: deg3(h.course), cur: this.row === 0 },
-        { label: "TURN", value: h.turn === "R" ? "Right" : "Left", cur: this.row === 1 },
-        { label: "LEG", value: h.byTime ? "Time" : "Distance", cur: this.row === 2 },
+        { label: "", value: h.outbound ? "OUTBOUND" : "INBOUND", cur: this.row === 1 },
+        { label: "TURN", value: h.turn === "R" ? "RIGHT" : "LEFT", cur: this.row === 2 },
+        { label: "LEG", value: h.byTime ? "TIME" : "DIST", cur: this.row === 3 },
         h.byTime
-          ? { label: "TIME", value: `${h.time.toFixed(1)}MIN`, cur: this.row === 3 }
-          : { label: "DISTANCE", value: `${h.dist}NM`, cur: this.row === 3 },
+          ? { label: "TIME", value: minSec(h.time), cur: this.row === 4 }
+          : { label: "DISTANCE", value: `${h.dist.toFixed(1)}NM`, cur: this.row === 4 },
         { label: "LOAD?", cur: this.row === HOLD_ROWS },
       ];
     }
@@ -146,14 +164,17 @@ export class FplTool {
 
   fms(_s: ToolState, outer: boolean, d: number) {
     if (isHoldTool(this.name)) {
-      // shortcut: the course steps 1 degree a click, not digit by digit; upgrade if a lesson needs it.
+      // shortcut: the course steps 1 degree, the time half a minute and the distance 1 nm a click, where the trainer
+      // takes digits; upgrade if a lesson needs it. Limits are the trainer's: 0:30 to 9:59, 1.0 to 99.9 nm.
       const h = this.hold;
       if (outer) this.row = Math.max(0, Math.min(HOLD_ROWS, this.row + d));
       else if (this.row === 0) h.course = mod(h.course - 1 + d, 360) + 1;
-      else if (this.row === 1) h.turn = h.turn === "R" ? "L" : "R";
-      else if (this.row === 2) h.byTime = !h.byTime;
-      else if (this.row === 3 && h.byTime) h.time = Math.max(0.5, Math.min(5, h.time + d / 2));
-      else if (this.row === 3) h.dist = Math.max(1, Math.min(30, h.dist + d));
+      // The same hold: the course shown turns to the other direction's.
+      else if (this.row === 1) [h.outbound, h.course] = [!h.outbound, mod(h.course + 179, 360) + 1];
+      else if (this.row === 2) h.turn = h.turn === "R" ? "L" : "R";
+      else if (this.row === 3) h.byTime = !h.byTime;
+      else if (this.row === 4 && h.byTime) h.time = Math.max(0.5, Math.min(599 / 60, h.time + d / 2));
+      else if (this.row === 4) h.dist = Math.max(1, Math.min(99.9, h.dist + d));
     } else if (this.name === "Closest Point Of FPL") {
       if (outer) this.entry.outer(d);
       else {
