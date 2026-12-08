@@ -88,6 +88,8 @@ import { NxiPfd } from "glass-cockpit-web/nxi";
 const pfd = new NxiPfd(document.getElementById("pfd"), { bezel: true, vspeeds: { Vx: 62, Vy: 74 } });
 ```
 
+The NXi PFD also reads `track` (magnetic) and `groundspeed` from the PFD state, as the MFD does, for its TRK and GS fields, the track bug and Layout > HSI Track; without them TRK and GS show dashes. In reversionary mode it draws the engine strip down the left, OAT beside it and the inset map in the lower right (PDF 29, 119).
+
 `NxiMfd` does the same for the MFD on `MfdController`, with the NXi page groups in the guide's order (Map, WPT, Aux, FPL, NRST, CHKLST), its softkeys (`src/nxi/mfd-profile.ts`) and its pages (`src/nxi/mfd-pages/`). Pages the classic MFD has no model for (Nearest Glide, Nearest VRP, VRP Information, Weight and Balance, Maintenance Logs, ADS-B Status, Databases, Taxi Route, the charts, weather and terrain pages) are listed and show No Data.
 
 Not yet: synthetic vision, the ADF and DME tuning fields beyond the DME source, reversionary mode's engine strip, the flight plan's wide view and section headers, and the boxes the guide shows with data this package does not have (approach channel, weather, the flight data logger).
