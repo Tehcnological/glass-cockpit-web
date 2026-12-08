@@ -19,11 +19,12 @@ export interface Setup {
   /** Page Navigation: seconds the page group tabs stay up, 2 to 10. */ timeout: number;
   /** Nearest Airports: the runway surface an airport needs. */ surface: (typeof SURFACES)[number];
   /** Nearest Airports: the runway length an airport needs, feet. */ minLength: number;
+  /** GPS CDI selected (the trainer's index, see `GpsCdi`): 0 AUTO, 1 2.0 nm, 2 1.0 nm, 3 0.3 nm. */ gpsCdi: number;
 }
 
 /** Pilot's Guide defaults; FG1000's data bar (GS, DTK, TRK, ETE) and page tab timeout (3 s). `offset`: the browser's. */
 export const setupDefaults = (offset = -new Date().getTimezoneOffset()): Setup => ({
-  timeFormat: "LOCAL 12hr", offset, dataBar: ["GS", "DTK", "TRK", "ETE"], firstClick: false, timeout: 3, surface: "HARD/SOFT", minLength: 0,
+  timeFormat: "LOCAL 12hr", offset, dataBar: ["GS", "DTK", "TRK", "ETE"], firstClick: false, timeout: 3, surface: "HARD/SOFT", minLength: 0, gpsCdi: 0,
 });
 
 const p2 = (n: number) => String(n).padStart(2, "0");
@@ -89,8 +90,10 @@ export const SETUP_FIELDS: { box: string; label: string }[] = [
   { box: "DATE / TIME", label: "FORMAT" }, { box: "DATE / TIME", label: "OFFSET" },
   ...[1, 2, 3, 4].map((i) => ({ box: "MFD DATA BAR FIELDS", label: `FIELD ${i}` })),
   { box: "PAGE NAVIGATION", label: "CHANGE ON 1ST CLICK" }, { box: "PAGE NAVIGATION", label: "TIMEOUT SECONDS" },
+  { box: "GPS CDI", label: "SELECTED" },
   { box: "NEAREST AIRPORT", label: "RUNWAY SURFACE" }, { box: "NEAREST AIRPORT", label: "MINIMUM LENGTH" },
 ];
+const GPS_CDI = ["AUTO", "2.0NM", "1.0NM", "0.3NM"];
 
 const step = <T>(list: readonly T[], v: T, d: number) => list[clamp(list.indexOf(v) + d, 0, list.length - 1)];
 
@@ -104,6 +107,7 @@ export function stepSetup(s: Setup, i: number, d: number) {
   else if (l === "TIMEOUT SECONDS") s.timeout = clamp(s.timeout + d, 2, 10);
   else if (l === "RUNWAY SURFACE") s.surface = step(SURFACES, s.surface, d);
   else if (l === "MINIMUM LENGTH") s.minLength = clamp(s.minLength + d * 100, 0, 99_999);
+  else if (l === "SELECTED") s.gpsCdi = clamp(s.gpsCdi + d, 0, GPS_CDI.length - 1);
 }
 
 export function setupValue(s: Setup, i: number): string {
@@ -115,6 +119,7 @@ export function setupValue(s: Setup, i: number): string {
   if (l === "TIMEOUT SECONDS") return String(s.timeout);
   if (l === "RUNWAY SURFACE") return s.surface;
   if (l === "MINIMUM LENGTH") return `${s.minLength}FT`;
+  if (l === "SELECTED") return GPS_CDI[s.gpsCdi];
   return "";
 }
 
