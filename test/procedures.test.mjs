@@ -44,6 +44,46 @@ test("ACTIVATE an approach the GPS may not fly asks first, then loads it", () =>
   assert.deepEqual(h.changes[0].route.map((r) => (typeof r === "string" ? r : r.id)), ["ABC", "KAAA", "ONEIF", "TWOFA", "RW36", "THREE"]);
 });
 
+// The trainer: LOAD? asks NOT APPROVED FOR GPS too, with its own question; NO leaves the plan as it was.
+test("LOAD? on an approach the GPS may not fly asks 'Load approach?'; NO loads nothing", () => {
+  const h = host();
+  h.flow.open();
+  h.flow.ent(); // SELECT APPROACH: the ILS
+  h.flow.ent(); // MINIMUMS
+  h.flow.ent(); // LOAD?
+  h.flow.ent();
+  assert.deepEqual([h.flow.view, h.flow.question(), h.flow.yes], ["ask", "Load approach?", true]);
+  h.flow.fms(false, 1); // NO
+  h.flow.ent();
+  assert.deepEqual([h.flow.view, h.changes.length], ["select", 0]);
+  h.flow.fms(true, 1); // ACTIVATE?
+  h.flow.ent();
+  assert.equal(h.flow.question(), "Activate approach?");
+});
+
+// The trainer opens PROCEDURES on the most relevant ACTIVATE item; ACTIVATE MISSED APPROACH needs the approach active.
+test("PROC opens on ACTIVATE APPROACH with one loaded, ACTIVATE MISSED APPROACH with it active", () => {
+  const h = host();
+  h.flow.open();
+  h.flow.ent();
+  h.flow.fms(false, 1); // RNAV (GPS) RWY 36
+  h.flow.ent();
+  h.flow.ent(); // LOAD?
+  h.flow.ent(); // a GPS approach: no question
+  assert.equal(h.changes.length, 1);
+  h.s = { ...h.s, ...h.changes[0] };
+  h.flow.open();
+  assert.equal(PROC_MENU[h.flow.item], "ACTIVATE APPROACH");
+  assert.deepEqual(PROC_MENU.map((_, i) => h.flow.enabled(i)), [true, true, false, true, true, true], "loaded, not active: MISSED grey");
+  h.s.activeLeg = 3; // TWOFA
+  h.flow.open();
+  assert.equal(PROC_MENU[h.flow.item], "ACTIVATE MISSED APPROACH");
+  h.s.activeLeg = 5; // THREE: the missed approach in progress
+  h.flow.open();
+  assert.equal(PROC_MENU[h.flow.item], "ACTIVATE APPROACH");
+  assert.equal(h.flow.enabled(2), false);
+});
+
 test("CLR steps back: NOT APPROVED FOR GPS, then the menu, then closes", () => {
   const h = host();
   h.flow.open();
@@ -77,7 +117,9 @@ test("SELECT APPROACH steps approach, transition, minimums, then LOAD?", () => {
     h.flow.ent();
   }
   assert.deepEqual(steps, ["APR", "TRANS", "MIN", "LOAD"]);
-  assert.equal(h.changes.length, 1, "ENT on LOAD? loads it");
+  assert.equal(h.flow.view, "ask", "the ILS: NOT APPROVED FOR GPS on LOAD? too");
+  h.flow.ent(); // YES
+  assert.equal(h.changes.length, 1, "YES loads it");
 });
 
 test("BARO minimums: on at the field elevation, 10 ft steps, and loading sets them", () => {
@@ -94,6 +136,7 @@ test("BARO minimums: on at the field elevation, 10 ft steps, and loading sets th
   h.flow.ent();
   assert.equal(h.flow.grp, "LOAD");
   h.flow.ent();
+  h.flow.ent(); // YES to NOT APPROVED FOR GPS
   assert.equal(h.changes[0].minimums, 1180);
 });
 
@@ -107,6 +150,7 @@ test("the loading page opens on the minimums already set, and OFF there turns th
   h.flow.fms(false, 1); // OFF
   h.flow.ent();
   h.flow.ent(); // LOAD?
+  h.flow.ent(); // YES to NOT APPROVED FOR GPS
   assert.equal(h.changes[0].minimums, null);
   assert.equal(h.flow.loadApproach("KAAA", "ILS RWY 36"), true);
   assert.equal(h.flow.baro, 1500, "LD APR too");

@@ -1393,8 +1393,9 @@ class ProceduresPage extends MfdPage {
     const label = (t: string, y: number, fill = CYAN) => `<text x="874" y="${y}" fill="${fill}" text-anchor="middle" style="${style};font-size:19.35px">${t}</text>`;
     let menu = "";
     for (let i = 0; i < PROC_MENU.length; i++) menu += text(`Menu${i}`, 740, 130 + i * 30);
-    // v13 trainer: ACTIVATE? on an approach the GPS may not fly asks first.
-    const ask = ["- NOT APPROVED FOR GPS -", "GPS guidance is for", "monitoring only.", "Activate approach?"].map((t, i) => label(t, 300 + i * 30, "#ffffff")).join("");
+    // v13 trainer: LOAD? or ACTIVATE? on an approach the GPS may not fly asks first; the question is drawn with the flow.
+    const ask = ["- NOT APPROVED FOR GPS -", "GPS guidance is for", "monitoring only."].map((t, i) => label(t, 300 + i * 30, "#ffffff")).join("") +
+      text("Question", 874, 390, "#ffffff", 19.35, "middle");
     // The loading page covers the page under it, from the engine strip to the screen's right edge.
     g.innerHTML =
       `<g id="ProceduresSelect"><rect x="150" y="53.5" width="874" height="690" fill="#000000"/><g id="ProceduresPanel"/></g>` +
@@ -1473,6 +1474,7 @@ class ProceduresPage extends MfdPage {
       this.p.text(`Menu${i}`, PROC_MENU[i], f.enabled(i) ? CYAN : "#808080");
       this.m.hl.set(this.p.el(`Menu${i}`), f.view === "menu" && this.crsr && i === f.item);
     }
+    this.p.text("Question", f.question());
     this.p.text("Yes", "YES");
     this.p.text("No", "NO");
     this.m.hl.set(this.p.el("Yes"), f.view === "ask" && f.yes);

@@ -1071,7 +1071,7 @@ export class GlassPfd {
         PROC_MENU.forEach((m, i) => rows.push({ label: m, cells: [], color: f.enabled(i) ? CYAN : "#808080", cur: i === f.item }));
       } else if (f.view === "ask") {
         rows.push({ label: "- NOT APPROVED FOR GPS -", cells: [], title: true });
-        for (const t of ["GPS guidance is for", "monitoring only.", "Activate approach?"]) rows.push({ label: t, cells: [] });
+        for (const t of ["GPS guidance is for", "monitoring only.", f.question()]) rows.push({ label: t, cells: [] });
         rows.push({ label: "", cells: [{ text: "YES", right: 110, cur: f.yes }, { text: "NO", right: 190, cur: !f.yes }] });
       } else {
         const g = f.grp;
