@@ -347,8 +347,8 @@ test("PFT: 0 skips it; a failed test shows PFT in red and keeps the autopilot an
   assert.equal(f.press("FD").fd, null);
 });
 
-test("ROLL, PTCH and SYS: red, the autopilot disconnects automatically and cannot engage; the flight director stays", () => {
-  for (const [fault, text] of [["roll", "ROLL"], ["pitch", "PTCH"], ["system", "SYS"]]) {
+test("ROLL, PTCH and AFCS (the trainer's word for a system failure): red, the autopilot disconnects automatically and cannot engage; the flight director stays", () => {
+  for (const [fault, text] of [["roll", "ROLL"], ["pitch", "PTCH"], ["system", "AFCS"]]) {
     const u = setup();
     u.press("AP");
     const o = u.fly({ faults: { [fault]: true } });
@@ -360,4 +360,17 @@ test("ROLL, PTCH and SYS: red, the autopilot disconnects automatically and canno
     assert.equal(u.fly({ faults: {} }).display.alert.text, "");
     assert.equal(u.press("AP").ap, true);
   }
+});
+
+test("PTRM, RTRM and YTRM: trim failures show in red without disconnecting the autopilot; AFCS shows first, then the trainer's order", () => {
+  for (const [fault, text] of [["pitchTrim", "PTRM"], ["rollTrim", "RTRM"], ["yawTrim", "YTRM"]]) {
+    const u = setup();
+    u.press("AP");
+    const o = u.fly({ faults: { [fault]: true } });
+    assert.deepEqual(alert(o), [text, "red"]);
+    assert.equal(o.ap, true);
+  }
+  const u = setup();
+  assert.equal(u.fly({ faults: { pitchTrim: true, roll: true } }).display.alert.text, "ROLL");
+  assert.equal(u.fly({ faults: { pitchTrim: true, pitch: true, system: true } }).display.alert.text, "AFCS");
 });

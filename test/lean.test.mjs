@@ -1,7 +1,7 @@
 // The engine strip's LEAN page (lean assist) and SYSTEM page (fuel calculator), as the Pilot's Guide describes them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FULL_GAL, FuelCalc, LeanAssist, PEAK_DROP } from "../dist/lean.js";
+import { FULL_GAL, FuelCalc, LeanAssist, PEAK_DROP, TABS_GAL } from "../dist/lean.js";
 import { eisView, engineBack, engineKeys, leanMarkup, systemMarkup } from "../dist/eis.js";
 
 const cyls = (...egt) => egt.map((e) => ({ egt: e, cht: 350 }));
@@ -68,8 +68,8 @@ test("fuel calculator: counts down with fuel flow from the value set; RST FUEL; 
 
 const labels = (m, s) => engineKeys(m, () => () => {}, s).map((k) => k.label);
 
-test("engine keys: GAL REM's -10, -1, +1, +10 GAL; BACK from them goes to SYSTEM", () => {
-  assert.deepEqual(labels("galrem"), ["", "", "", "", "-10 GAL", "-1 GAL", "+1 GAL", "+10 GAL", "", ""]);
+test("engine keys: GAL REM keeps the page keys, then -10, -1, +1, +10 GAL and the 35 and 53 GAL presets (the trainer); BACK goes to SYSTEM", () => {
+  assert.deepEqual(labels("galrem"), ["ENGINE", "LEAN", "SYSTEM", "-10 GAL", "-1 GAL", "+1 GAL", "+10 GAL", "35 GAL", "53 GAL", ""]);
   assert.deepEqual(["engine", "lean", "system", "galrem"].map(engineBack), ["top", "engine", "engine", "system"]);
   assert.deepEqual(["engine", "lean", "system", "galrem", "top", "map"].map(eisView), ["engine", "lean", "system", "system", "engine", "engine"]);
 });
@@ -86,11 +86,17 @@ test("engine keys work the lean assist and the fuel calculator", () => {
   assert.equal(keys("lean")[4].dim, true, "CYL SLCT is disabled in ASSIST");
   keys("system")[7].act(); // GAL REM
   assert.deepEqual(went, ["galrem"]);
-  keys("galrem")[4].act();
-  keys("galrem")[7].act();
+  keys("galrem")[3].act(); // -10 GAL
+  keys("galrem")[6].act(); // +10 GAL
   assert.equal(s.fuel.remaining, FULL_GAL - 10 + 10);
-  keys("galrem")[5].act();
+  keys("galrem")[4].act(); // -1 GAL
   assert.equal(s.fuel.remaining, FULL_GAL - 1);
+  keys("galrem")[7].act(); // 35 GAL
+  assert.equal(s.fuel.remaining, TABS_GAL);
+  keys("galrem")[8].act(); // 53 GAL
+  assert.equal(s.fuel.remaining, FULL_GAL);
+  keys("galrem")[2].act(); // SYSTEM
+  assert.deepEqual(went, ["galrem", "system"]);
   s.fuel.used = 3;
   keys("system")[6].act(); // RST FUEL
   assert.deepEqual([s.fuel.used, s.fuel.remaining], [0, FULL_GAL]);

@@ -280,7 +280,7 @@ export class GlassPfd {
   /** The AHRS alignment box, over FG1000's attitude red X. */ private alignBox: SVGGElement;
   /** FG1000's ATTITUDE FAIL text, which the alignment box replaces. */ private alignText: SVGElement;
   /** The compass rose's N, 3, 6 ... 33, which a heading failure blanks. */ private roseLabels: SVGElement[];
-  /** The AFCS status alert box above the airspeed tape (PFT, ROLL, PTCH, SYS). */ private alertBox: SVGGElement;
+  /** The AFCS status alert box above the airspeed tape (PFT, AFCS, PTCH, ROLL, PTRM, RTRM, YTRM). */ private alertBox: SVGGElement;
   // Display settings the menus change, as FG1000 keeps them in the page and its controller.
   private ui = {
     menu: "top" as Menu, inset: false, insetRange: 10, dcltr: 0, window: null as Window, cursor: 0, nrstInfo: false,
