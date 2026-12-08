@@ -56,6 +56,8 @@ export class LeanAssist {
 
 /** The 172S's usable fuel, gallons: what RST FUEL sets GAL REM to. */
 export const FULL_GAL = 53;
+/** The 172S's fuel to the tabs, gallons: GAL REM's 35 GAL preset (the trainer). */
+export const TABS_GAL = 35;
 
 /** The SYSTEM page's fuel calculator: a quantity the pilot sets, counted down by fuel flow (not the fuel gauges). */
 export class FuelCalc {
