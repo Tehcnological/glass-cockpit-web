@@ -2,12 +2,12 @@
 // draws into its FG1000 SVG (src/fg1000/<page>.svg, prefix <page>) and takes the FMS knob, CRSR, ENT and CLR while its
 // cursor is on. Pages FG1000 has no data for show their title, their softkeys, and NO DATA.
 import { Page, clamp, deg3, mod } from "./page.js";
-import { mapGroup, mapUp, rangeLabel, type LatLon, type MapGeometry, type MapPoint } from "./map.js";
+import { TRAFFIC_DEFAULT, TRAFFIC_RANGES, declutterOption, mapGroup, mapUp, rangeLabel, trafficRings, type LatLon, type MapGeometry, type MapPoint } from "./map.js";
 import { SETUP_GROUPS, type MapSettings } from "./map-setup.js";
 import { bearingDistance, cancelDirectTo, cancelParallel, deleteEntry, directToPatch, findPoint, isHold, isParallel, latLon, nearest, planEntry, planName, procKind, routePoint, vtfEdit, type Airport, type Procedure, type ProcKind } from "./nav.js";
 import { FPL_TOOLS, FplTool, holdRow, toolEnabled, type FplToolName } from "./fpl-tools.js";
 import { BLANK, CYAN, Highlighter, IdEntry, ListView, NS, dimKey, esc, firstRow, key, type Key } from "./ui.js";
-import { airportInfoMenu, destination, firstOption, fplMenu, gpsStatusMenu, nearestVorMenu, stepMenu, tripMenu, type MenuOption } from "./page-menu.js";
+import { airportInfoMenu, destination, firstOption, fplMenu, gpsStatusMenu, nearestFreqMenu, nearestVorMenu, stepMenu, tripMenu, type MenuOption } from "./page-menu.js";
 import type { MfdState } from "./glass-mfd.js";
 import { panStart, type Pan } from "./pan.js";
 import { PROC_MENU, ProcFlow } from "./procedures.js";
@@ -224,7 +224,7 @@ class NavigationMapPage extends MfdPage {
       : { label: "Measure Bearing/Distance", act: () => (u.pan = { ...panStart(s, mapUp(s)), from: { lat: s.lat, lon: s.lon } }) };
     const profile = { label: u.layers.PROFILE ? "Hide Profile View" : "Show Profile View", act: () => (u.layers.PROFILE = !u.layers.PROFILE) };
     return [
-      { label: "Map Setup", act: () => this.m.open(this.setup().open()) }, { label: "Declutter", act: () => (u.dcltr = (u.dcltr + 1) % 4) },
+      { label: "Map Setup", act: () => this.m.open(this.setup().open()) }, { label: declutterOption(u.dcltr), act: () => (u.dcltr = (u.dcltr + 1) % 4) },
       measure, { label: "Show Chart" }, profile,
     ];
   }
@@ -235,7 +235,7 @@ class TrafficPage extends MfdPage {
   private op = false;
   private alt = "NORMAL";
   private menu: "top" | "alt" = "top";
-  private ri = 1;
+  private ri = TRAFFIC_DEFAULT;
 
   keys() {
     const k = (label: string, act?: () => void, lit = false) => key(label, act, lit);
@@ -250,7 +250,7 @@ class TrafficPage extends MfdPage {
   }
 
   range(d: number) {
-    this.ri = clamp(this.ri + (d > 0 ? 1 : -1), 0, 2);
+    this.ri = clamp(this.ri + (d > 0 ? 1 : -1), 0, TRAFFIC_RANGES.length - 1);
     return true;
   }
 
@@ -262,10 +262,10 @@ class TrafficPage extends MfdPage {
   draw() {
     this.p.text("OpMode", this.op ? "OPERATING" : "STANDBY");
     this.p.text("AltMode", this.alt === "UNREST" ? "UNRESTRICTED" : this.alt);
-    const inner = [null, "2nm", "4nm"][this.ri];
+    const { inner, outer } = trafficRings(this.ri);
     this.p.show("InnerRange", !!inner);
     this.p.text("InnerRange", inner ?? "");
-    this.p.text("OuterRange", ["2nm", "6nm", "12nm"][this.ri]);
+    this.p.text("OuterRange", outer);
   }
 }
 
@@ -480,6 +480,10 @@ class NearestFrequenciesPage extends MfdPage {
   keys() {
     const g = (grp: typeof this.grp) => key(grp, () => ((this.crsr = true), (this.grp = grp)), this.crsr && this.grp === grp);
     return this.m.topKeys({ 5: g("ARTCC"), 6: g("FSS"), 7: g("WX") });
+  }
+
+  pageMenu() {
+    return nearestFreqMenu((grp) => ((this.crsr = true), (this.grp = grp)));
   }
 
   toggleCrsr() {

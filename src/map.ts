@@ -114,6 +114,14 @@ export const rangeLabel = (r: number) => (r < 0.4 ? `${Math.round(r * 6076.12)}f
 
 // NavMap.DCLTR: the declutter softkey's labels, level 0 to 3.
 export const DCLTR = ["DCLTR", "DCLTR-1", "DCLTR-2", "DCLTR-3"];
+/** The navigation map PAGE MENU's declutter option at `level` (the trainer: it names the current level past 0). */
+export const declutterOption = (level: number) => (level ? `Declutter (Current ${DCLTR[level]})` : "Declutter");
+
+/** The traffic map's outer ranges, nm (the trainer: 1 to 40 nm, 6 nm at first); the inner ring is the step below. */
+export const TRAFFIC_RANGES = [1, 2, 6, 12, 24, 40];
+export const TRAFFIC_DEFAULT = 2;
+/** The traffic map's ring labels at step `i` of `TRAFFIC_RANGES`: no inner ring at the first. */
+export const trafficRings = (i: number) => ({ inner: i > 0 ? `${TRAFFIC_RANGES[i - 1]}nm` : null, outer: `${TRAFFIC_RANGES[i]}nm` });
 
 const rgb = (r: number, g: number, b: number) => `rgb(${r * 255},${g * 255},${b * 255})`;
 // ConfigStore.nas layerRanges: each layer shows at map ranges up to `range` nm and declutter levels up to `declutter`.
