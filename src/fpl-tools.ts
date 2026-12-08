@@ -24,12 +24,16 @@ export type ToolEnt = { patch?: { route?: Route; activeLeg?: number; vtf?: boole
 /** Whether the flight plan menu offers `name`; ATK and Hold At Waypoint need the waypoint `sel` under the cursor. */
 export function toolEnabled(name: FplToolName, s: ToolState, sel: number | null): boolean {
   if (name === "Hold At Present Position") return true;
-  // On a hold, the menu offers Remove Hold in Hold At Waypoint's place.
-  if (name === "Hold At Waypoint") return sel !== null && !isHold(s.route[sel]) && !!routePoint(s.route[sel] ?? "", s.points, s.airports);
+  // On a hold (Edit Hold) too.
+  if (name === "Hold At Waypoint") return sel !== null && !!routePoint(s.route[sel] ?? "", s.points, s.airports);
   const legs = s.route.filter((r) => routePoint(r, s.points, s.airports)).length > 1;
   // Not from a hold: its leg has no length to measure along.
   return name === "Create ATK Offset Waypoint" ? legs && sel !== null && sel < s.route.length && !isHold(s.route[sel]) : legs;
 }
+
+/** The trainer's label for Hold At Waypoint's slot: Edit Hold on a hold, or on a fix with a hold after it. */
+export const holdLabel = (route: Route, sel: number | null) =>
+  sel !== null && (isHold(route[sel]) || isHold(route[sel + 1])) ? "Edit Hold" : "Hold At Waypoint";
 
 /** Why Parallel Track cannot be activated, as the trainer words it, or null when it can. */
 export function parallelUnavailable(s: ToolState, side: "L" | "R", nm: number): string | null {
@@ -78,10 +82,19 @@ export class FplTool {
 
   /** Opens `name`'s window; `sel` is the flight plan waypoint under the cursor (ATK, Hold At Waypoint). */
   open(name: FplToolName, s: ToolState, sel = 0) {
+    // Edit Hold on the hold leg: the window is its fix's.
+    if (name === "Hold At Waypoint" && isHold(s.route[sel]) && sel > 0) sel--;
     [this.name, this.sel, this.row, this.side, this.nm, this.offset, this.ref, this.found] = [name, sel, 0, "L", 1, 1, null, null];
     // The trainer: right turns, inbound, and leg time and distance defaults by the aircraft's altitude.
     const alt = s.alt ?? 0;
     this.hold = { course: Math.round(this.inbound(s)) || 360, outbound: false, turn: "R", byTime: true, time: holdTime(alt), dist: holdDistance(alt) };
+    // Edit Hold: the window opens on the hold already there; LOAD? replaces it.
+    const held = name === "Hold At Waypoint" ? s.route[sel + 1] : undefined;
+    if (isHold(held)) {
+      const h = held.hold;
+      Object.assign(this.hold, { course: h.course, turn: h.turn, byTime: h.distance === undefined }, h.time !== undefined && { time: h.time },
+        h.distance !== undefined && { dist: h.distance });
+    }
     this.entry.cancel();
     // Pilot's Guide: with Parallel Track on, the window opens on CANCEL PARALLEL TRACK?.
     if (name === "Parallel Track" && s.route.some(isParallel)) this.row = 2;

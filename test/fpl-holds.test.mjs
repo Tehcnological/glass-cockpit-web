@@ -2,7 +2,7 @@
 // racetrack and sequencing.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FplTool, holdDistance, holdTime, toolEnabled } from "../dist/fpl-tools.js";
+import { FplTool, holdDistance, holdLabel, holdTime, toolEnabled } from "../dist/fpl-tools.js";
 import { deleteEntry, holdAtPresentPosition, holdAtWaypoint, holdTrack, isHold, resumePatch, sequenceLeg, suspended } from "../dist/nav.js";
 import { fplMenu } from "../dist/page-menu.js";
 import { symbolPoints } from "../dist/map.js";
@@ -136,12 +136,27 @@ test("the PFD falls back to the heading for present position's course", () => {
   assert.equal(t.rows(pfd).find((r) => r.label === "COURSE").value, "200°");
 });
 
+// The trainer: Edit Hold, not Remove Hold, on a hold or its fix; the window opens on the hold there.
+test("Edit Hold: the label on a hold or its fix, and the window opens on that hold", () => {
+  const held = { ...s, route: holdAtWaypoint(s, 2, { course: 270, turn: "L", distance: 7 }).route }; // A B C hold D
+  assert.deepEqual([1, 2, 3, 4, null].map((i) => holdLabel(held.route, i)), ["Hold At Waypoint", "Edit Hold", "Edit Hold", "Hold At Waypoint", "Hold At Waypoint"]);
+  const t = tool();
+  t.open("Hold At Waypoint", held, 3);
+  const rows = t.rows(held);
+  assert.equal(rows.find((r) => r.label === "WAYPOINT").value, "C");
+  assert.deepEqual(["COURSE", "TURN", "LEG", "DISTANCE"].map((l) => rows.find((r) => r.label === l).value), ["270°", "LEFT", "DIST", "7.0NM"]);
+  for (let i = 0; i < 5; i++) t.ent(held);
+  const p = t.ent(held).patch;
+  assert.equal(p.route.length, 5, "replaced, not added");
+  assert.deepEqual(p.route[3].hold, { course: 270, turn: "L", distance: 7 });
+});
+
 test("which hold options the menu offers", () => {
   assert.ok(!toolEnabled("Hold At Waypoint", s, null), "needs a waypoint under the cursor");
   assert.ok(toolEnabled("Hold At Waypoint", s, 2));
   assert.ok(!toolEnabled("Hold At Waypoint", s, 4), "not on the empty row");
   const held = { ...s, route: holdAtWaypoint(s, 2, H).route };
-  assert.ok(!toolEnabled("Hold At Waypoint", held, 3), "on a hold: Remove Hold instead");
+  assert.ok(toolEnabled("Hold At Waypoint", held, 3), "on a hold: Edit Hold");
   assert.ok(!toolEnabled("Create ATK Offset Waypoint", held, 3), "no along track offset from a hold's zero-length leg");
   assert.ok(toolEnabled("Hold At Present Position", s, null));
   assert.ok(toolEnabled("Hold At Present Position", { ...s, route: [] }, null));

@@ -5,7 +5,7 @@ import { Page, clamp, deg3, mod } from "./page.js";
 import { mapGroup, mapUp, rangeLabel, type LatLon, type MapGeometry, type MapPoint } from "./map.js";
 import { SETUP_GROUPS, type MapSettings } from "./map-setup.js";
 import { bearingDistance, cancelDirectTo, cancelParallel, deleteEntry, directToPatch, findPoint, isHold, isParallel, latLon, nearest, planEntry, planName, procKind, routePoint, vtfEdit, type Airport, type Procedure, type ProcKind } from "./nav.js";
-import { FPL_TOOLS, FplTool, holdRow, toolEnabled, type FplToolName } from "./fpl-tools.js";
+import { FPL_TOOLS, FplTool, holdLabel, holdRow, toolEnabled, type FplToolName } from "./fpl-tools.js";
 import { BLANK, CYAN, Highlighter, IdEntry, ListView, NS, dimKey, esc, firstRow, key, type Key } from "./ui.js";
 import { airportInfoMenu, destination, firstOption, fplMenu, gpsStatusMenu, nearestVorMenu, stepMenu, tripMenu, type MenuOption } from "./page-menu.js";
 import type { MfdState } from "./glass-mfd.js";
@@ -1003,16 +1003,14 @@ const resolve = (s: MfdState, r: string | MapPoint) => routePoint(r, s.points, s
 class FlightPlanPage extends MapPage {
   // PAGE MENU (v13 trainer's options): Invert, Delete and Remove Approach work here, and Closest Point of FPL, Parallel
   // Track, Create ATK Offset Waypoint and Hold At Waypoint (on the waypoint under the cursor) and Hold At Present
-  // Position open their windows; the rest are dim. With the cursor on a hold, Remove Hold takes Hold At Waypoint's place.
+  // Position open their windows; the rest are dim. On a hold, or a fix with one after it, the trainer's Edit Hold takes
+  // Hold At Waypoint's place and opens the hold window on it.
   pageMenu(): MenuOption[] {
     // Each option's change is worked out again from the state when ENT carries it out (the host may have moved on).
     const now = (label: string) => fplMenu(this.s.route, this.s.activeLeg).find((o) => o.label === label)?.patch;
     const sel = this.crsr ? this.rows.sel : null;
-    return fplMenu(this.s.route, this.s.activeLeg).map(({ label, patch }) => label === "Hold At Waypoint" && sel !== null && isHold(this.s.route[sel]) ? {
-      label: "Remove Hold",
-      act: () => this.clr(),
-    } : (FPL_TOOLS as readonly string[]).includes(label) ? {
-      label,
+    return fplMenu(this.s.route, this.s.activeLeg).map(({ label, patch }) => (FPL_TOOLS as readonly string[]).includes(label) ? {
+      label: label === "Hold At Waypoint" ? holdLabel(this.s.route, sel) : label,
       act: toolEnabled(label as FplToolName, this.s, sel) ? () => this.m.open(this.tools().open(label as FplToolName, sel ?? 0)) : undefined,
     } : {
       label,

@@ -17,7 +17,7 @@ export const firstOption = (enabled: readonly boolean[]) => Math.max(0, enabled.
 
 /** The flight plan page menu (PFD and MFD FPL), in the trainer's order. */
 export const FPL_OPTIONS = [
-  "Store Flight Plan", "Invert Flight Plan", "Delete Flight Plan", "Load Airway", "Expand Airways", "Remove Departure",
+  "Store Flight Plan", "Invert Flight Plan", "Delete Flight Plan", "Load Airway", "Collapse Airways", "Remove Departure",
   "Remove Arrival", "Remove Approach", "Temperature Compensation", "Closest Point Of FPL", "Parallel Track",
   "Create New User Waypoint", "Select VNV Profile Window", "Cancel VNV", "VNV D→", "Create ATK Offset Waypoint",
   "Hold At Waypoint", "Hold At Present Position",
