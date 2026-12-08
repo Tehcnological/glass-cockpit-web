@@ -9,16 +9,15 @@ import { stepRange, type Airspace, type LatLon, type MapPoint } from "./map.js";
 import { ProcFlow, PROC_MENU } from "./procedures.js";
 import { stepBaro } from "./apr-info.js";
 import { PanIdle, panInfo, panMove, panStart, panTarget, type Pan, type PanView } from "./pan.js";
-import { bearingDistance, directToPatch, cancelDirectTo, findPoint, nearest, planName, resumePatch, routePoint, suspended, type Airport, type Procedure } from "./nav.js";
-import { TIMER_EXPIRED, alertsKey, seenAlerts } from "./alerts.js";
+import { bearingDistance, directToPatch, cancelDirectTo, findPoint, nearest, planName, routePoint, suspended, type Airport, type Procedure } from "./nav.js";
+import { TIMER_EXPIRED, seenAlerts } from "./alerts.js";
 import { XPDR_ENTRY_MS, XPDR_HOLD_MS, vfr, xpdrKey, xpdrModeText } from "./xpdr.js";
-import { nextBrg } from "./radio.js";
-import { BLANK as blank, IdSpeller, dimKey, key as k, type Key } from "./ui-model.js";
+import { IdSpeller, type Key } from "./ui-model.js";
 import { firstOption, fplMenu, stepMenu } from "./page-menu.js";
 import { FPL_TOOLS, FplTool, holdRow, MENU_QUESTIONS, toolEnabled, type FplToolName, type ToolEnt, type ToolRow } from "./fpl-tools.js";
 import { uaIgnores, unusualAttitude } from "./unusual-attitude.js";
-import { EngineCalc, engineBack, engineKeys, type EngineMenu } from "./eis.js";
-import { DCLTR } from "./map.js";
+import { EngineCalc } from "./eis.js";
+import { CLASSIC } from "./profiles/classic.js";
 import { clamp, deg3, later, mod, type Later } from "./page.js";
 import type { AfcsDisplay } from "./afcs.js";
 import type { Engine } from "./glass-mfd.js";
@@ -199,6 +198,18 @@ export type WindowView =
   | { kind: "TOOL"; rows: ToolRow[] }
   | { kind: "ALERTS"; alerts: string[] };
 
+/**
+ * A skin's softkeys and windows. The controller starts on the menu "top" and goes back to it (IDENT, a code set, its
+ * entry timing out, an unusual attitude, the ENGINE menus as reversionary mode ends); XPDR code entry goes between
+ * "xpdr" and "code"; ENGINE's menus are "engine", "lean", "system" and "galrem".
+ */
+export interface PfdProfile {
+  /** The softkey menus by name: twelve keys each, left to right, built for every redraw and every press. */
+  menus: Record<string, (c: PfdController) => Key[]>;
+  /** The windows the skin has; the controller opens no other. */
+  windows: readonly PfdWindow[];
+}
+
 /** What the controller needs from its host. All optional: without them it runs headless on the real clock. */
 export interface PfdHost {
   /** Redraw from the view; set() calls it after every change. */ draw?(): void;
@@ -227,7 +238,7 @@ export class PfdController {
   private procEntry = new IdSpeller(4);
   /** The window the flight plan menu's Closest Point of FPL and Parallel Track open. */ private tool = new FplTool(new IdSpeller(5));
 
-  constructor(private host: PfdHost = {}) {
+  constructor(private host: PfdHost = {}, readonly profile: PfdProfile = CLASSIC) {
     this.later = host.later ?? later;
     this.now = host.now ?? Date.now;
     this.idle = new PanIdle(() => {
@@ -328,10 +339,12 @@ export class PfdController {
         // Pilot's Guide: in the DIRECT TO window MENU shows that window's menu.
         if (u.window === "SETUP" || u.window === "MENU") u.window = u.window === "MENU" && u.menuOf === "DTO" ? "DTO" : null;
         else if (u.window === "DTO" || u.fpl) {
-          u.menuOf = u.window === "DTO" ? "DTO" : "FPL";
-          [u.window, u.cursor] = ["MENU", firstOption(this.pageMenu().map(on))];
+          if (this.has("MENU")) {
+            u.menuOf = u.window === "DTO" ? "DTO" : "FPL";
+            [u.window, u.cursor] = ["MENU", firstOption(this.pageMenu().map(on))];
+          }
         }
-        else u.window = "SETUP";
+        else if (this.has("SETUP")) u.window = "SETUP";
         return this.set({});
       case "FMS_CRSR":
         if (u.window === "SETUP" || u.window === "MENU" || u.window === "TOOL") u.window = null;
@@ -345,13 +358,13 @@ export class PfdController {
         }
         if (u.window === "MENU") {
           const o = this.pageMenu()[u.cursor];
-          if (o?.tool) {
+          if (o?.tool && this.has("TOOL")) {
             this.tool.open(o.tool, this.state);
             u.window = "TOOL";
             return this.set({});
           }
-          // The trainer asks before Delete Flight Plan and Invert Flight Plan.
-          const ask = o?.patch && MENU_QUESTIONS[o.label];
+          // The trainer asks before Delete Flight Plan and Invert Flight Plan (a profile without TOOL does it at once).
+          const ask = o?.patch && this.has("TOOL") && MENU_QUESTIONS[o.label];
           if (ask) {
             const label = o.label;
             this.tool.ask({ title: "", lines: ask, yes: "YES", no: "NO", patch: () => (this.pageMenu().find((x) => x.label === label)?.patch as ToolEnt["patch"]) ?? null });
@@ -419,90 +432,24 @@ export class PfdController {
     this.ui.menu = menu;
   }
 
+  private has(w: PfdWindow) {
+    return this.profile.windows.includes(w);
+  }
+
+  /** Opens `w`, or closes it if it is open; nothing where the profile has no such window. */
   openWindow(w: PfdWindow) {
+    if (!this.has(w)) return;
     this.ui.window = this.ui.window === w ? null : w;
     this.ui.cursor = 0;
     this.ui.nrstInfo = false;
   }
 
-  // The softkey menus: PFDInstruments.topMenu, insetMenu, PFDMenu, windMenu, transponderMenu, codeMenu. FG1000 leaves
-  // SYN VIS, HSI FRMT, ALT UNIT, OBS, TMR/REF and ALERTS as TODO; they follow the real unit here.
+  /** The softkeys, from the profile's menu; in an unusual attitude its top level. Notes the alerts the ALERTS window
+   * shows as read, so call it once a redraw. */
   softkeys(): Key[] {
     const u = this.ui;
-    const s = this.state;
     u.alertsSeen = seenAlerts(this.alertList(), u.alertsSeen, u.window === "ALERTS");
-    const a = alertsKey(this.alertList(), u.alertsSeen);
-    // shortcut: the trainer flashes ADVISORY; it is lit steadily here, flash once there is a blink timer.
-    const alerts = k(a.label, () => this.openWindow("ALERTS"), u.window === "ALERTS" || a.unread);
-    const back = (to: string) => k("BACK", () => this.go(to));
-    const toggle = (set: Record<string, boolean>, name: string) => k(name, () => (set[name] = !set[name]), set[name]);
-    // Pilot's Guide: in an unusual attitude the removed items' softkeys are disabled. The top level shows, dimmed where
-    // they are; the submenu comes back as the attitude recovers.
-    const off = (key: Key) => (this.ua ? dimKey(key.label) : key);
-    switch (this.ua ? "top" : u.menu) {
-      case "top": {
-        const cdi: CdiSource[] = ["GPS", "NAV1", "NAV2"];
-        // v13 trainer: OBS is dim with no flight plan (FG1000 always offers it); while on, it stays so it can be turned off.
-        // Pilot's Guide (FG1000 has no SUSP): suspended at the missed approach point or a hold the key reads SUSP, lit, and
-        // sequences onto the missed approach from the MAP, or the leg after the hold (`resumePatch`).
-        return [
-          s.reversionary ? k("ENGINE", () => this.go("engine")) : blank,
-          off(k("INSET", () => { u.inset = true; this.go("inset"); })), blank, off(k("PFD", () => this.go("pfd"))),
-          s.susp ? k("SUSP", () => { const p = resumePatch(s); if (p) this.change(p); }, true)
-            : s.route.length || s.obs ? k("OBS", () => this.change({ obs: !s.obs }), s.obs) : dimKey("OBS"),
-          // PFDInstrumentsController.incrCDISource: GPS, NAV1, NAV2.
-          k("CDI", () => this.change({ cdiSource: cdi[(cdi.indexOf(s.cdiSource) + 1) % 3] })),
-          k("DME", () => this.openWindow("DME"), u.window === "DME"), off(k("XPDR", () => this.go("xpdr"))), off(k("IDENT", () => this.ident())),
-          off(k("TMR/REF", () => this.openWindow("TMR/REF"), u.window === "TMR/REF")),
-          off(k("NRST", () => this.openWindow("NRST"), u.window === "NRST")), alerts,
-        ];
-      }
-      case "inset":
-        // v13 trainer layout (FG1000: OFF, DCLTR, -, TRAFFIC, TOPO, TERRAIN). Keys for data GCW has no source for are dim;
-        // DCLTR stays working although the trainer dims it.
-        return [
-          k("OFF", () => { u.inset = false; this.go("top"); }), k(DCLTR[u.dcltr], () => (u.dcltr = (u.dcltr + 1) % 4)), dimKey("WX LGND"),
-          toggle(u.layers, "TRAFFIC"), dimKey("TOPO"), dimKey("TERRAIN"), blank, dimKey("PRECIP"), blank, dimKey("METAR"), back("top"), alerts,
-        ];
-      case "pfd": {
-        return [
-          k("SYN VIS", () => this.go("synvis")), k("DFLTS", () => this.defaults()), k("WIND", () => this.go("wind")),
-          k("DME", () => (u.dme = !u.dme), u.dme), // v13 trainer: the DME window (FG1000 has the artwork, no key)
-          k("BRG1", () => this.change({ brg1: nextBrg(1, s.brg1) }), s.brg1 !== "OFF"), k("HSI FRMT", () => this.go("hsi")),
-          k("BRG2", () => this.change({ brg2: nextBrg(2, s.brg2) }), s.brg2 !== "OFF"), blank, k("ALT UNIT", () => this.go("altunit")),
-          k("STD BARO", () => this.change({ baro: 29.92 })), back("top"), alerts,
-        ];
-      }
-      case "wind": {
-        const opt = (label: string, n: number) => k(label, () => (u.wind = n), u.wind === n);
-        return [blank, blank, opt("OPTN1", 1), opt("OPTN2", 2), opt("OPTN3", 3), opt("OFF", 0), blank, blank, blank, blank, back("pfd"), alerts];
-      }
-      case "synvis":
-        // shortcut: no terrain data, so these switch only the setting (onInput reports the key); draw synthetic vision once there is a terrain source.
-        return [toggle(u.synvis, "PATHWAY"), toggle(u.synvis, "SYN TERR"), toggle(u.synvis, "HRZN HDG"), toggle(u.synvis, "APTSIGNS"),
-          blank, blank, blank, blank, blank, blank, back("pfd"), alerts];
-      case "hsi":
-        // shortcut: only the 360° HSI is drawn; ARC HSI needs its own artwork.
-        return [blank, blank, blank, blank, blank, k("360 HSI", undefined, true), blank, blank, blank, blank, back("pfd"), alerts];
-      case "altunit":
-        return [blank, blank, blank, blank, blank, k("METERS", () => (u.meters = !u.meters), u.meters), blank,
-          k("IN", () => (u.hpa = false), !u.hpa), k("HPA", () => (u.hpa = true), u.hpa), blank, back("pfd"), alerts];
-      case "xpdr": {
-        const mode = (m: XpdrMode) => k(m, () => this.xpdrSet({ mode: m }), s.xpdr.mode === m);
-        return [blank, blank, mode("STBY"), mode("ON"), mode("ALT"), mode("GND"),
-          k("VFR", () => this.xpdrVfr()), k("CODE", () => this.xpdrCode()),
-          k("IDENT", () => this.ident()), blank, back("top"), alerts];
-      }
-      case "engine":
-      case "lean":
-      case "system":
-      case "galrem":
-        return [...engineKeys(u.menu as EngineMenu, (m) => () => this.go(m), this.engine), back(engineBack(u.menu as EngineMenu)), alerts]; // reached only from ENGINE
-      case "code":
-        return [...[0, 1, 2, 3, 4, 5, 6, 7].map((d) => k(String(d), () => this.xpdrDigit(String(d)))),
-          k("IDENT", () => this.ident()), k("BKSP", () => this.xpdrDigit("BKSP")), k("BACK", () => this.xpdrCancel()), alerts];
-    }
-    return [];
+    return this.profile.menus[this.ua ? "top" : u.menu]?.(this) ?? [];
   }
 
   // The trainer: VFR toggles back to the code it replaced.

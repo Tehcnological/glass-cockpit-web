@@ -253,6 +253,17 @@ export type WindowView = {
     kind: "ALERTS";
     alerts: string[];
 };
+/**
+ * A skin's softkeys and windows. The controller starts on the menu "top" and goes back to it (IDENT, a code set, its
+ * entry timing out, an unusual attitude, the ENGINE menus as reversionary mode ends); XPDR code entry goes between
+ * "xpdr" and "code"; ENGINE's menus are "engine", "lean", "system" and "galrem".
+ */
+export interface PfdProfile {
+    /** The softkey menus by name: twelve keys each, left to right, built for every redraw and every press. */
+    menus: Record<string, (c: PfdController) => Key[]>;
+    /** The windows the skin has; the controller opens no other. */
+    windows: readonly PfdWindow[];
+}
 /** What the controller needs from its host. All optional: without them it runs headless on the real clock. */
 export interface PfdHost {
     /** Redraw from the view; set() calls it after every change. */ draw?(): void;
@@ -271,6 +282,7 @@ export interface PfdHost {
 }
 export declare class PfdController {
     private host;
+    readonly profile: PfdProfile;
     state: PfdState;
     readonly ui: PfdUi;
     /** In an unusual attitude as of the last set(). */ ua: boolean;
@@ -285,7 +297,7 @@ export declare class PfdController {
     /** PROC: the same flow as the MFD's PROCEDURES page; its airport identifier is spelled in `procEntry`. */ private proc;
     private procEntry;
     /** The window the flight plan menu's Closest Point of FPL and Parallel Track open. */ private tool;
-    constructor(host?: PfdHost);
+    constructor(host?: PfdHost, profile?: PfdProfile);
     /** True while the AHRS aligns at power-up. */
     get aligning(): boolean;
     /** The instruments to flag: the host's failures and those still starting up. */
@@ -298,7 +310,11 @@ export declare class PfdController {
     /** Apply a change the pilot made and report it. */
     change(patch: PfdChange): void;
     go(menu: string): void;
+    private has;
+    /** Opens `w`, or closes it if it is open; nothing where the profile has no such window. */
     openWindow(w: PfdWindow): void;
+    /** The softkeys, from the profile's menu; in an unusual attitude its top level. Notes the alerts the ALERTS window
+     * shows as read, so call it once a redraw. */
     softkeys(): Key[];
     xpdrVfr(): void;
     xpdrCode(): void;

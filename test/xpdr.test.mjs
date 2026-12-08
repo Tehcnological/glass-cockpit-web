@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { XPDR_ENTRY_MS, XPDR_HOLD_MS, vfr, xpdrKey, xpdrModeText } from "../dist/xpdr.js";
 
-const src = readFileSync(new URL("../src/pfd-controller.ts", import.meta.url), "utf8");
+const src = ["pfd-controller.ts", "profiles/classic.ts"].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")).join("\n");
 
 test("VFR sets 1200, and again restores the code it replaced", () => {
   const a = vfr("4521", null);
@@ -32,7 +32,7 @@ test("entry times out 10 s after the last key; a choice holds 2 s; BACK and CLR 
   assert.equal(XPDR_HOLD_MS, 2000);
   assert.match(src, /this\.now\(\) - u\.xpdrAt > XPDR_ENTRY_MS/);
   assert.doesNotMatch(src, /later\(45/);
-  assert.match(src, /k\("BACK", \(\) => this\.xpdrCancel\(\)\)/);
+  assert.match(src, /k\("BACK", \(\) => c\.xpdrCancel\(\)\)/);
   assert.match(src, /u\.menu === "code" && u\.xpdrEdit !== null\) this\.xpdrCancel\(\)/);
   // An open window answers CLR first (a TOOL question, PROC, DTO), then code entry.
   const clr = src.slice(src.indexOf('case "CLR":'), src.indexOf('case "DTO":'));
