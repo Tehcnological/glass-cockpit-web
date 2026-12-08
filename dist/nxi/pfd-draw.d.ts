@@ -18,8 +18,9 @@ export interface PfdDraw {
     pitch: number;
     roll: number;
     slip: number;
-    /** Flight director command, degrees above the aircraft symbol; null hides it. */ fd: {
+    /** Flight director command relative to the aircraft, degrees: pitch above the symbol, roll right of it; null hides it. */ fd: {
         pitch: number;
+        roll?: number;
     } | null;
     ias: number;
     iasTrend: number;

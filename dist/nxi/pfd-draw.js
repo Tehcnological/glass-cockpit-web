@@ -54,7 +54,7 @@ export function drawPfd(s) {
         (s.att ? "" : `<path d="M${CX + s.slip - 12.5} ${RCY - RR + 26}h25l2.5 6h-30Z" fill="#ffffff" stroke="#000000" stroke-width=".5"/>`));
     // Flight director: magenta wedges over the wings, 7 units per degree of command.
     if (s.fd && !s.att)
-        m += g("flight-director", `<g transform="translate(0 ${-s.fd.pitch * 7})">` + [1, -1].map((sg) => `<path d="M${CX} ${AY}L${CX + sg * 135} ${AY + 23.75}V${AY + 33.75}Z" fill="${MAG}" stroke="#000000" stroke-width=".5"/>`).join("") + `</g>`);
+        m += g("flight-director", `<g transform="translate(0 ${-s.fd.pitch * 7})${s.fd.roll ? ` rotate(${s.fd.roll} ${CX} ${AY})` : ""}">` + [1, -1].map((sg) => `<path d="M${CX} ${AY}L${CX + sg * 135} ${AY + 23.75}V${AY + 33.75}Z" fill="${MAG}" stroke="#000000" stroke-width=".5"/>`).join("") + `</g>`);
     // Aircraft symbol: swept delta, each wing bright outside and dark inside; horizon reference bars.
     const wing = (sg) => `<path d="M${CX} ${AY}L${CX + sg * 120} ${AY + 30}H${CX + sg * 92.5}Z" fill="${YELLOW}"/>` +
         `<path d="M${CX} ${AY}L${CX + sg * 92.5} ${AY + 30}H${CX + sg * 65}Z" fill="${DK_YELLOW}"/>` +

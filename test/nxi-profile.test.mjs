@@ -1,0 +1,55 @@
+// The NXi PFD's softkeys on PfdController, headless: the guide's levels, the layout radio group, the transponder.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { PfdController } from "../dist/pfd-controller.js";
+import { NXI, nxiUi } from "../dist/nxi/profile.js";
+
+function make() {
+  const pfd = new PfdController({ startup: 0, now: () => 0, later: () => () => {} }, NXI);
+  pfd.set({});
+  const S = (n) => pfd.input({ control: "SOFTKEY", value: n });
+  const labels = () => pfd.softkeys().map((k) => k.label);
+  return { pfd, S, labels };
+}
+
+test("the top level is the guide's, Back and Alerts close every level", () => {
+  const { pfd, S, labels } = make();
+  assert.deepEqual(labels(), ["CAS", "Map/HSI", "TFC Map", "PFD Opt", "OBS", "CDI", "ADF/DME", "XPDR", "Ident", "TMR/REF", "Nearest", "Alerts"]);
+  S(4);
+  assert.deepEqual(labels().slice(0, 6), ["SVT", "DME", "Bearing 1", "Bearing 2", "STD Baro", "More Opts"]);
+  assert.deepEqual(labels().slice(10), ["Back", "Alerts"]);
+  S(6); // More Opts
+  assert.deepEqual(labels().slice(0, 3), ["Wind", "ALT Units", "STD Baro"]);
+  S(11);
+  assert.equal(pfd.ui.menu, "pfdopt");
+  S(11);
+  assert.equal(pfd.ui.menu, "top");
+});
+
+test("Layout keys are a radio group and pick the inset or HSI map", () => {
+  const { pfd, S, labels } = make();
+  S(2); S(1); // Map/HSI > Layout
+  assert.deepEqual(labels().slice(0, 3), ["Map Off", "Inset Map", "HSI Map"]);
+  const lit = () => pfd.softkeys().slice(0, 3).map((k) => !!k.lit);
+  assert.deepEqual(lit(), [true, false, false]);
+  S(2);
+  assert.deepEqual(lit(), [false, true, false]);
+  assert.equal(pfd.ui.inset, true);
+  S(3);
+  assert.deepEqual(lit(), [false, false, true]);
+  assert.equal(nxiUi(pfd).layout, "hsi");
+  assert.equal(pfd.ui.inset, false);
+});
+
+test("Bearing keys show their source as a value; transponder modes are named as on the NXi", () => {
+  const { pfd, S, labels } = make();
+  S(4);
+  assert.equal(pfd.softkeys()[2].value, "Off");
+  S(3);
+  assert.equal(pfd.softkeys()[2].value, "NAV1");
+  S(11);
+  S(8); // XPDR
+  assert.deepEqual(labels().slice(2, 9), ["Standby", "On", "ALT", "", "VFR", "Code", "Ident"]);
+  S(3);
+  assert.equal(pfd.state.xpdr.mode, "STBY");
+});

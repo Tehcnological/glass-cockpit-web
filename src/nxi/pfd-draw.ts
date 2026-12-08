@@ -16,7 +16,7 @@ export interface VdevDraw {
 }
 export interface PfdDraw {
   pitch: number; roll: number; slip: number;
-  /** Flight director command, degrees above the aircraft symbol; null hides it. */ fd: { pitch: number } | null;
+  /** Flight director command relative to the aircraft, degrees: pitch above the symbol, roll right of it; null hides it. */ fd: { pitch: number; roll?: number } | null;
   ias: number; iasTrend: number; refIas: number | null; tas: number | null;
   /** [label, knots], lowest first. */ vspeeds: [string, number][];
   /** [from, to, fill, half width]. */ bands: [number, number, string, boolean?][];
@@ -94,7 +94,7 @@ export function drawPfd(s: PfdDraw): string {
 
   // Flight director: magenta wedges over the wings, 7 units per degree of command.
   if (s.fd && !s.att) m += g("flight-director",
-    `<g transform="translate(0 ${-s.fd.pitch * 7})">` + [1, -1].map((sg) =>
+    `<g transform="translate(0 ${-s.fd.pitch * 7})${s.fd.roll ? ` rotate(${s.fd.roll} ${CX} ${AY})` : ""}">` + [1, -1].map((sg) =>
       `<path d="M${CX} ${AY}L${CX + sg * 135} ${AY + 23.75}V${AY + 33.75}Z" fill="${MAG}" stroke="#000000" stroke-width=".5"/>`).join("") + `</g>`);
 
   // Aircraft symbol: swept delta, each wing bright outside and dark inside; horizon reference bars.
