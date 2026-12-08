@@ -1,0 +1,119 @@
+// The G1000 NXi MFD: the MFD's behavior (MfdController) with the NXi page groups and softkeys (mfd-profile.ts) and
+// drawing (mfd-draw.ts and mfd-pages/), from the G1000 NXi Pilot's Guide (190-03296-00). Same options, inputs and state
+// as GlassMfd. The whole screen is redrawn as markup on every change.
+import { buildDisplay } from "../display.js";
+import { bezelInput, type Input } from "../bezel.js";
+import { MfdController, type MfdState } from "../mfd-controller.js";
+import type { MfdOptions } from "../glass-mfd.js";
+import type { MfdPage } from "../mfd/page.js";
+import { dataBar as dataField } from "../aux-pages.js";
+import { DEFS, t, NEAR_WHITE, type SoftkeyDraw } from "./kit.js";
+import { MFD_DEFS, drawMfd, pageGroupWindow, type EngineDraw } from "./mfd-draw.js";
+import { NXI_MFD, NXI_TITLES, NXI_PAGE_NAMES, NXI_OPTIONAL } from "./mfd-profile.js";
+import type { NxiKey } from "./profile.js";
+import { MAP_PAGES } from "./mfd-pages/map.js";
+import { WPT_PAGES } from "./mfd-pages/wpt.js";
+import { NRST_PAGES } from "./mfd-pages/nrst.js";
+import { AUX_PAGES } from "./mfd-pages/aux-group.js";
+import { FPL_PAGES } from "./mfd-pages/fpl.js";
+import { WINDOWS } from "./mfd-pages/windows.js";
+import type { PageDraw } from "./mfd-pages/page.js";
+
+let units = 0;
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+/** Each page's drawing by page name; a page with none shows its title and No Data. */
+const PAGES: Record<string, PageDraw> = { ...MAP_PAGES, ...WPT_PAGES, ...NRST_PAGES, ...AUX_PAGES, ...FPL_PAGES };
+
+export class NxiMfd {
+  readonly svg: SVGSVGElement;
+  private c: MfdController;
+  private layer: SVGGElement;
+  private tag: string;
+  private shown = "";
+  private clock: ReturnType<typeof setInterval>;
+  private unbezel = () => {};
+
+  constructor(container: HTMLElement, private options: MfdOptions = {}) {
+    const { svg, screen } = buildDisplay(container, [], "Multi-function display", options);
+    this.svg = svg;
+    this.tag = `nxi-m${++units}-`;
+    screen.insertAdjacentHTML("beforeend", `<style>.gcw-screen text{fill:#ffffff}.gcw-screen text.dg{font-weight:600}</style><defs>${this.scope(DEFS + MFD_DEFS)}</defs><g></g>`);
+    this.layer = screen.lastElementChild as SVGGElement;
+    this.c = new MfdController({
+      draw: () => this.draw(), onChange: (p) => this.options.onChange?.(p), onInput: (i) => this.options.onInput?.(i),
+      onScheduler: (m) => this.options.onScheduler?.(m),
+      panWindow: () => ({ w: 874, h: 678, px: 339, bar: 40 }),
+    }, NXI_MFD);
+    this.clock = setInterval(() => this.c.tick(), 1000);
+    if (options.bezel) this.unbezel = bezelInput(svg, (i) => this.input(i), options.afcsKeys ?? true);
+    this.c.set({});
+  }
+
+  destroy(): void {
+    clearInterval(this.clock);
+    this.c.destroy();
+    this.unbezel();
+  }
+
+  input(i: Input): void {
+    this.c.input(i);
+  }
+
+  set(patch: Partial<MfdState>): void {
+    this.c.set(patch);
+  }
+
+  private scope(markup: string) {
+    return markup.replace(/(url\(#|id=")nxi-/g, `$1${this.tag}`);
+  }
+
+  private draw() {
+    const markup = this.scope(drawMfd(this.view()));
+    if (markup === this.shown) return;
+    this.shown = markup;
+    this.layer.innerHTML = markup;
+  }
+
+  /** The frame's draw state: radios, data bar, title, engine strip, the page, windows and softkeys. */
+  view() {
+    const c = this.c, s = c.state, u = c.ui;
+    const base = c.base, page = c.current, win = c.window;
+    const r = s.radios;
+    const e = s.engine;
+    const engine: EngineDraw = {
+      rpm: e.rpm, egt: 1100 + e.egt * 500, fuelFlow: e.fuelFlow, oilPsi: e.oilPressure, oilF: e.oilTemp, volts: e.volts, fuel: [e.fuelLeft, e.fuelRight],
+    };
+    const fields = u.setup.dataBar.map((f) => {
+      const v = dataField(f, s, c.now(), u.setup), m = v.match(/^(.*?)([a-zA-Z]+)$/);
+      return (m && /\d/.test(m[1]) ? [f, m[1], m[2].toUpperCase()] : [f, v]) as [string, string, string?];
+    });
+    const draw = PAGES[base.name];
+    const popups: string[] = [];
+    if (win && win !== base && WINDOWS[win.name]) popups.push(WINDOWS[win.name](c, win));
+    const g = c.pageGroupView();
+    if (g.visible) {
+      const grp = g.groups[g.group];
+      popups.push(pageGroupWindow(g.groups.map((x) => x.label), grp.label, grp.pages.map((p) => ({ name: NXI_PAGE_NAMES[p] ?? p, dim: NXI_OPTIONAL.has(p) })), g.page));
+    }
+    return {
+      nav: { stby: [r.nav1.standby.toFixed(2), r.nav2.standby.toFixed(2)], act: [r.nav1.active.toFixed(2), r.nav2.active.toFixed(2)], ident: [esc(r.nav1.id), esc(r.nav2.id)],
+        cdi: s.cdiSource === "NAV1" ? 1 : s.cdiSource === "NAV2" ? 2 : 0, tune: u.sel.nav },
+      com: { act: [r.com1.active.toFixed(3), r.com2.active.toFixed(3)], stby: [r.com1.standby.toFixed(3), r.com2.standby.toFixed(3)], tune: u.sel.com },
+      fields, title: NXI_TITLES[page.name] ?? NXI_TITLES[base.name] ?? page.title,
+      engine, eis: "normal" as const,
+      page: draw ? draw(c, base) : noData(),
+      popups,
+      softkeys: c.softkeys().map((k): SoftkeyDraw => {
+        const key = k as NxiKey;
+        return { label: esc(key.label), value: key.value, state: key.dim ? "disabled" : key.lit && !key.pill ? "lit" : undefined, pill: key.pill ? (key.lit ? "on" : "off") : undefined };
+      }),
+    };
+  }
+}
+
+/** A page this package has no data for. */
+function noData(): string {
+  return t(587, 400, "No Data", 22, NEAR_WHITE, "middle");
+}
+
+export type { MfdPage };

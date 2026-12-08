@@ -15,10 +15,11 @@
 <form id="f"></form>
 <div id="yoke">Yoke and panel: <button id="disc">AP DISC</button> <button id="cws">CWS (hold)</button> <button id="ga">GA</button></div>
 <script type="module">
-  import { GlassPfd as ClassicPfd, GlassMfd } from "./dist/glass-pfd.js";
-  import { NxiPfd } from "./dist/nxi/pfd.js";
-  // ?skin=nxi: the G1000 NXi PFD in place of the classic one (same options, inputs and state).
-  const GlassPfd = new URLSearchParams(location.search).get("skin") === "nxi" ? NxiPfd : ClassicPfd;
+  import { GlassPfd as ClassicPfd, GlassMfd as ClassicMfd } from "./dist/glass-pfd.js";
+  import { NxiPfd, NxiMfd } from "./dist/nxi/index.js";
+  // ?skin=nxi: the G1000 NXi displays in place of the classic ones (same options, inputs and state).
+  const nxi = new URLSearchParams(location.search).get("skin") === "nxi";
+  const [GlassPfd, GlassMfd] = nxi ? [NxiPfd, NxiMfd] : [ClassicPfd, ClassicMfd];
   import { DisplayBackup, displayModes } from "./dist/display-backup.js";
   import { Afcs, AFCS_KEYS, toyFly } from "./dist/afcs.js";
   import { RADIOS } from "./dist/surround.js";

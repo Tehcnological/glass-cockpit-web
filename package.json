@@ -11,7 +11,7 @@
     "./radio": "./dist/radio.js",
     "./afcs": "./dist/afcs.js",
     "./navdata": "./dist/navdata.js",
-    "./nxi": "./dist/nxi/pfd.js",
+    "./nxi": "./dist/nxi/index.js",
     "./vue/*": "./vue/*"
   },
   "files": ["dist", "src", "vue", "LICENSE", "NOTICE.md"],

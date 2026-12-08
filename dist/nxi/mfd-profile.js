@@ -1,0 +1,117 @@
+// The G1000 NXi MFD's page groups, softkeys and page menus (G1000 NXi Pilot's Guide 190-03296-00, Table 1-5, Table 1-6
+// and sections 3 to 7). Mixed-case labels with on/off bars; the page models are MfdController's, so a page the classic
+// MFD has no model for (Nearest Glide, Databases and the like) shows its title with no data. Not FG1000's.
+import { engineBack, engineKeys } from "../eis.js";
+import { DCLTR } from "../map.js";
+import { BLANK as blank, dimKey, key as k } from "../ui-model.js";
+import { CLASSIC_MFD } from "../profiles/classic.js";
+const on = (label, act, lit) => ({ ...k(label, act, lit), pill: true });
+const val = (label, value, act) => ({ ...k(label, act), value });
+/** The page titles as the NXi shows them, "Group - Page". */
+export const NXI_TITLES = {
+    NavigationMap: "Map - Navigation Map", ChartsVFR: "Map - IFR/VFR Charts", TrafficMap: "Map - Traffic Map", WeatherDataLink: "Map - Weather Data Link", TAWSB: "Map - TAWS-B",
+    AirportInfo: "WPT - Airport Information", IntersectionInfo: "WPT - Intersection Information", NDBInfo: "WPT - NDB Information", VORInfo: "WPT - VOR Information",
+    VRPInfo: "WPT - VRP Information", UserWPTInfo: "WPT - User WPT Information",
+    WeightBalance: "Aux - Weight and Balance", TripPlanning: "Aux - Trip Planning", Utility: "Aux - Utility", GPSStatus: "Aux - GPS Status", SystemSetup: "Aux - System Setup",
+    MaintenanceLogs: "Aux - Maintenance Logs", SystemStatus: "Aux - System Status", ADSBStatus: "Aux - ADS-B Status", Databases: "Aux - Databases",
+    ActiveFlightPlanNarrow: "FPL - Active Flight Plan", FlightPlanCatalog: "FPL - Flight Plan Catalog", TaxiRoute: "FPL - Taxi Route",
+    Checklist: "CHKLST - Checklist",
+    NearestAirports: "NRST - Nearest Airports", NearestGlide: "NRST - Nearest Glide", NearestIntersections: "NRST - Nearest Intersections", NearestNDB: "NRST - Nearest NDB",
+    NearestVOR: "NRST - Nearest VOR", NearestVRP: "NRST - Nearest VRP", NearestUserWaypoints: "NRST - Nearest User WPTS", NearestFrequencies: "NRST - Nearest Frequencies",
+    NearestAirspaces: "NRST - Nearest Airspaces", DirectTo: "Direct To", Procedures: "PROC - Procedures",
+};
+/** Page names to show in the page group window. */
+export const NXI_PAGE_NAMES = Object.fromEntries(Object.entries(NXI_TITLES).map(([k2, v]) => [k2, v.replace(/^[^-]+- /, "")]));
+/** Optional equipment a 172S lacks: listed subdued in the page group window. */
+export const NXI_OPTIONAL = new Set(["ChartsVFR"]);
+// Most pages: Engine, Map Opt, and Checklist on the last key (Table 1-5).
+function top(c, extra = {}) {
+    const keys = Array(12).fill(blank);
+    keys[0] = k("Engine", () => (c.ui.menu = "engine"));
+    keys[2] = k("Map Opt", () => (c.ui.menu = "map"));
+    keys[11] = k("Checklist", () => c.go("LstPageGroup", "Checklist"));
+    for (const [i, v] of Object.entries(extra))
+        keys[Number(i)] = v;
+    return keys;
+}
+function engine(c) {
+    const u = c.ui;
+    const to = (m) => () => (u.menu = m);
+    const m = u.menu;
+    return [...engineKeys(m, to, c.engine), k("Back", to(engineBack(m)))];
+}
+export const NXI_MFD = {
+    groups: [
+        // Table 1-6. Group names are the controller's (FPL, CLR held and pan mode find their pages by them); labels are the NXi's tabs.
+        { group: "MapPageGroup", label: "Map", pages: ["NavigationMap", "ChartsVFR", "TrafficMap", "WeatherDataLink", "TAWSB"] },
+        { group: "WPTPageGroup", label: "WPT", pages: ["AirportInfo", "IntersectionInfo", "NDBInfo", "VORInfo", "VRPInfo", "UserWPTInfo"] },
+        { group: "AuxPageGroup", label: "Aux", pages: ["WeightBalance", "TripPlanning", "Utility", "GPSStatus", "SystemSetup", "MaintenanceLogs", "SystemStatus", "ADSBStatus", "Databases"] },
+        { group: "FPLPageGroup", label: "FPL", pages: ["ActiveFlightPlanNarrow", "FlightPlanCatalog", "TaxiRoute"] },
+        { group: "NrstPageGroup", label: "NRST", pages: ["NearestAirports", "NearestGlide", "NearestIntersections", "NearestNDB", "NearestVOR", "NearestVRP", "NearestUserWaypoints", "NearestFrequencies", "NearestAirspaces"] },
+        { group: "LstPageGroup", label: "CHKLST", pages: ["Checklist"] },
+    ],
+    menus: {
+        engine, lean: engine, system: engine, galrem: engine,
+        // Map Opt (Table 1-5): Traffic, Inset, Terrain, NEXRAD, Airways, Profile; no data for the dim ones.
+        map(c) {
+            const u = c.ui;
+            const airways = ["Off", "All", "LO", "HI"];
+            return [on("Traffic", () => (u.layers.TRAFFIC = !u.layers.TRAFFIC), !!u.layers.TRAFFIC), dimKey("Inset"), dimKey("Terrain"), dimKey("NEXRAD"),
+                val("Airways", airways[u.airways], () => (u.airways = (u.airways + 1) % 4)), on("Profile", () => (u.layers.PROFILE = !u.layers.PROFILE), !!u.layers.PROFILE),
+                dimKey("METAR"), dimKey("DL LTNG"), blank, blank, k("Back", () => (u.menu = "top")), blank];
+        },
+    },
+    keys: (c) => top(c),
+    pageKeys: {
+        // Navigation Map (Figure 5-3): Detail with its level, Charts (dim: no charts).
+        NavigationMap(_p, c) {
+            const u = c.ui;
+            return top(c, { 9: val("Detail", ["All", "3", "2", "1"][u.dcltr] ?? DCLTR[u.dcltr], () => (u.dcltr = (u.dcltr + 1) % 4)), 10: dimKey("Charts") });
+        },
+        TrafficMap(p, c) {
+            if (p.menu === "alt") {
+                const a = (label, m) => on(label, () => (p.alt = m), p.alt === m);
+                return [blank, blank, blank, blank, a("Above", "ABOVE"), a("Normal", "NORMAL"), a("Below", "BELOW"), a("Unrest", "UNREST"), blank, blank, k("Back", () => (p.menu = "top")), blank];
+            }
+            return top(c, { 3: on("Standby", () => (p.op = false), !p.op), 4: on("Operate", () => (p.op = true), p.op), 5: k("Test"), 7: k("ALT Mode", () => (p.menu = "alt")) });
+        },
+        NearestAirports(p, c) {
+            const g = (label, grp) => on(label, () => p.select(grp), p.crsr && p.grp === grp);
+            const ld = p.loadApr();
+            return top(c, { 4: g("APT", "APT"), 5: g("RNWY", "RNWY"), 6: g("FREQ", "FREQ"), 7: g("APR", "APR"), 8: ld ? k("LD APR", ld) : dimKey("LD APR") });
+        },
+        NearestVOR(p, c) {
+            const g = (label, grp) => on(label, () => p.select(grp), p.crsr && p.grp === grp);
+            return top(c, { 4: g("VOR", "LIST"), 5: g("FREQ", "FREQ") });
+        },
+        NearestFrequencies(p, c) {
+            const g = (grp) => on(grp, () => p.select(grp), p.crsr && p.grp === grp);
+            return top(c, { 5: g("ARTCC"), 6: g("FSS"), 7: g("WX") });
+        },
+        // WPT - Airport Information (PDF 185): Info with its 1 or 2 view, DP, STAR, APR, WX.
+        AirportInfo(p, c) {
+            const view = (label, v) => (v === "APR" || p.has(v) ? on(label, () => p.setView(v), p.info === v) : dimKey(label));
+            return top(c, { 4: { ...on("Info", () => p.setView("INFO"), p.info === "INFO"), value: "1" }, 5: view("DP", "SID"), 6: view("STAR", "STAR"), 7: view("APR", "APR"), 8: dimKey("WX") });
+        },
+        Checklist(p, c) {
+            const keys = Array(12).fill(blank);
+            keys[0] = k("Engine", () => (c.ui.menu = "engine"));
+            keys[5] = k(p.checked ? "Uncheck" : "Check", () => p.toggle());
+            keys[10] = k("Exit", () => c.go("MapPageGroup", "NavigationMap"));
+            keys[11] = k("Emergency", () => p.emergency());
+            return keys;
+        },
+        TripPlanning: (p, c) => top(c, { 4: on("Auto", () => p.mode(false), !p.manual), 5: on("Manual", () => p.mode(true), p.manual), 7: on("FPL", undefined, true), 8: dimKey("WPTS") }),
+        GPSStatus: (p, c) => top(c, { 4: on("GPS 1", () => (p.rx = 1), p.rx === 1), 5: on("GPS 2", () => (p.rx = 2), p.rx === 2), 7: on("RAIM", () => (p.sbas = false), !p.sbas), 8: on("SBAS", () => (p.sbas = true), p.sbas) }),
+        SystemStatus: (p, c) => top(c, { 7: k(`${p.db} DB`, () => (p.db = p.db === "MFD1" ? "PFD1" : "MFD1")), 8: dimKey("ANN Test") }),
+        Procedures(p, c) {
+            const f = p.flow;
+            if (p.windowed)
+                return top(c);
+            const sel = (label, kind) => on(label, () => f.select(kind), f.kind === kind);
+            return top(c, { 5: sel("DP", "SID"), 6: sel("STAR", "STAR"), 7: sel("APR", "APR"), 10: k("Go Back", () => c.close()) });
+        },
+    },
+    // The page menus' options read the same on the NXi (Pilot's Guide); the behavior behind them is shared.
+    pageMenus: CLASSIC_MFD.pageMenus,
+};
