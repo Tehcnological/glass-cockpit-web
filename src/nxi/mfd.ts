@@ -99,7 +99,7 @@ export class NxiMfd {
       nav: { stby: [r.nav1.standby.toFixed(2), r.nav2.standby.toFixed(2)], act: [r.nav1.active.toFixed(2), r.nav2.active.toFixed(2)], ident: [esc(r.nav1.id), esc(r.nav2.id)],
         cdi: s.cdiSource === "NAV1" ? 1 : s.cdiSource === "NAV2" ? 2 : 0, tune: u.sel.nav },
       com: { act: [r.com1.active.toFixed(3), r.com2.active.toFixed(3)], stby: [r.com1.standby.toFixed(3), r.com2.standby.toFixed(3)], tune: u.sel.com },
-      fields, title: NXI_TITLES[page.name] ?? NXI_TITLES[base.name] ?? page.title,
+      fields, title: nxiTitle(page) ?? nxiTitle(base) ?? page.title,
       engine, eis: "normal" as const,
       page: draw ? draw(c, base) : noData(),
       popups,
@@ -109,6 +109,13 @@ export class NxiMfd {
       }),
     };
   }
+}
+
+/** The NXi title; a view that renames its page (the airport page's DP, STAR, APR) keeps the classic title's view name. */
+function nxiTitle(p: MfdPage): string | undefined {
+  const t2 = NXI_TITLES[p.name];
+  const view = p.title.match(/ - (DEPARTURE|ARRIVAL|APPROACH) INFORMATION$/);
+  return t2 && view ? `WPT - ${view[1][0]}${view[1].slice(1).toLowerCase()} Information` : t2;
 }
 
 /** A page this package has no data for. */

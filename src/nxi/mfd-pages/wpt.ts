@@ -105,8 +105,7 @@ export const WPT_PAGES: Record<string, PageDraw> = {
     if (v.info === "INFO") return pageMap(c, page, MAP_PARTIAL) + airportInfo(v as Extract<typeof v, { info: "INFO" }>);
     const pv = v as Extract<typeof v, { apr: unknown }>;
     // The map with the procedure previewed: the controller's state with the preview added.
-    const withPreview = Object.create(c, { state: { value: { ...c.state, preview: pv.preview } } }) as MfdController;
-    return pageMap(withPreview, page, MAP_PARTIAL) + procInfo(c, pv);
+    return pageMap(c, page, MAP_PARTIAL, { preview: pv.preview }) + procInfo(c, pv);
   },
   IntersectionInfo: navInfo,
   NDBInfo: navInfo,

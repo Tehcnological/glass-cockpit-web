@@ -1,7 +1,7 @@
 // NXi MFD Map group pages: the Navigation Map (PDF 159) with pan mode and Profile View's path, and the Traffic Map
 // (PDF 359) with its rings. Pages with no data source show their title and No Data. DOM-free.
 import type { TrafficPage } from "../../mfd/map.js";
-import type { MapGeometry } from "../../map.js";
+import type { MapData, MapGeometry } from "../../map.js";
 import { TRAFFIC_RANGES, rangeLabel, profileView } from "../../map.js";
 import { panMarkup, panProject } from "../../pan.js";
 import { CYAN, NEAR_WHITE, LGRAY, t, mapAircraft, mapBox, textW } from "../kit.js";
@@ -25,11 +25,11 @@ export function rangeParts(r: number): [string, string] {
 }
 
 /** The navigation map for a page, full or beside its data: what `base.navMap` asks for, centered where the page says. */
-export function pageMap(c: MfdController, page: MfdPage, m: MapGeometry): string {
+export function pageMap(c: MfdController, page: MfdPage, m: MapGeometry, extra: Partial<MapData> = {}): string {
   const s = c.state, u = c.ui;
   const pan = m === MAP_FULL ? u.pan : null;
   const center = pan?.center ?? page.center() ?? undefined;
-  const md = { ...s, center, up: pan?.up, trackVector: m === MAP_FULL ? u.trackVector : 0, airways: c.airways(), nearestLine: page.nearestLine() ?? undefined };
+  const md = { ...s, center, up: pan?.up, trackVector: m === MAP_FULL ? u.trackVector : 0, airways: c.airways(), nearestLine: page.nearestLine() ?? undefined, ...extra };
   let out = clip(m === MAP_FULL ? "map-full" : "map-partial", m, drawNxiMap(md, m, u.dcltr)) + mapIndicators(md, m, rangeParts(s.range), false);
   if (pan) out += panMarkup(pan, c.panInfo(), m, 16, pan.from && panProject(pan, pan.from, c.panView()));
   return out;
