@@ -35,7 +35,7 @@ test("the data bar fields", () => {
   const v = (f) => dataBar(f, s, Date.UTC(2026, 0, 1, 12, 0, 0), set);
   assert.deepEqual(set.dataBar, ["GS", "DTK", "TRK", "ETE"]);
   assert.equal(v("GS"), "120kts");
-  assert.equal(v("BRG"), "000°");
+  assert.equal(v("BRG"), "360°"); // the trainer: north reads 360
   assert.equal(v("DIS"), "60.0nm");
   assert.equal(v("ETE"), "10:00");
   assert.equal(v("ETA"), "12:10pm");

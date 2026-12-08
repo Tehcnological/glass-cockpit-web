@@ -10,7 +10,7 @@ import EIS from "./svg/eis.js";
 import { EisStrip, engineBack, engineKeys, reversionaryLayout, type EngineMenu } from "./eis.js";
 import type { Engine } from "./glass-mfd.js";
 import { buildDisplay, type DisplayOptions } from "./display.js";
-import { Page, clamp, deg3, matrixAttr, mod, ownMatrix, pad } from "./page.js";
+import { Page, clamp, deg3, matrixAttr, mod, ownMatrix, pad, steady } from "./page.js";
 import { RADIOS, Surround, type RadioFailure, type Radios } from "./surround.js";
 import { adjust, bezelInput, type Input } from "./bezel.js";
 import { DCLTR, drawMap, mapGroup, rangeLabel, stepRange, type Airspace, type LatLon, type MapGeometry, type MapPoint } from "./map.js";
@@ -18,8 +18,9 @@ import { ProcFlow, PROC_MENU } from "./procedures.js";
 import { MIN_BLANK, minView, stepBaro } from "./apr-info.js";
 import { PanIdle, panInfo, panMarkup, panMove, panStart, panTarget, type Pan, type PanView } from "./pan.js";
 import { bearingDistance, bestApproach, directToPatch, cancelDirectTo, findPoint, latLon, nearest, nrstFreq, planName, resumePatch, routePoint, suspended, type Airport, type Procedure } from "./nav.js";
-import { alertsKey, seenAlerts } from "./alerts.js";
-import { cdiLabel, dmeText } from "./radio.js";
+import { TIMER_EXPIRED, alertsKey, seenAlerts } from "./alerts.js";
+import { XPDR_ENTRY_MS, XPDR_HOLD_MS, vfr, xpdrKey, xpdrModeText } from "./xpdr.js";
+import { cdiLabel, dmeText, nextBrg } from "./radio.js";
 import { BLANK as blank, CYAN, Highlighter, IdEntry, ListView, NS, dimKey, esc, firstRow, key as k, screenBox, type Key } from "./ui.js";
 import { firstOption, fplMenu, stepMenu } from "./page-menu.js";
 import { FPL_TOOLS, FplTool, holdRow, toolEnabled, type FplToolName } from "./fpl-tools.js";
@@ -181,7 +182,6 @@ type Menu = "top" | "inset" | "pfd" | "wind" | "synvis" | "hsi" | "altunit" | "x
 /** Whether a PAGE MENU option can be chosen: it makes a change or opens a window. */
 const on = (o: { patch?: object | null; tool?: string }) => !!(o.patch || o.tool);
 type Window = "TMR/REF" | "NRST" | "ALERTS" | "DME" | "SETUP" | "MENU" | "DTO" | "PROC" | "TOOL" | null;
-const BRG_SOURCES: BrgSource[] = ["OFF", "NAV1", "NAV2", "GPS", "ADF"];
 const VSPEEDS: VSpeed[] = ["Vglide", "Vr", "Vx", "Vy"];
 const TMR_FIELDS = ["time", "dir", "action", "Vglide", "Vr", "Vx", "Vy", "minimums", "minalt"] as const;
 const FONT = `font-family="'Liberation Sans',Arial,sans-serif" font-size="18"`;
@@ -287,7 +287,10 @@ export class GlassPfd {
     layers: { TRAFFIC: false, TOPO: false, TERRAIN: false } as Record<string, boolean>,
     synvis: { PATHWAY: false, "SYN TERR": false, "HRZN HDG": false, APTSIGNS: false } as Record<string, boolean>,
     wind: 0, meters: false, hpa: false, xpdrEdit: null as string | null, fpl: false,
-    timer: { up: true, running: false, base: 0, since: 0 },
+    /** When the code entry last changed; the code VFR goes back to; what a mode key or new code holds on the readout. */
+    /** The heading the lubber line box shows. */ hdgShown: null as number | null,
+    xpdrAt: 0, vfrSaved: null as string | null, xpdrHold: { until: 0 } as { until: number; mode?: XpdrMode; code?: string },
+    timer: { up: true, running: false, base: 0, since: 0 }, /** TIMER EXPIRD is posted. */ timerExpired: false,
     /** The messages the ALERTS window has shown. */ alertsSeen: [] as string[],
     /** PFD > DME shows the DME window; DME TUNING picks its NAV radio. */ dme: false, dmeSource: "NAV1" as "NAV1" | "NAV2",
     /** The window the PAGE MENU belongs to. */ menuOf: "FPL" as "FPL" | "DTO",
@@ -508,7 +511,8 @@ export class GlassPfd {
         else if (u.window === "PROC") this.proc.ent();
         return this.set({});
       case "CLR":
-        if (u.window === "NRST" && u.nrstInfo) u.nrstInfo = false;
+        if (u.menu === "code" && u.xpdrEdit !== null) this.xpdrCancel();
+        else if (u.window === "NRST" && u.nrstInfo) u.nrstInfo = false;
         else if (u.window === "DTO" && this.dtoEntry.editing) this.dtoEntry.cancel();
         else if (u.window === "PROC") this.proc.clr();
         else if (u.window === "MENU" && u.menuOf === "DTO") u.window = "DTO";
@@ -566,8 +570,8 @@ export class GlassPfd {
   private menu(): Key[] {
     const u = this.ui;
     const s = this.state;
-    u.alertsSeen = seenAlerts(s.alerts, u.alertsSeen, u.window === "ALERTS");
-    const a = alertsKey(s.alerts, u.alertsSeen);
+    u.alertsSeen = seenAlerts(this.alertList(), u.alertsSeen, u.window === "ALERTS");
+    const a = alertsKey(this.alertList(), u.alertsSeen);
     // shortcut: the trainer flashes ADVISORY; it is lit steadily here, flash once there is a blink timer.
     const alerts = k(a.label, () => this.openWindow("ALERTS"), u.window === "ALERTS" || a.unread);
     const back = (to: Menu) => k("BACK", () => this.go(to));
@@ -601,12 +605,11 @@ export class GlassPfd {
           toggle(u.layers, "TRAFFIC"), dimKey("TOPO"), dimKey("TERRAIN"), blank, dimKey("PRECIP"), blank, dimKey("METAR"), back("top"), alerts,
         ];
       case "pfd": {
-        const next = (b: BrgSource) => BRG_SOURCES[(BRG_SOURCES.indexOf(b) + 1) % BRG_SOURCES.length];
         return [
           k("SYN VIS", () => this.go("synvis")), k("DFLTS", () => this.defaults()), k("WIND", () => this.go("wind")),
           k("DME", () => (u.dme = !u.dme), u.dme), // v13 trainer: the DME window (FG1000 has the artwork, no key)
-          k("BRG1", () => this.change({ brg1: next(s.brg1) }), s.brg1 !== "OFF"), k("HSI FRMT", () => this.go("hsi")),
-          k("BRG2", () => this.change({ brg2: next(s.brg2) }), s.brg2 !== "OFF"), blank, k("ALT UNIT", () => this.go("altunit")),
+          k("BRG1", () => this.change({ brg1: nextBrg(1, s.brg1) }), s.brg1 !== "OFF"), k("HSI FRMT", () => this.go("hsi")),
+          k("BRG2", () => this.change({ brg2: nextBrg(2, s.brg2) }), s.brg2 !== "OFF"), blank, k("ALT UNIT", () => this.go("altunit")),
           k("STD BARO", () => this.change({ baro: 29.92 })), back("top"), alerts,
         ];
       }
@@ -625,9 +628,16 @@ export class GlassPfd {
         return [blank, blank, blank, blank, blank, k("METERS", () => (u.meters = !u.meters), u.meters), blank,
           k("IN", () => (u.hpa = false), !u.hpa), k("HPA", () => (u.hpa = true), u.hpa), blank, back("pfd"), alerts];
       case "xpdr": {
-        const mode = (m: XpdrMode) => k(m, () => this.change({ xpdr: { ...s.xpdr, mode: m } }), s.xpdr.mode === m);
+        const mode = (m: XpdrMode) => k(m, () => this.xpdrSet({ mode: m }), s.xpdr.mode === m);
+        // The trainer: VFR toggles back to the code it replaced; CODE opens the entry on the first digit.
+        const toggleVfr = () => {
+          const v = vfr(s.xpdr.code, u.vfrSaved);
+          u.vfrSaved = v.saved;
+          u.xpdrEdit = null;
+          this.xpdrSet({ code: v.code });
+        };
         return [blank, blank, mode("STBY"), mode("ON"), mode("ALT"), mode("GND"),
-          k("VFR", () => this.change({ xpdr: { ...s.xpdr, code: "1200" } })), k("CODE", () => this.go("code")),
+          k("VFR", toggleVfr), k("CODE", () => { u.xpdrEdit = ""; u.xpdrAt = Date.now(); this.go("code"); }),
           k("IDENT", () => this.ident()), blank, back("top"), alerts];
       }
       case "engine":
@@ -637,22 +647,34 @@ export class GlassPfd {
         return [...engineKeys(u.menu as EngineMenu, (m) => () => this.go(m), this.strip), back(engineBack(u.menu as EngineMenu)), alerts]; // reached only from ENGINE
       case "code":
         return [...[0, 1, 2, 3, 4, 5, 6, 7].map((d) => k(String(d), () => this.xpdrDigit(String(d)))),
-          k("IDENT", () => this.ident()), k("BKSP", () => this.xpdrDigit("BKSP")), back("xpdr"), alerts];
+          k("IDENT", () => this.ident()), k("BKSP", () => this.xpdrDigit("BKSP")), k("BACK", () => this.xpdrCancel()), alerts];
     }
   }
 
-  // PFDInstrumentsController.setTransponderDigit: four digits set the code; BKSP takes one back.
+  // PFDInstrumentsController.setTransponderDigit: four digits set the code; BKSP takes one back. The trainer: BKSP with
+  // nothing typed cancels the entry; each key restarts its 10 s timeout (tick).
   private xpdrDigit(d: string) {
     const u = this.ui;
-    const code = d === "BKSP" ? (u.xpdrEdit ?? "").slice(0, -1) : (u.xpdrEdit ?? "") + d;
-    if (code.length === 4) {
-      u.xpdrEdit = null;
+    const r = xpdrKey(u.xpdrEdit ?? "", d);
+    u.xpdrEdit = r.typed;
+    u.xpdrAt = Date.now();
+    if (r.code) {
+      u.vfrSaved = null;
       this.go("top");
-      this.change({ xpdr: { ...this.state.xpdr, code } });
-    } else {
-      u.xpdrEdit = code;
-      this.later(45, () => { u.xpdrEdit = null; }); // transponderEditResetTimer
-    }
+      this.xpdrSet({ code: r.code });
+    } else if (r.typed === null) this.go("xpdr");
+  }
+
+  // The trainer: BACK or CLR during code entry drops the digits typed; the code shows again.
+  private xpdrCancel() {
+    this.ui.xpdrEdit = null;
+    this.go("xpdr");
+  }
+
+  /** A mode or code the pilot chose, which the readout holds for 2 s (the trainer). */
+  private xpdrSet(patch: { mode?: XpdrMode; code?: string }) {
+    this.ui.xpdrHold = { ...patch, until: Date.now() + XPDR_HOLD_MS };
+    this.change({ xpdr: { ...this.state.xpdr, ...patch } });
   }
 
   // setTransponderIdent: IDNT for 18 seconds; cancels a code entry and returns to the top menu.
@@ -762,6 +784,7 @@ export class GlassPfd {
   private timerAction() {
     const t = this.ui.timer;
     if (TMR_FIELDS[this.ui.cursor] !== "action") return;
+    this.ui.timerExpired = false;
     if (t.running) Object.assign(t, { base: this.timerValue(), running: false });
     else if (t.base > 0 && t.up) t.base = 0;
     else Object.assign(t, { running: true, since: Date.now() });
@@ -772,9 +795,25 @@ export class GlassPfd {
     return t.running ? "STOP?" : t.base > 0 && t.up ? "RESET?" : "START?";
   }
 
+  /** The host's messages, then the PFD's own. */
+  private alertList() {
+    return this.ui.timerExpired ? [...this.state.alerts, TIMER_EXPIRED] : this.state.alerts;
+  }
+
   private tick() {
-    const t = this.ui.timer;
-    if (t.running && !t.up && this.timerValue() === 0) Object.assign(t, { up: true, base: 0, since: Date.now() }); // counts down to zero, then up
+    const u = this.ui;
+    const t = u.timer;
+    let redraw = false;
+    if (t.running && !t.up && this.timerValue() === 0) {
+      Object.assign(t, { up: true, base: 0, since: Date.now() }); // counts down to zero, then up
+      redraw = u.timerExpired = true; // the trainer posts TIMER EXPIRD until the timer is next started, stopped or reset
+    }
+    if (u.xpdrEdit !== null && Date.now() - u.xpdrAt > XPDR_ENTRY_MS) {
+      u.xpdrEdit = null; // the trainer: entry times out 10 s after the last key, back to the code and the top menu
+      this.go("top");
+      redraw = true;
+    }
+    if (redraw) return this.set({});
     this.updateXpdr();
     if (this.ui.window === "TMR/REF") this.drawWindow();
   }
@@ -811,7 +850,8 @@ export class GlassPfd {
     this.p.text("OAT-text", Math.abs(s.oat) < 10 ? `${s.oat.toFixed(1)} °C` : `${Math.trunc(s.oat)} °C`);
     this.p.tf("Rose", { rot: -s.heading });
     this.updateTurnRate(s.turnRate);
-    this.p.text("HDG-text", deg3(s.heading));
+    this.ui.hdgShown = steady(this.ui.hdgShown, s.heading, 0.7);
+    this.p.text("HDG-text", deg3(this.ui.hdgShown));
     this.p.tf("Heading-bug", { rot: s.headingBug });
     this.p.text("SelectedHDG-text", deg3(s.headingBug));
     // The start-up's invalid instruments draw as failures; while aligning the attitude area shows the alignment box instead
@@ -893,12 +933,15 @@ export class GlassPfd {
   }
 
   // updateTransponder and updateTime: white in OFF, STBY, TEST; green in GND, ON, ALT. A code being entered shows
-  // what is typed so far.
+  // what is typed so far. The trainer: OFF and TEST read STBY, and a mode or code just chosen holds for 2 s.
   private updateXpdr() {
     const x = this.state.xpdr;
-    const color = ["GND", "ON", "ALT"].includes(x.mode) ? "#33ff33" : "#ffffff";
-    this.p.text("XPDR-MODE-text", x.ident ? "IDNT" : x.mode, color);
-    const code = this.ui.xpdrEdit === null ? x.code.padStart(4, "0") : this.ui.xpdrEdit.padEnd(4, " ");
+    const h = this.ui.xpdrHold;
+    const held = Date.now() < h.until;
+    const m = xpdrModeText((held && h.mode) || x.mode);
+    const color = m.white ? "#ffffff" : "#33ff33";
+    this.p.text("XPDR-MODE-text", x.ident ? "IDNT" : m.text, color);
+    const code = this.ui.xpdrEdit === null ? ((held && h.code) || x.code).padStart(4, "0") : this.ui.xpdrEdit.padEnd(4, " ");
     for (let i = 0; i < 4; i++) this.p.text(`XPDR-DIGIT-${3 - i}-text`, code[i], color);
     const now = new Date();
     const t = this.state.time ?? now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
@@ -1107,7 +1150,7 @@ export class GlassPfd {
         rows.push({ label: r.label, cells, title: r.title, color: r.dim ? "#808080" : undefined, cur: !!r.cur && r.value === undefined });
       }
     } else {
-      for (const a of s.alerts) rows.push({ label: a, cells: [] });
+      for (const a of this.alertList()) rows.push({ label: a, cells: [] });
     }
     const line = Math.min(22, (h - 8) / Math.max(rows.length, 1));
     const width = (text: string) => text.length * 10 + 8; // shortcut: estimated text width for the cursor box

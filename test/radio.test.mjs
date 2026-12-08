@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cdiLabel, dmeText, isLocalizer, tuneNav } from "../dist/radio.js";
+import { cdiLabel, dmeText, isLocalizer, nextBrg, tuneNav } from "../dist/radio.js";
+
+test("BRG1 cycles NAV1, GPS, ADF, OFF and BRG2 NAV2, GPS, ADF, OFF", () => {
+  const cycle = (side) => { let b = "OFF"; const out = []; for (let i = 0; i < 4; i++) out.push((b = nextBrg(side, b))); return out; };
+  assert.deepEqual(cycle(1), ["NAV1", "GPS", "ADF", "OFF"]);
+  assert.deepEqual(cycle(2), ["NAV2", "GPS", "ADF", "OFF"]);
+  assert.equal(nextBrg(1, "NAV2"), "NAV1"); // a source from the other side starts the cycle
+});
 
 const points = [
   { id: "PXR", type: "VOR", lat: 33.43302, lon: -111.9702, freq: "115.60", magVar: 12 },
