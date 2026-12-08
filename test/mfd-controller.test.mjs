@@ -1,0 +1,188 @@
+// MfdController without a display: the page groups with the FMS knob, a page's softkeys, the PAGE MENU, DIRECT TO and
+// a NRST page's cursor, on a clock run by hand.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { MfdController } from "../dist/mfd-controller.js";
+import { CLASSIC_MFD } from "../dist/profiles/classic.js";
+
+function clock() {
+  let t = 0;
+  const q = [];
+  return {
+    now: () => t,
+    later: (sec, fn) => {
+      const e = { at: t + sec * 1000, fn };
+      q.push(e);
+      return () => (e.fn = null);
+    },
+    run(ms) {
+      t += ms;
+      for (const e of q.filter((e) => e.fn && e.at <= t).sort((a, b) => a.at - b.at)) {
+        const fn = e.fn;
+        e.fn = null;
+        fn();
+      }
+    },
+  };
+}
+
+const points = [
+  { id: "KAAA", type: "APT", lat: 33.4, lon: -112 }, { id: "KBBB", type: "APT", lat: 33.6, lon: -112 },
+  { id: "ABC", type: "VOR", lat: 33.5, lon: -111.85 },
+];
+const airports = [
+  { id: "KAAA", name: "Demo Field", lat: 33.4, lon: -112, elev: 1200, runways: [], freqs: [], approaches: ["ILS RWY 36"] },
+  { id: "KBBB", name: "Other Field", lat: 33.6, lon: -112, elev: 1500, runways: [], freqs: [], approaches: [] },
+];
+
+function make() {
+  const c = clock();
+  const changes = [];
+  let draws = 0;
+  const mfd = new MfdController({ now: c.now, later: c.later, onChange: (p) => changes.push(p), draw: () => draws++ });
+  mfd.set({ points, airports, route: ["ABC", "KAAA"], activeLeg: 1, lat: 33.42, lon: -112.02 });
+  const S = (n) => mfd.input({ control: "SOFTKEY", value: n });
+  const K = (control, value = 1) => mfd.input({ control, value });
+  const labels = () => mfd.softkeys().map((k) => k.label);
+  const names = () => [mfd.profile.groups[mfd.ui.shown[0]].group, mfd.current.name];
+  return { mfd, c, changes, S, K, labels, names, draws: () => draws };
+}
+
+test("page groups: the FMS knob shows the page group window, steps it, and loads the page half a second later", () => {
+  const { mfd, c, K, names, draws } = make();
+  assert.deepEqual(names(), ["MapPageGroup", "NavigationMap"]);
+  const before = draws();
+  K("FMS_OUTER"); // the first click only shows the window
+  assert.equal(mfd.pageGroupView().visible, true);
+  assert.ok(draws() > before, "the window is drawn");
+  assert.deepEqual([mfd.ui.group, mfd.ui.page], [0, 0]);
+  K("FMS_OUTER");
+  K("FMS_INNER");
+  K("FMS_INNER");
+  assert.deepEqual([mfd.ui.group, mfd.ui.page], [1, 2]);
+  assert.deepEqual(names(), ["MapPageGroup", "NavigationMap"], "not loaded yet");
+  c.run(500);
+  assert.deepEqual(names(), ["WPTPageGroup", "NDBInfo"]);
+  assert.equal(mfd.pageGroupView().visible, true, "the window stays a while");
+  c.run(3000);
+  assert.equal(mfd.pageGroupView().visible, false);
+  K("FMS_OUTER", -1); // shows the window again
+  K("FMS_OUTER", -1);
+  K("FMS_OUTER", -1); // wraps to the last group
+  K("FMS_INNER", -1); // and its last page
+  c.run(500);
+  assert.deepEqual(names(), ["NrstPageGroup", "NearestAirspaces"]);
+  K("CLR_HOLD");
+  assert.deepEqual(names(), ["MapPageGroup", "NavigationMap"]);
+});
+
+test("softkeys: ENGINE and MAP on the navigation map, MAP's menu and BACK, DCLTR, the profile's slots", () => {
+  const { mfd, S, labels } = make();
+  assert.deepEqual(labels(), ["ENGINE", "", "MAP", "", "", "", "", "", "", "DCLTR", "SHW CHRT", "CHKLIST"]);
+  assert.equal(mfd.softkeys()[10].dim, true);
+  S(10);
+  assert.equal(mfd.ui.dcltr, 1);
+  assert.equal(labels()[9], "DCLTR-1");
+  S(3); // MAP
+  assert.equal(mfd.ui.menu, "map");
+  assert.equal(labels()[1], "PROFILE");
+  S(2);
+  assert.equal(mfd.ui.layers.PROFILE, true);
+  assert.equal(mfd.softkeys()[1].lit, true);
+  S(11); // BACK
+  assert.equal(mfd.ui.menu, "top");
+  S(1); // ENGINE
+  assert.deepEqual(labels().slice(0, 3), ["ENGINE", "LEAN", "SYSTEM"]);
+  S(11);
+  S(12); // CHKLIST
+  assert.equal(mfd.current.name, "Checklist");
+  assert.deepEqual(labels(), ["SYSTEM", "", "", "", "", "CHECK", "", "", "", "", "EXIT", "EMERGCY"]);
+  assert.equal(CLASSIC_MFD.groups.length, 6);
+});
+
+test("PAGE MENU: MENU opens it over the page, the FMS knob moves its cursor, ENT carries out the option, MENU closes it", () => {
+  const { mfd, K } = make();
+  K("MENU");
+  const menu = mfd.windows.pageMenu;
+  assert.equal(mfd.window, menu);
+  assert.equal(mfd.base.name, "NavigationMap", "the map stays under the window");
+  assert.equal(menu.title, "MAP - NAVIGATION MAP");
+  let v = menu.view();
+  assert.deepEqual(v.options.map((o) => o.label), ["Map Setup", "Declutter", "Measure Bearing/Distance", "Show Chart", "Show Profile View"]);
+  assert.equal(v.options[3].enabled, false);
+  assert.equal(v.at, 0);
+  K("FMS_INNER");
+  assert.equal(menu.view().at, 1);
+  K("ENT"); // Declutter
+  assert.equal(mfd.ui.dcltr, 1);
+  assert.equal(mfd.window, null);
+  K("MENU");
+  K("FMS_INNER");
+  K("FMS_INNER");
+  K("FMS_INNER"); // skips the dim Show Chart
+  assert.equal(menu.view().at, 4);
+  K("MENU");
+  assert.equal(mfd.window, null);
+  K("MENU");
+  K("ENT"); // Map Setup opens its window
+  assert.equal(mfd.window, mfd.windows.mapSetup);
+  K("FMS_CRSR");
+  assert.equal(mfd.window, null);
+});
+
+test("DIRECT TO: opens on the active waypoint, ENT flies direct and reports it; CLR closes", () => {
+  const { mfd, K, changes } = make();
+  K("DTO");
+  const dto = mfd.windows.directTo;
+  assert.equal(mfd.window, dto);
+  let v = dto.view();
+  assert.equal(v.point.id, "KAAA");
+  assert.equal(v.onActivate, true);
+  assert.equal(v.airport.name, "Demo Field");
+  assert.ok(v.dist > 0 && v.crs !== null);
+  K("ENT");
+  assert.equal(mfd.window, null);
+  assert.deepEqual(changes.at(-1), { activeLeg: 1, directFrom: { lat: 33.42, lon: -112.02 }, vtf: false, susp: false });
+  K("DTO");
+  K("FMS_OUTER", -1); // back to the identifier
+  for (const c of "ABC") mfd.input({ control: "CHAR", value: c.charCodeAt(0) });
+  v = dto.view();
+  assert.equal(v.entry.editing, true);
+  assert.equal(v.entry.value, "ABC__");
+  K("ENT");
+  assert.equal(dto.view().point.id, "ABC");
+  K("CLR");
+  assert.equal(mfd.window, null);
+});
+
+test("NRST - NEAREST AIRPORTS: CRSR, the FMS knob moves the cursor, the view and DIRECT TO follow it", () => {
+  const { mfd, K, labels } = make();
+  mfd.go("NrstPageGroup", "NearestAirports");
+  const page = mfd.current;
+  assert.equal(page.name, "NearestAirports");
+  assert.equal(mfd.base, page);
+  assert.equal(page.navMap, "partial");
+  let v = page.view();
+  assert.deepEqual(v.list.map((n) => n.item.id), ["KAAA", "KBBB"]);
+  assert.equal(v.sel, 0);
+  assert.equal(v.crsr, false);
+  assert.deepEqual(labels().slice(4, 9), ["APT", "RNWY", "FREQ", "APR", "LD APR"]);
+  K("FMS_CRSR");
+  assert.equal(page.view().crsr, true);
+  assert.equal(mfd.softkeys()[4].lit, true, "APT is lit with the cursor on it");
+  K("FMS_INNER");
+  v = page.view();
+  assert.equal(v.sel, 1);
+  assert.equal(v.apt.id, "KBBB");
+  K("FMS_INNER"); // stops at the end
+  assert.equal(page.view().sel, 1);
+  K("FMS_OUTER", -1);
+  assert.equal(page.view().apt.id, "KAAA");
+  K("DTO");
+  assert.equal(mfd.windows.directTo.view().point.id, "KAAA");
+  K("CLR");
+  K("FMS_CRSR");
+  assert.equal(page.view().crsr, false);
+  K("FMS_INNER"); // with the cursor off, the knob goes to the page group window
+  assert.equal(mfd.pageGroupView().visible, true);
+});
