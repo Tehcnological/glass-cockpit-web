@@ -2,7 +2,8 @@
 // the Pilot's Guide steps through them: the small FMS knob picks, ENT moves on and carries it out.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FplTool, parallelUnavailable, toolEnabled } from "../dist/fpl-tools.js";
+import { activateLegConfirm, FplTool, MENU_QUESTIONS, parallelUnavailable, removeConfirm, toolEnabled } from "../dist/fpl-tools.js";
+import { deleteEntry, holdAtWaypoint } from "../dist/nav.js";
 import { atkOffset, parallelTrack } from "../dist/nav.js";
 import { IdEntry } from "../dist/ui.js";
 
@@ -56,6 +57,42 @@ test("parallel track: status line, reasons, uppercase direction, fields locked w
   assert.ok(t.rows(on)[1].dim && t.rows(on)[2].dim, "fields grey");
   t.fms(on, true, -1);
   assert.equal(t.row, 2, "the cursor stays on CANCEL PARALLEL TRACK?");
+});
+
+// The trainer asks before activating a leg or removing an entry; only the first choice with ENT changes the plan.
+test("ACTIVATE LEG: from and to, ACTIVATE or CANCEL", () => {
+  const t = tool();
+  t.ask(activateLegConfirm(s, 1));
+  const rows = t.rows(s);
+  assert.deepEqual(rows.map((r) => r.label), ["ACTIVATE LEG", "A → B", "ACTIVATE", "CANCEL"]);
+  assert.ok(rows[2].cur);
+  assert.deepEqual(t.ent(s), { patch: { activeLeg: 1, directFrom: null, vtf: false }, close: true });
+  t.ask(activateLegConfirm(s, 1));
+  t.fms(s, false, 1); // CANCEL
+  assert.deepEqual(t.ent(s), { close: true });
+  t.ask(activateLegConfirm(s, 1));
+  assert.equal(t.clr(), true, "CLR closes");
+  assert.equal(activateLegConfirm(s, 0), null, "no leg into the first waypoint");
+  assert.equal(activateLegConfirm(s, 4), null);
+  const on = { ...s, route: parallelTrack(s, "L", 5) };
+  assert.deepEqual(activateLegConfirm(on, 1).patch(on).route, s.route, "cancels Parallel Track");
+});
+
+test("CLR asks Remove <IDENT>? or Remove Holding Pattern?; Delete and Invert ask too", () => {
+  const t = tool();
+  t.ask(removeConfirm(s, 2));
+  assert.deepEqual(t.rows(s).map((r) => r.label).slice(1), ["Remove C?", "YES", "NO"]);
+  assert.deepEqual(t.ent(s), { patch: deleteEntry(s, 2), close: true });
+  const held = { ...s, route: holdAtWaypoint(s, 2, { course: 90, turn: "R", time: 1 }).route };
+  assert.equal(removeConfirm(held, 3).lines[0], "Remove Holding Pattern?");
+  t.ask(removeConfirm(held, 3));
+  t.fms(held, true, 1); // NO
+  assert.deepEqual(t.ent(held), { close: true });
+  assert.equal(removeConfirm(s, 4), null, "nothing on the empty row");
+  assert.deepEqual(MENU_QUESTIONS["Delete Flight Plan"].join(" "), "Delete all waypoints in flight plan?");
+  assert.deepEqual(MENU_QUESTIONS["Invert Flight Plan"].join(" "), "Invert active flight plan?");
+  t.open("Parallel Track", s);
+  assert.equal(t.confirm, null, "opening a tool ends the question");
 });
 
 test("closest point of FPL: spell the reference, ENT shows bearing and distance and makes the user waypoint", () => {

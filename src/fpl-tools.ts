@@ -2,7 +2,7 @@
 // Hold At Waypoint and Hold At Present Position, shared by the MFD page and the PFD window, from the Pilot's Guide's
 // steps (FG1000 has none). Window titles and field names are drawn here, not the trainer's. DOM-free, so it can be
 // tested on its own.
-import { atkOffset, bearingDistance, cancelParallel, closestPointOfFpl, findPoint, holdAtPresentPosition, holdAtWaypoint, isApproach, isHold, isParallel, parallelTrack, routePoint, vtfEdit } from "./nav.js";
+import { atkOffset, bearingDistance, cancelParallel, closestPointOfFpl, deleteEntry, findPoint, holdAtPresentPosition, holdAtWaypoint, isApproach, isHold, isParallel, parallelTrack, routePoint, vtfEdit } from "./nav.js";
 import type { Airport, Hold } from "./nav.js";
 import { deg3, mod } from "./page.js";
 import type { IdEntry } from "./ui.js";
@@ -34,6 +34,39 @@ export function toolEnabled(name: FplToolName, s: ToolState, sel: number | null)
 /** The trainer's label for Hold At Waypoint's slot: Edit Hold on a hold, or on a fix with a hold after it. */
 export const holdLabel = (route: Route, sel: number | null) =>
   sel !== null && (isHold(route[sel]) || isHold(route[sel + 1])) ? "Edit Hold" : "Hold At Waypoint";
+
+/** A question the flight plan asks before a change (the trainer): its lines, its two choices, and the change the
+ * first makes, worked out from the state when ENT carries it out (null: nothing to do by then). */
+export interface Confirm { title: string; lines: string[]; yes: string; no: string; patch: (s: ToolState) => ToolEnt["patch"] | null }
+
+/** The trainer's questions for the PAGE MENU's Delete Flight Plan and Invert Flight Plan (lines split to fit). */
+export const MENU_QUESTIONS: Record<string, string[]> = {
+  "Delete Flight Plan": ["Delete all waypoints", "in flight plan?"],
+  "Invert Flight Plan": ["Invert active", "flight plan?"],
+};
+
+/** CLR on the flight plan entry `at` (the trainer asks first): Remove <IDENT>?, or Remove Holding Pattern? on a hold. */
+export function removeConfirm(s: ToolState, at: number): Confirm | null {
+  const r = s.route[at];
+  const p = r === undefined ? undefined : routePoint(r, s.points, s.airports);
+  if (r === undefined) return null;
+  const line = isHold(r) ? "Remove Holding Pattern?" : `Remove ${p?.id ?? String(r)}?`;
+  // shortcut: the shared dialog's button labels are not known; YES and NO.
+  return { title: "", lines: [line], yes: "YES", no: "NO", patch: (now) => (now.route[at] === r ? deleteEntry(now, at) : null) };
+}
+
+/** The trainer's ACTIVATE LEG window for the leg into entry `at`: from and to, ACTIVATE or CANCEL. Null where there is
+ * no leg to activate (the first entry, past the end, or a waypoint that does not resolve). */
+export function activateLegConfirm(s: ToolState, at: number): Confirm | null {
+  const at2 = (i: number) => routePoint(s.route[i] ?? "", s.points, s.airports);
+  const [from, to] = [at2(at - 1), at2(at)];
+  if (at < 1 || !from || !to) return null;
+  // Activating a leg cancels Parallel Track (Pilot's Guide).
+  return {
+    title: "ACTIVATE LEG", lines: [`${from.id} → ${to.id}`], yes: "ACTIVATE", no: "CANCEL",
+    patch: (now) => (now.route[at] === s.route[at] ? { ...(now.route.some(isParallel) && { route: cancelParallel(now.route) }), activeLeg: at, directFrom: null, vtf: false } : null),
+  };
+}
 
 /** Why Parallel Track cannot be activated, as the trainer words it, or null when it can. */
 export function parallelUnavailable(s: ToolState, side: "L" | "R", nm: number): string | null {
@@ -78,12 +111,22 @@ export class FplTool {
   // The hold: course (magnetic) inbound or outbound, turns, legs by time (minutes) or distance (nm).
   private hold = { course: 360, outbound: false, turn: "R" as "L" | "R", byTime: true, time: 1, dist: 4 };
 
+  /** The question asked, when the window is one (see ask). */
+  confirm: Confirm | null = null;
+
   constructor(private entry: IdEntry) {}
+
+  /** Opens a question instead of a tool's window, on its first choice. */
+  ask(c: Confirm) {
+    [this.confirm, this.row] = [c, 0];
+    this.entry.cancel();
+  }
 
   /** Opens `name`'s window; `sel` is the flight plan waypoint under the cursor (ATK, Hold At Waypoint). */
   open(name: FplToolName, s: ToolState, sel = 0) {
     // Edit Hold on the hold leg: the window is its fix's.
     if (name === "Hold At Waypoint" && isHold(s.route[sel]) && sel > 0) sel--;
+    this.confirm = null;
     [this.name, this.sel, this.row, this.side, this.nm, this.offset, this.ref, this.found] = [name, sel, 0, "L", 1, 1, null, null];
     // The trainer: right turns, inbound, and leg time and distance defaults by the aircraft's altitude.
     const alt = s.alt ?? 0;
@@ -120,6 +163,8 @@ export class FplTool {
   }
 
   rows(s: ToolState): ToolRow[] {
+    const c = this.confirm;
+    if (c) return [{ label: c.title, title: true }, ...c.lines.map((label) => ({ label })), { label: c.yes, cur: this.row === 0 }, { label: c.no, cur: this.row === 1 }];
     if (isHoldTool(this.name)) {
       const h = this.hold;
       const w = routePoint(s.route[this.sel] ?? "", s.points, s.airports);
@@ -172,10 +217,14 @@ export class FplTool {
   // shortcut: ATK's distance changes by 1 nm (small) or 10 nm (large), not digit by digit; upgrade if a lesson needs it.
   /** Whether the small knob would spell (Closest Point's waypoint; keyboard typing goes there). */
   typing() {
-    return this.name === "Closest Point Of FPL";
+    return !this.confirm && this.name === "Closest Point Of FPL";
   }
 
   fms(_s: ToolState, outer: boolean, d: number) {
+    if (this.confirm) {
+      this.row = d > 0 ? 1 : 0;
+      return;
+    }
     if (isHoldTool(this.name)) {
       // shortcut: the course steps 1 degree, the time half a minute and the distance 1 nm a click, where the trainer
       // takes digits; upgrade if a lesson needs it. Limits are the trainer's: 0:30 to 9:59, 1.0 to 99.9 nm.
@@ -206,12 +255,17 @@ export class FplTool {
 
   /** CLR: cancels an identifier being spelled; otherwise true, the window closes. */
   clr(): boolean {
+    if (this.confirm) return true; // as the second choice
     if (!this.entry.editing) return true;
     this.entry.cancel();
     return false;
   }
 
   ent(s: ToolState): ToolEnt {
+    if (this.confirm) {
+      const patch = this.row === 0 ? this.confirm.patch(s) : null;
+      return patch ? { patch, close: true } : { close: true };
+    }
     if (isHoldTool(this.name)) {
       if (this.row < HOLD_ROWS) {
         this.row++;

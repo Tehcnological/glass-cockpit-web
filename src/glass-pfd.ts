@@ -22,7 +22,7 @@ import { alertsKey, seenAlerts } from "./alerts.js";
 import { cdiLabel, dmeText } from "./radio.js";
 import { BLANK as blank, CYAN, Highlighter, IdEntry, ListView, NS, dimKey, esc, firstRow, key as k, screenBox, type Key } from "./ui.js";
 import { firstOption, fplMenu, stepMenu } from "./page-menu.js";
-import { FPL_TOOLS, FplTool, holdRow, toolEnabled, type FplToolName } from "./fpl-tools.js";
+import { FPL_TOOLS, FplTool, holdRow, MENU_QUESTIONS, toolEnabled, type FplToolName, type ToolEnt } from "./fpl-tools.js";
 import { vsiPointer, vsiText } from "./vsi.js";
 import { uaIgnores, unusualAttitude } from "./unusual-attitude.js";
 import type { AfcsDisplay, AfcsField } from "./afcs.js";
@@ -493,6 +493,14 @@ export class GlassPfd {
           const o = this.pageMenu()[u.cursor];
           if (o?.tool) {
             this.tool.open(o.tool, this.state);
+            u.window = "TOOL";
+            return this.set({});
+          }
+          // The trainer asks before Delete Flight Plan and Invert Flight Plan.
+          const ask = o?.patch && MENU_QUESTIONS[o.label];
+          if (ask) {
+            const label = o.label;
+            this.tool.ask({ title: "", lines: ask, yes: "YES", no: "NO", patch: () => (this.pageMenu().find((x) => x.label === label)?.patch as ToolEnt["patch"]) ?? null });
             u.window = "TOOL";
             return this.set({});
           }
