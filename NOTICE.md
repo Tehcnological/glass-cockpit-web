@@ -11,8 +11,4 @@ Also included:
 
 - `src/fonts/SairaSemiCondensed-Medium.ttf`: Saira Semi Condensed Medium, Copyright 2016 The Saira Project Authors, unmodified from [google/fonts](https://github.com/google/fonts/tree/main/ofl/sairasemicondensed), under the SIL Open Font License 1.1 (`src/fonts/OFL.txt`), not the GPL. The displays load it from that file. It replaces Liberation Sans Narrow, the font FG1000's SVGs name.
 
-Not included:
-
-- The [OpenAttitude](https://github.com/OpenAttitude/library) `@openattitude/*` packages (LGPL-3.0-or-later) that `vue/Steam.vue` imports. A site that uses `Steam.vue` installs them itself.
-
 Not affiliated with or endorsed by Garmin or the FlightGear project. For training and simulation only; not for navigation or flight use.

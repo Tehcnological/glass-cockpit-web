@@ -12,7 +12,7 @@ GCW owns the FAA NASR/CIFP transformations (`src/navdata.ts`, the separate `glas
 
 - TypeScript. GPL-2.0-or-later, as FlightGear is. Contributions come in under the same license; no copyright assignment.
 - Follow FG1000. Ported code names its Nasal source in the file header. Where the port departs from FG1000, say so in a comment and in the README.
-- No runtime dependencies. `vue` stays an optional peer; `@openattitude/*` is the site's to install.
+- No runtime dependencies. `vue` stays an optional peer.
 - Don't break the install path: `dist/` and `src/svg/` stay committed and current, no `prepare` script. Never edit `src/svg/` by hand.
 - Not affiliated with Garmin. Not for navigation or flight use.
 - No secrets in the repo. Nothing that bills without Chris's say.

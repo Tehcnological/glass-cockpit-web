@@ -4,6 +4,7 @@ Notable changes. The package is installed from GitHub, so a version here is the 
 
 ## Unreleased
 
+- **Breaking:** `Steam.vue` is removed, and OpenAttitude with it (the README and NOTICE entries are gone). `KitDemo.vue` no longer shows steam gauges (its sliders, displays and autopilot are unchanged). A host that used `Steam.vue` needs its own gauges.
 - Behavior from Garmin's G1000 trainer (v13.02, Cessna 172S), written fresh here from its behavior (see "Where it follows the G1000 trainer" in the README):
   - PFD XPDR: VFR toggles back to the previous code; code entry times out 10 s after the last key, not 45 s; BKSP on an empty entry, BACK and CLR cancel it; OFF and TEST read STBY; a chosen mode or code holds on the readout for 2 s. New module `xpdr.ts`.
   - Three-digit heading, course and bearing readouts show north as 360, not 000; the PFD heading box has 0.7 deg hysteresis.
