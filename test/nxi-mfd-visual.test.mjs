@@ -61,13 +61,16 @@ test("the traffic map: mode and altitude band boxes, STANDBY across the middle o
 });
 
 test("the VSD: a third of the range in feet, labels every fifth of it, quarters of the range; Inset level and page menu", () => {
-  assert.deepEqual(vsdScales(10, 4500), { span: 10000 / 3, step: 1000, bottom: 4500 - 5000 / 3, ticks: ["2.5", "5", "7.5", "10"] });
+  assert.deepEqual(vsdScales(10, 4500), { span: 10000 / 3, step: 1000, bottom: 4500 - 5000 / 3, ticks: ["2.5", "5", "7.5", "10"], unit: "NM" });
   assert.equal(vsdScales(0.5, 0).span, 1000);
   assert.equal(vsdScales(0.5, 0).step, 200);
   assert.equal(vsdScales(0.5, 0).bottom, -500);
   assert.equal(vsdScales(100, 0).span, 15000);
   assert.equal(vsdScales(100, 0).bottom, -1000);
   assert.deepEqual(vsdScales(1.5, 0).ticks, ["0.4", "0.8", "1.1", "1.5"]);
+  assert.deepEqual(vsdScales(500 / 6076.12, 0).ticks, ["125", "250", "375", "500"]);
+  assert.equal(vsdScales(500 / 6076.12, 0).unit, "FT");
+  assert.deepEqual(vsdScales(0.5, 0).ticks, ["0.13", "0.25", "0.38", "0.5"]);
   const c = new MfdController({ later: () => () => {} }, NXI_MFD);
   c.set({ lat: 33.4, lon: -112, alt: 4500, selectedAlt: 5500, range: 10 });
   const press = (label) => c.softkeys().find((k) => k.label === label).act();
@@ -84,6 +87,18 @@ test("the VSD: a third of the range in feet, labels every fifth of it, quarters 
   press("Off");
   assert.ok(!c.ui.layers.PROFILE);
   assert.doesNotMatch(MAP_PAGES.NavigationMap(c, c.page("NavigationMap")), />TRK</);
+});
+
+test("showing or hiding the VSD keeps the pan pointer inside the map it resizes", () => {
+  let c;
+  c = new MfdController({ later: () => () => {}, panWindow: () => (c.ui.layers.PROFILE ? { w: 400, h: 200, px: 100, bar: 0 } : { w: 400, h: 400, px: 200, bar: 0 }) }, NXI_MFD);
+  c.set({ lat: 33.4, lon: -112, range: 10 });
+  c.input({ control: "JOYSTICK_PRESS", value: 1 });
+  for (let i = 0; i < 20; i++) c.input({ control: "JOYSTICK_VERTICAL", value: -1 });
+  const y = c.ui.pan.y;
+  c.profile.pageMenus.NavigationMap(c.page("NavigationMap"), c).find((o) => o.label === "Show VSD").act();
+  assert.ok(c.ui.layers.PROFILE);
+  assert.ok(c.ui.pan.y > y && c.ui.pan.y >= -100, `pan.y ${c.ui.pan.y}`);
 });
 
 test("the page menu scrolls past 17 options to keep the cursor's option shown", async () => {

@@ -7,10 +7,16 @@ import { BLANK as blank, dimKey, key as k, type Key } from "../ui-model.js";
 import type { ProcKind } from "../nav.js";
 import type { MfdController, MfdProfile } from "../mfd-controller.js";
 import { CLASSIC_MFD } from "../profiles/classic.js";
+import { panMove } from "../pan.js";
 import { nxiEngineKeys, type NxiKey } from "./profile.js";
 
 const on = (label: string, act: (() => void) | undefined, lit: boolean): NxiKey => ({ ...k(label, act, lit), pill: true });
 const val = (label: string, value: string, act?: () => void): NxiKey => ({ ...k(label, act), value });
+/** Shows or hides the VSD; the map it shrinks or grows keeps the pan pointer inside it. */
+const showVsd = (c: MfdController, show: boolean) => {
+  c.ui.layers.PROFILE = show;
+  if (c.ui.pan) c.ui.pan = panMove(c.ui.pan, 0, 0, c.panView());
+};
 
 /** The page titles as the NXi shows them, "Group – Page" with an en dash; the NRST group's keep a hyphen. */
 export const NXI_TITLES: Record<string, string> = {
@@ -79,7 +85,7 @@ export const NXI_MFD: MfdProfile = {
     // shortcut: Track mode only (no flight plan vertical profile here), so the mode key is dim.
     inset(c) {
       const u = c.ui;
-      return [on("Off", () => (u.layers.PROFILE = false), !u.layers.PROFILE), blank, on("VSD", () => (u.layers.PROFILE = true), !!u.layers.PROFILE), blank,
+      return [on("Off", () => showVsd(c, false), !u.layers.PROFILE), blank, on("VSD", () => showVsd(c, true), !!u.layers.PROFILE), blank,
         dimKey("VSD TRK"), blank, blank, blank, blank, blank, k("Back", () => (u.menu = "map")), blank];
     },
   },
@@ -148,6 +154,6 @@ export const NXI_MFD: MfdProfile = {
   // behavior behind them is shared.
   pageMenus: {
     ...CLASSIC_MFD.pageMenus,
-    NavigationMap: (p, c) => CLASSIC_MFD.pageMenus.NavigationMap!(p, c).map((o) => (o.label.endsWith("Profile View") ? { ...o, label: c.ui.layers.PROFILE ? "Hide VSD" : "Show VSD" } : o)),
+    NavigationMap: (p, c) => CLASSIC_MFD.pageMenus.NavigationMap!(p, c).map((o) => (o.label.endsWith("Profile View") ? { ...o, label: c.ui.layers.PROFILE ? "Hide VSD" : "Show VSD", act: () => showVsd(c, !c.ui.layers.PROFILE) } : o)),
   },
 };

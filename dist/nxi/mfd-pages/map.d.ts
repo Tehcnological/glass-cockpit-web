@@ -24,12 +24,13 @@ export declare function pageMap(c: MfdController, page: MfdPage, m0: MapGeometry
 /**
  * The VSD's scales (Pilot's Guide p.206): in Track mode the horizontal range is the map's; the altitude span is a third
  * of it in feet (1000 to 15000 ft) with the aircraft in the middle and the bottom no lower than -1000 ft; altitude
- * labels every `step`, at least a fifth of the span; distance labels at each quarter of the range.
+ * labels every `step`, at least a fifth of the span; distance labels at each quarter of the range, in feet as the range box.
  */
 export declare function vsdScales(range: number, alt: number): {
     span: number;
     step: number;
     bottom: number;
     ticks: string[];
+    unit: string;
 };
 export declare const MAP_PAGES: Record<string, PageDraw>;

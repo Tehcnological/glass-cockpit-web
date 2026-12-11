@@ -59,13 +59,18 @@ export function pageMap(c, page, m0, extra = {}) {
 /**
  * The VSD's scales (Pilot's Guide p.206): in Track mode the horizontal range is the map's; the altitude span is a third
  * of it in feet (1000 to 15000 ft) with the aircraft in the middle and the bottom no lower than -1000 ft; altitude
- * labels every `step`, at least a fifth of the span; distance labels at each quarter of the range.
+ * labels every `step`, at least a fifth of the span; distance labels at each quarter of the range, in feet as the range box.
  */
 export function vsdScales(range, alt) {
     const span = Math.min(15000, Math.max(1000, (range * 1000) / 3));
     const step = [100, 200, 250, 500, 1000, 2000, 2500, 5000].find((s) => s >= span / 5) ?? 10000;
-    const ticks = [0.25, 0.5, 0.75, 1].map((f) => { const d = range * f, r = Math.round(d); return Math.abs(d - r) < 0.05 ? String(r) : d.toFixed(1); });
-    return { span, step, bottom: Math.max(-1000, alt - span / 2), ticks };
+    // Feet below 0.4 nm, as the range box; two decimals below 1 nm so short ranges' quarters stay distinct.
+    const ft = range < 0.4;
+    const ticks = [0.25, 0.5, 0.75, 1].map((f) => {
+        const d = range * f, r = Math.round(d);
+        return ft ? String(Math.round(d * 6076.12)) : Math.abs(d - r) < 0.05 ? String(r) : String(+d.toFixed(range < 1 ? 2 : 1));
+    });
+    return { span, step, bottom: Math.max(-1000, alt - span / 2), ticks, unit: ft ? "FT" : "NM" };
 }
 /**
  * The Vertical Situation Display (Pilot's Guide p.206 to 209), a strip along the bottom of the page under the map: the
@@ -90,7 +95,7 @@ function vsd(s) {
     }
     v.ticks.forEach((label, i) => {
         const x = Math.min(L + ((i + 1) / 4) * (R - L), R - 24);
-        out += t(+x.toFixed(1), Y + 225, i === 3 ? `${label}NM` : label, 15, "#ffffff", "middle");
+        out += t(+x.toFixed(1), Y + 225, i === 3 ? `${label}${v.unit}` : label, 15, "#ffffff", "middle");
     });
     const a = Math.min(B, Math.max(T, yOf(s.alt)));
     return out + t(X + 4, Y + 16, "TRK", 15) + t(X + 870, Y + 16, "TERRAIN N/A", 15, YELLOW, "end") +
