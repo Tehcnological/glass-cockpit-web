@@ -52,6 +52,5 @@ jobs:
           # The displays must not pull in the build-time navdata code.
           if grep -q navdata node_modules/glass-cockpit-web/dist/glass-pfd.js; then echo "::error::the main entry references navdata"; exit 1; fi
           test -f node_modules/glass-cockpit-web/vue/Glass.vue
-          test -f node_modules/glass-cockpit-web/vue/Steam.vue
           test -f node_modules/glass-cockpit-web/vue/KitDemo.vue
           test -f node_modules/glass-cockpit-web/vue/state.ts

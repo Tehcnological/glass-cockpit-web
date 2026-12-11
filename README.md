@@ -288,8 +288,7 @@ Keep the output small for the client: `near` once at build time, and ship only i
   - DISPLAY BACKUP puts the PFD in reversionary mode and lays a reversionary PFD over the MFD, which keeps its pages.
 
   To change it: pass `layout` to force one (`both` on a tablet, say), fill the `phone` slot with your own message, or lay out `Glass.vue` units yourself with `DisplayBackup` from the main entry.
-- `Steam.vue`: steam gauges. Needs the [OpenAttitude](https://github.com/OpenAttitude/library) `@openattitude/*` packages it imports (LGPL-3.0-or-later), which this package does not install.
-- `KitDemo.vue`: every instrument on one state, with sliders, and a working GFC 700 (`autopilot: false` drops it), on `Cockpit.vue` (`layout` passes through; the sliders and steam gauges show only with both displays; over the whole window its bar has Exit, to the site's home `/`, and the credit line): its keys on the MFD engage once the PFD's AHRS has aligned (45 s) and the preflight test has passed, and with the autopilot engaged the sliders fly toward the command bars (`toyFly`). It reads the page's CSS variables and links to the site's credits page.
+- `KitDemo.vue`: every instrument on one state, with sliders, and a working GFC 700 (`autopilot: false` drops it), on `Cockpit.vue` (`layout` passes through; the sliders show only with both displays; over the whole window its bar has Exit, to the site's home `/`, and the credit line): its keys on the MFD engage once the PFD's AHRS has aligned (45 s) and the preflight test has passed, and with the autopilot engaged the sliders fly toward the command bars (`toyFly`). It reads the page's CSS variables and links to the site's credits page.
 
 ## Demo
 
@@ -345,7 +344,7 @@ The workflow token is read-only. Fork PRs run on `pull_request`, so they get no 
 Not covered:
 
 - Linting: no linter is configured, so strict `tsc` is the only static check.
-- `vue/`: the components are not compiled or type checked here, because `vue` and `@openattitude/*` are not dependencies of this package. Only their presence is checked.
+- `vue/`: the components are not compiled or type checked here, because `vue` is not a dependency of this package. Only their presence is checked.
 - A browser: most of `src/` runs only in the DOM and the unit tests cover the bezel and radio logic, so rendering is not exercised.
 - Node versions other than 22.
 - instrumentready.com's own build, which is in a private repo.
