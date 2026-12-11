@@ -12,6 +12,7 @@ export declare function tuneNav(radios: Radios, points: MapPoint[], lat: number,
         };
         com1: import("./surround.js").Radio;
         com2: import("./surround.js").Radio;
+        adf?: import("./surround.js").Radio;
     };
     bearings: Partial<Record<"NAV1" | "NAV2", Pointer>>;
 };

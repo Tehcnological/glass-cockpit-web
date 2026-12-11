@@ -8,7 +8,7 @@ import type { MfdOptions } from "../glass-mfd.js";
 import type { MfdPage } from "../mfd/page.js";
 import { dataBar as dataField } from "../aux-pages.js";
 import { eisView, leanMarkup, systemMarkup } from "../eis.js";
-import { DEFS, t, NEAR_WHITE, type SoftkeyDraw } from "./kit.js";
+import { DEFS, SCREEN_STYLE, t, NEAR_WHITE, type SoftkeyDraw } from "./kit.js";
 import { MFD_DEFS, drawMfd, engineDraw, pageGroupWindow } from "./mfd-draw.js";
 import { NXI_MFD, NXI_TITLES, NXI_PAGE_NAMES, NXI_OPTIONAL } from "./mfd-profile.js";
 import type { NxiKey } from "./profile.js";
@@ -41,7 +41,7 @@ export class NxiMfd {
     this.svg = svg;
     this.tag = `nxi-m${++units}-`;
     screen.classList.add("nxi-screen");
-    screen.insertAdjacentHTML("beforeend", `<style>.nxi-screen text:not([fill]){fill:#ffffff}.nxi-screen text.dg{font-weight:600}</style><defs>${this.scope(DEFS + MFD_DEFS)}</defs><g></g>`);
+    screen.insertAdjacentHTML("beforeend", `${SCREEN_STYLE}<defs>${this.scope(DEFS + MFD_DEFS)}</defs><g></g>`);
     this.layer = screen.lastElementChild as SVGGElement;
     this.c = new MfdController({
       draw: () => this.draw(), onChange: (p) => this.options.onChange?.(p), onInput: (i) => this.options.onInput?.(i),

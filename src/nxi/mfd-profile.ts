@@ -1,13 +1,13 @@
 // The G1000 NXi MFD's page groups, softkeys and page menus (G1000 NXi Pilot's Guide 190-03296-00, Table 1-5, Table 1-6
 // and sections 3 to 7). Mixed-case labels with on/off bars; the page models are MfdController's, so a page the classic
 // MFD has no model for (Nearest Glide, Databases and the like) shows its title with no data. Not FG1000's.
-import { engineBack, engineKeys, type EngineMenu } from "../eis.js";
+import { engineBack, type EngineMenu } from "../eis.js";
 import { DCLTR } from "../map.js";
 import { BLANK as blank, dimKey, key as k, type Key } from "../ui-model.js";
 import type { ProcKind } from "../nav.js";
 import type { MfdController, MfdProfile } from "../mfd-controller.js";
 import { CLASSIC_MFD } from "../profiles/classic.js";
-import { nxiCase, type NxiKey } from "./profile.js";
+import { nxiEngineKeys, type NxiKey } from "./profile.js";
 
 const on = (label: string, act: (() => void) | undefined, lit: boolean): NxiKey => ({ ...k(label, act, lit), pill: true });
 const val = (label: string, value: string, act?: () => void): NxiKey => ({ ...k(label, act), value });
@@ -30,6 +30,13 @@ export const NXI_PAGE_NAMES: Record<string, string> = Object.fromEntries(Object.
 /** Optional equipment a 172S lacks: listed subdued in the page group window. */
 export const NXI_OPTIONAL = new Set(["ChartsVFR"]);
 
+/** FPL's View level (PDF 209): Wide or Narrow, CUM (distance along the plan) or Leg-Leg; one per MFD. */
+const views = new WeakMap<MfdController, { wide: boolean; cum: boolean; menu: boolean }>();
+export function fplView(c: MfdController) {
+  if (!views.has(c)) views.set(c, { wide: false, cum: false, menu: false });
+  return views.get(c)!;
+}
+
 // Most pages: Engine, Map Opt, and Checklist on the last key (Table 1-5).
 function top(c: MfdController, extra: Record<number, Key> = {}): Key[] {
   const keys: Key[] = Array(12).fill(blank);
@@ -43,7 +50,7 @@ function engine(c: MfdController): Key[] {
   const u = c.ui;
   const to = (m: string) => () => (u.menu = m);
   const m = u.menu as EngineMenu;
-  return [...engineKeys(m, to, c.engine).map(nxiCase), k("Back", to(engineBack(m)))];
+  return [...nxiEngineKeys(m, to, c.engine), k("Back", to(engineBack(m)))];
 }
 
 export const NXI_MFD: MfdProfile = {
@@ -98,6 +105,15 @@ export const NXI_MFD: MfdProfile = {
     AirportInfo(p, c) {
       const view = (label: string, v: ProcKind) => (v === "APR" || p.has(v) ? on(label, () => p.setView(v), p.info === v) : dimKey(label));
       return top(c, { 4: { ...on("Info", () => p.setView("INFO"), p.info === "INFO"), value: "1" } as NxiKey, 5: view("DP", "SID"), 6: view("STAR", "STAR"), 7: view("APR", "APR"), 8: dimKey("WX") });
+    },
+    // FPL - Active Flight Plan (Figure 5-48): View opens Wide/Narrow and Leg-Leg/CUM; ACT Leg activates the leg under the
+    // cursor. Keys for what is not modeled (user waypoints, VNV, along-track offsets, charts) are subdued.
+    ActiveFlightPlanNarrow(p, c) {
+      const v = fplView(c);
+      if (v.menu) return [blank, blank, blank, blank, on("Wide", () => (v.wide = true), v.wide), on("Narrow", () => (v.wide = false), !v.wide), blank,
+        on("Leg-Leg", () => (v.cum = false), !v.cum), on("CUM", () => (v.cum = true), v.cum), blank, k("Back", () => (v.menu = false)), blank];
+      return top(c, { 3: dimKey("New WPT"), 4: k("View", () => (v.menu = true)), 5: dimKey("VNV Prof"), 6: dimKey("CNCL VNV"), 7: dimKey("VNV D"),
+        8: dimKey("ATK OFS"), 9: p.view().crsr ? k("ACT Leg", () => p.ent()) : dimKey("ACT Leg"), 10: dimKey("Charts") });
     },
     Checklist(p, c) {
       const keys: Key[] = Array(12).fill(blank);

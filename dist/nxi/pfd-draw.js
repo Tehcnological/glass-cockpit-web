@@ -1,7 +1,7 @@
 // The G1000 NXi PFD drawn from a draw state: attitude, tapes, VSI, HSI (360 or HSI map), strip, top bars, popups and
 // softkeys, as the G1000 NXi Pilot's Guide shows them (190-03296-00, section 2). This package's own art. The draw state is
 // already formatted (strings where the display shows text); nxi/pfd.ts builds it from the PFD's state. DOM-free.
-import { W, CYAN, MAG, GREEN, YELLOW, DK_YELLOW, NEAR_WHITE, RED, t, g, pol, ray, sector, notchL, notchR, valUnit, deg3, softkeyBar, navBar, comBar, statusBar, dataBox, strip, oatBox, xpdrBox, timeBox, pfdPopup, mapAircraft, mapBox, xpdrEntry, failX, flagBox, } from "./kit.js";
+import { W, CYAN, MAG, GREEN, YELLOW, DK_YELLOW, NEAR_WHITE, RED, t, g, pol, ray, sector, notchL, notchR, valUnit, deg3, softkeyBar, navBar, comBar, statusBar, dataBox, strip, oatBox, xpdrBox, timeBox, pfdPopup, mapAircraft, mapBox, xpdrEntry, failX, flagBox, FLASH, } from "./kit.js";
 import { vsiText } from "../vsi.js";
 // CDI ink by source: GPS (FMS on the NXi) magenta, VOR and LOC green.
 const gpsInk = (src) => (src === "GPS" || src === "FMS" ? MAG : GREEN);
@@ -99,7 +99,7 @@ export function drawPfd(s) {
     if (s.refIas && !F.ias)
         m += g("ref-bug", `<g clip-path="url(#nxi-clip-ias-tape)"><path d="${notchL(228, iasY(s.refIas) - 10, 12, 20)}" fill="${CYAN}" stroke="#505050"/></g>`);
     m += g("ref-speed", `<path d="M155 110V90A10 10 0 0 1 165 80H240V110" fill="#000000" fill-opacity=".85" stroke="#606060"/>` +
-        (s.refIas ? `<path d="${notchL(161, 87, 8, 16)}" fill="${CYAN}"/>` + valUnit(206, 101, s.refIas, 17, "KT", 12, CYAN, "middle", "dg") : ""));
+        (s.maxspd ? t(197.5, 102, "MAXSPD", 18, YELLOW, "middle", FLASH) : s.refIas ? `<path d="${notchL(161, 87, 8, 16)}" fill="${CYAN}"/>` + valUnit(206, 101, s.refIas, 17, "KT", 12, CYAN, "middle", "dg") : ""));
     // V-speed tags at their speeds, on-tape speeds only.
     const vtag = (y, label) => `<path d="M244 ${y}L250 ${y - 7}V${y + 7}Z" fill="#000000"/><rect x="250" y="${y - 7}" width="10" height="14" fill="#000000"/>` +
         t(250.5, y + 5, label, 13, CYAN, "start", "dg");
@@ -113,7 +113,9 @@ export function drawPfd(s) {
     for (let ft = Math.ceil((ALT - 300) / 20) * 20; ft <= ALT + 300; ft += 20) {
         const y = altY(ft), major = ft % 100 === 0;
         atape += `<path d="M700 ${y}h${major ? 17 : 8}" stroke="#d0d0d0" stroke-width="2"/>`;
-        if (major && Math.abs(y - READ_Y) >= 44)
+        // Meters: the boxes under the selected altitude and under the readout cover those labels.
+        const underMeters = s.meters && ((y > READ_Y && y - READ_Y < 76) || (s.meters.sel !== null && y < 146));
+        if (major && Math.abs(y - READ_Y) >= 44 && !underMeters)
             atape += `<text x="805" y="${y + 9}" text-anchor="end" class="dg" style="fill:#d0d0d0"><tspan font-size="25">${ft === 0 ? "" : Math.trunc(ft / 100)}</tspan><tspan font-size="21">${ft === 0 ? "0" : "00"}</tspan></text>`;
     }
     // Trend vector: the altitude in 6 seconds; the bugs draw over it.

@@ -175,6 +175,7 @@ export declare function pfdUi(): {
     /** The messages the ALERTS window has shown. */ alertsSeen: string[];
     /** PFD > DME shows the DME window; DME TUNING picks its NAV radio. */ dme: boolean;
     dmeSource: "NAV1" | "NAV2";
+    /** The ADF/DME window's field under the cursor; ADF only with an ADF radio. */ dmeField: "adf" | "dme";
     /** The window the PAGE MENU belongs to. */ menuOf: "FPL" | "DTO";
     /** DIRECT TO: the waypoint, and whether the cursor is on ACTIVATE? (else on the identifier). */ dto: {
         id: string | null;
@@ -204,6 +205,7 @@ export type WindowView = {
 } | {
     kind: "DME";
     source: "NAV1" | "NAV2";
+    field: "adf" | "dme";
 } | {
     kind: "SETUP";
 }

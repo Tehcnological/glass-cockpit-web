@@ -4,7 +4,7 @@
 import {
   W, CYAN, MAG, GREEN, YELLOW, DK_YELLOW, NEAR_WHITE, RED, t, g, pol, ray, sector, notchL, notchR, valUnit, deg3,
   softkeyBar, navBar, comBar, statusBar, dataBox, strip, oatBox, xpdrBox, timeBox, pfdPopup, mapAircraft, mapBox, xpdrEntry,
-  failX, flagBox, type SoftkeyDraw, type NavBarDraw, type ComBarDraw, type StatusDraw, type PopupDraw,
+  failX, flagBox, FLASH, type SoftkeyDraw, type NavBarDraw, type ComBarDraw, type StatusDraw, type PopupDraw,
 } from "./kit.js";
 import { vsiText } from "../vsi.js";
 
@@ -18,7 +18,7 @@ export interface VdevDraw {
 export interface PfdDraw {
   pitch: number; roll: number; slip: number;
   /** Flight director command relative to the aircraft, degrees: pitch above the symbol, roll right of it; null hides it. */ fd: { pitch: number; roll?: number } | null;
-  ias: number; iasTrend: number; refIas: number | null; tas: number | null;
+  ias: number; iasTrend: number; refIas: number | null; tas: number | null; /** Overspeed: MAXSPD flashes yellow in the reference box. */ maxspd?: boolean;
   /** [label, knots], lowest first. */ vspeeds: [string, number][];
   /** [from, to, fill, half width]. */ bands: [number, number, string, boolean?][];
   alt: number; selAlt: number | null; baro: string | null; baroUnit: string;
@@ -145,7 +145,7 @@ export function drawPfd(s: PfdDraw): string {
   if (s.refIas && !F.ias) m += g("ref-bug", `<g clip-path="url(#nxi-clip-ias-tape)"><path d="${notchL(228, iasY(s.refIas) - 10, 12, 20)}" fill="${CYAN}" stroke="#505050"/></g>`);
   m += g("ref-speed",
     `<path d="M155 110V90A10 10 0 0 1 165 80H240V110" fill="#000000" fill-opacity=".85" stroke="#606060"/>` +
-    (s.refIas ? `<path d="${notchL(161, 87, 8, 16)}" fill="${CYAN}"/>` + valUnit(206, 101, s.refIas, 17, "KT", 12, CYAN, "middle", "dg") : ""));
+    (s.maxspd ? t(197.5, 102, "MAXSPD", 18, YELLOW, "middle", FLASH) : s.refIas ? `<path d="${notchL(161, 87, 8, 16)}" fill="${CYAN}"/>` + valUnit(206, 101, s.refIas, 17, "KT", 12, CYAN, "middle", "dg") : ""));
 
   // V-speed tags at their speeds, on-tape speeds only.
   const vtag = (y: number, label: string) => `<path d="M244 ${y}L250 ${y - 7}V${y + 7}Z" fill="#000000"/><rect x="250" y="${y - 7}" width="10" height="14" fill="#000000"/>` +
@@ -162,7 +162,9 @@ export function drawPfd(s: PfdDraw): string {
   for (let ft = Math.ceil((ALT - 300) / 20) * 20; ft <= ALT + 300; ft += 20) {
     const y = altY(ft), major = ft % 100 === 0;
     atape += `<path d="M700 ${y}h${major ? 17 : 8}" stroke="#d0d0d0" stroke-width="2"/>`;
-    if (major && Math.abs(y - READ_Y) >= 44) atape += `<text x="805" y="${y + 9}" text-anchor="end" class="dg" style="fill:#d0d0d0"><tspan font-size="25">${ft === 0 ? "" : Math.trunc(ft / 100)}</tspan><tspan font-size="21">${ft === 0 ? "0" : "00"}</tspan></text>`;
+    // Meters: the boxes under the selected altitude and under the readout cover those labels.
+    const underMeters = s.meters && ((y > READ_Y && y - READ_Y < 76) || (s.meters.sel !== null && y < 146));
+    if (major && Math.abs(y - READ_Y) >= 44 && !underMeters) atape += `<text x="805" y="${y + 9}" text-anchor="end" class="dg" style="fill:#d0d0d0"><tspan font-size="25">${ft === 0 ? "" : Math.trunc(ft / 100)}</tspan><tspan font-size="21">${ft === 0 ? "0" : "00"}</tspan></text>`;
   }
   // Trend vector: the altitude in 6 seconds; the bugs draw over it.
   const TR = s.altTrend ?? VS / 10;

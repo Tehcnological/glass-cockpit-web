@@ -26,7 +26,8 @@ export interface PfdDraw {
     ias: number;
     iasTrend: number;
     refIas: number | null;
-    tas: number | null;
+    tas: number | null; /** Overspeed: MAXSPD flashes yellow in the reference box. */
+    maxspd?: boolean;
     /** [label, knots], lowest first. */ vspeeds: [string, number][];
     /** [from, to, fill, half width]. */ bands: [number, number, string, boolean?][];
     alt: number;

@@ -15,7 +15,7 @@ import { drawPfd } from "./pfd-draw.js";
 import { drawNxiMap, mapIndicators } from "./map-draw.js";
 import { eisStrip, engineDraw } from "./mfd-draw.js";
 import { NXI, PARENTS, nxiUi } from "./profile.js";
-import { DEFS, CYAN, GREEN, YELLOW, MAG, LGRAY, NEAR_WHITE, DIS_GRAY, t, valUnit, hiText, button, popDivider, scrollBar, mapAirport, deg3, } from "./kit.js";
+import { DEFS, SCREEN_STYLE, syncFlash, FLASH, CYAN, GREEN, YELLOW, MAG, LGRAY, NEAR_WHITE, DIS_GRAY, t, valUnit, hiText, button, popDivider, scrollBar, mapAirport, deg3, } from "./kit.js";
 let units = 0;
 const VSPEED_TAGS = [["Vr", "R"], ["Vx", "X"], ["Vglide", "G"], ["Vy", "Y"]];
 const AFCS_INK = { white: NEAR_WHITE, green: GREEN, yellow: YELLOW, red: "#ff0000" };
@@ -47,7 +47,7 @@ export class NxiPfd {
         this.tag = `nxi-p${++units}-`;
         // Plain text is white and the "dg" digits semi-bold, as the art expects.
         screen.classList.add("nxi-screen");
-        screen.insertAdjacentHTML("beforeend", `<style>.nxi-screen text:not([fill]){fill:#ffffff}.nxi-screen text.dg{font-weight:600}</style><defs>${this.scope(DEFS)}</defs><g></g>`);
+        screen.insertAdjacentHTML("beforeend", `${SCREEN_STYLE}<defs>${this.scope(DEFS)}</defs><g></g>`);
         this.layer = screen.lastElementChild;
         this.c = new PfdController({
             draw: () => this.draw(), onChange: (p) => this.options.onChange?.(p), onInput: (i) => this.options.onInput?.(i),
@@ -97,6 +97,7 @@ export class NxiPfd {
             return;
         this.shown = markup;
         this.layer.innerHTML = markup;
+        syncFlash(this.layer);
     }
     /** The draw state, from the controller's state and views. */
     view() {
@@ -121,7 +122,7 @@ export class NxiPfd {
         const draw = {
             pitch: s.pitch, roll: s.roll, slip: s.slip * 12,
             fd: s.fd && !ua ? { pitch: s.fd.pitch - s.pitch, roll: s.fd.roll - s.roll } : null,
-            ias: s.ias, iasTrend: s.iasTrend, refIas: afcs?.airspeedRef ?? null, tas: s.tas,
+            ias: s.ias, iasTrend: s.iasTrend, refIas: afcs?.airspeedRef ?? null, maxspd: !!afcs?.maxspd, tas: s.tas,
             vspeeds: VSPEED_TAGS.filter(([v]) => s.vspeedsOn[v] && o.vspeeds?.[v] !== undefined).map(([v, tag]) => [tag, o.vspeeds[v]]).sort((a, b) => a[1] - b[1]),
             bands: [[20, sr.vso, "#ff0000"], [sr.vso, sr.vfe, "#ffffff"], [sr.vs1, sr.vfe, "#008000", true], [sr.vfe, sr.vno, "#008000"], [sr.vno, sr.vne, YELLOW], [sr.vne, 400, "url(#nxi-barber)"]],
             alt: s.alt, altTrend: s.altTrend, ua, selAlt: s.selectedAlt === null || ua ? null : Math.round(s.selectedAlt),
@@ -149,7 +150,8 @@ export class NxiPfd {
                 vert: ua ? "" : field(afcs?.verticalActive), vertArm: ua ? "" : field(afcs?.verticalArmed),
                 // The AFCS's own reference (ALT's held altitude, FLC's speed); VS mode's comes from the selected-VS bug.
                 ...(afcs?.verticalReference.text && vsRef === null && !ua ? { vertRef: refParts(esc(afcs.verticalReference.text)) } : {}),
-                // The shared AFCS's colors: a disconnect's AP yellow or red, an armed mode white. shortcut: no flashing yet.
+                // The shared AFCS's colors and flashes: a disconnect's AP yellow or red, an armed mode white, a mode change flashing.
+                flash: afcs ? { lat: afcs.lateralActive.flash, latArm: afcs.lateralArmed.flash, ap: afcs.status.flash, vert: afcs.verticalActive.flash, vertArm: afcs.verticalArmed.flash } : undefined,
                 inks: afcs ? { lat: AFCS_INK[afcs.lateralActive.color], latArm: AFCS_INK[afcs.lateralArmed.color], ap: AFCS_INK[afcs.status.color],
                     vert: AFCS_INK[afcs.verticalActive.color], vertArm: AFCS_INK[afcs.verticalArmed.color] } : undefined,
             },
@@ -190,7 +192,7 @@ export class NxiPfd {
         if (s.wind === null && u.wind && !ua)
             draw.extra = (draw.extra ?? "") + t(287.5, 480, "NO WIND DATA", 14, "#ffffff", "middle");
         if (afcs?.alert.text)
-            draw.top = `<rect x="155" y="58" width="85" height="20" rx="3" fill="#000000" stroke="#ffffff"/>` + t(197.5, 74, esc(afcs.alert.text), 16, AFCS_INK[afcs.alert.color], "middle");
+            draw.top = `<rect x="155" y="58" width="85" height="20" rx="3" fill="#000000" stroke="#ffffff"/>` + t(197.5, 74, esc(afcs.alert.text), 16, AFCS_INK[afcs.alert.color], "middle", afcs.alert.flash ? FLASH : "");
         return draw;
     }
     map(s, range, dcltr, m, orientation = "NORTH UP", center) {
@@ -252,8 +254,13 @@ export class NxiPfd {
             }
             case "DME":
                 // 150 high: the window starts at 558, its title strip ends at 586.
-                return { title: "ADF/DME Tuning", h: 150, body: t(L, 614, "ADF", 16, LGRAY) + t(840, 614, "___._", 20, DIS_GRAY, "end") +
-                        popDivider(X + 4, R - 4, 627) + t(L, 653, "DME", 16, LGRAY) + t(L + 50, 653, "Mode", 16, LGRAY) + hiText(L + 96, 653, w.source, 18) };
+                // ADF: active, then standby in cyan (the cursor's when on it); dashes with no ADF radio.
+                const adf = s.radios.adf, khz = (f) => f.toFixed(1);
+                return { title: "ADF/DME Tuning", h: 150, body: t(L, 614, "ADF", 16, LGRAY) +
+                        (adf ? t(870, 614, khz(adf.active), 20, NEAR_WHITE, "end") + t(888, 614, "↔", 18, CYAN, "middle") +
+                            (w.field === "adf" ? hiText(1005, 614, khz(adf.standby), 20, "end") : t(1005, 614, khz(adf.standby), 20, CYAN, "end")) : t(840, 614, "___._", 20, DIS_GRAY, "end")) +
+                        popDivider(X + 4, R - 4, 627) + t(L, 653, "DME", 16, LGRAY) + t(L + 50, 653, "Mode", 16, LGRAY) +
+                        (w.field === "dme" ? hiText(L + 96, 653, w.source, 18) : t(L + 96, 653, w.source, 18, CYAN)) };
             case "SETUP":
                 // shortcut: brightness is not modeled, so both rows stay on Auto.
                 // 110 high: the window starts at 598, its title strip ends at 626.

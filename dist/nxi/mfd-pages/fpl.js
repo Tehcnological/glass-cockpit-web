@@ -1,5 +1,7 @@
 import { bearingDistance, latLon, planName } from "../../nav.js";
 import { holdRow } from "../../fpl-tools.js";
+import { clockText, ete } from "../../aux-pages.js";
+import { fplView } from "../mfd-profile.js";
 import { firstRow } from "../../ui-model.js";
 import { CYAN, MAG, GREEN, NEAR_WHITE, LGRAY, DIS_GRAY, PANEL_GRAY, FRAME_GRAY, W, t, groupBox, hiText, button, scrollBar, mfdWindow, mapBox, textW, valUnit, deg3 } from "../kit.js";
 import { drawNxiMap, mapIndicators, symbol } from "../map-draw.js";
@@ -30,54 +32,92 @@ const pbox = (y, h, title, body = "") => groupBox({ x: PX, y, w: PW, h, title, b
 /** Text cut to about `w` units at `size`. */
 const fit = (s, size, w) => (textW(s, size) <= w ? s : s.slice(0, Math.max(1, Math.floor(w / (size * 0.56)) - 1)).trimEnd() + "...");
 export const FPL_PAGES = {
-    // Active Flight Plan, narrow view (PDF 208): the plan's name, the legs with DTK (magnetic), DIS and ALT, the active leg
-    // magenta with its bracket, flown legs dashed, the empty row after the last; Active VNV Profile and Selected Waypoint
-    // Weather under it. shortcut: no origin, enroute and destination headers (the model's list has none); no pan on this map.
+    // Active Flight Plan (PDF 208, 209): the plan's name, the legs with DTK (magnetic), DIS and ALT, the active leg magenta
+    // with its bracket, flown legs dashed, the empty row after the last; a header over each procedure's legs (and Enroute
+    // between them). Narrow: the map on the left. Wide (View > Wide): no map, and Fuel REM, ETE, ETA and BRG columns.
+    // View > CUM shows distance along the plan from the aircraft, Leg-Leg each leg's. Active VNV Profile and Selected
+    // Waypoint Weather under it.
     ActiveFlightPlanNarrow(c, page) {
-        const v = page.view(), s = c.state, n = v.legs.length + 1;
-        const top = firstRow(v.sel ?? v.activeLeg, n, FPL_ROWS), ix = 630, rowY = (i) => 180 + (i - top) * PITCH;
+        const v = page.view(), s = c.state, n = v.legs.length + 1, view = fplView(c), wide = view.wide;
+        const bx = wide ? AREA.x + 5 : 595, bw = 1019 - bx, ix = bx + 35;
+        const col = wide ? { dtk: 395, dis: 480, alt: 590 } : { dtk: 821, dis: 883, alt: 1006 }, wc = { fuel: 690, ete: 785, eta: 885, brg: 990 };
+        // Display rows: the legs (and the empty row) with procedure headers among them.
+        const head = (p) => p?.departure ? `Departure - ${p.departure}` : p?.arrival ? `Arrival - ${p.arrival}` : p?.approach ? `Approach - ${p.approach}` : "Enroute";
+        const procs = v.legs.some((l) => l.point?.departure || l.point?.arrival || l.point?.approach);
+        const rows = [];
+        let last = "";
+        v.legs.forEach((l, i) => {
+            const h = head(l.point);
+            if (procs && h !== last && !(i === 0 && h === "Enroute"))
+                rows.push({ head: h });
+            last = h;
+            rows.push({ i });
+        });
+        rows.push({ i: v.legs.length });
+        const rowOf = (i) => rows.findIndex((r) => "i" in r && r.i === i);
+        const top = firstRow(rowOf(v.sel ?? v.activeLeg), rows.length, FPL_ROWS), rowY = (r) => 180 + (r - top) * PITCH;
         const multi = v.legs.length > 1;
+        // Distance from the aircraft along the plan to each leg not yet flown; time and fuel at the groundspeed and fuel flow.
+        const along = [];
+        v.legs.forEach((l, i) => {
+            const p = l.point, d = i === v.activeLeg && p ? bearingDistance(s.lat, s.lon, p.lat, p.lon).dist : l.leg?.dist ?? 0;
+            along[i] = i < v.activeLeg ? NaN : (i > v.activeLeg ? along[i - 1] : 0) + d;
+        });
+        const gs = s.groundspeed > 30 ? s.groundspeed : 0, fuel = c.engine.fuel.remaining, ff = s.engine.fuelFlow;
         let list = "";
-        for (let i = top; i < Math.min(n, top + FPL_ROWS); i++) {
-            const y = rowY(i), cur = v.crsr && i === v.sel, leg = v.legs[i];
+        for (let r = top; r < Math.min(rows.length, top + FPL_ROWS); r++) {
+            const y = rowY(r), row = rows[r];
+            if ("head" in row) {
+                list += t(bx + 15, y, esc(row.head), 18, CYAN);
+                continue;
+            }
+            const i = row.i, cur = v.crsr && i === v.sel, leg = v.legs[i];
             if (!leg) {
                 list += cur ? hiText(ix, y, blank(6), 20) : t(ix, y, blank(6), 20, CYAN);
                 continue;
             }
             const p = leg.point, active = multi && i === v.activeLeg, ink = active ? MAG : NEAR_WHITE;
-            let id, dtk = "", dis = "", alt = "";
+            let id, dtk = "", dis = "", alt = "", more = "";
             if (p?.hold)
                 ({ Leg: id, DTK: dtk, DIS: dis } = holdRow(p.hold));
             else {
                 id = esc(p ? p.id : String(leg.entry));
                 const flown = multi && i < v.activeLeg;
-                const d = active && p ? bearingDistance(s.lat, s.lon, p.lat, p.lon).dist : leg.leg?.dist;
-                if (leg.leg)
-                    [dtk, dis] = flown ? [`${blank(3)}°`, blank(4)] : [deg3(leg.leg.brg - s.magVar), d.toFixed(1)];
-                alt = p?.alt ? valUnit(1006, y, esc(p.alt), 20, "FT", 14, ink) : valUnit(1006, y, blank(5), 20, "FT", 14, NEAR_WHITE);
+                const d = view.cum ? along[i] : active && p ? bearingDistance(s.lat, s.lon, p.lat, p.lon).dist : leg.leg?.dist;
+                if (leg.leg || (view.cum && !flown))
+                    [dtk, dis] = flown ? [`${blank(3)}°`, blank(4)] : [leg.leg ? deg3(leg.leg.brg - s.magVar) : "", d.toFixed(1)];
+                alt = p?.alt ? valUnit(col.alt, y, esc(p.alt), 20, "FT", 14, ink) : valUnit(col.alt, y, blank(5), 20, "FT", 14, NEAR_WHITE);
+                if (wide) {
+                    const sec = !flown && gs && !isNaN(along[i]) ? (along[i] / gs) * 3600 : null, legSec = sec === null ? null : view.cum ? sec : ((d ?? 0) / gs) * 3600;
+                    const brg = p && !flown ? deg3(bearingDistance(s.lat, s.lon, p.lat, p.lon).brg - s.magVar) : `${blank(3)}°`;
+                    more = valUnit(wc.fuel, y, sec === null || !ff ? blank(4) : Math.max(0, fuel - (ff * sec) / 3600).toFixed(1), 20, "GL", 14, ink) +
+                        t(wc.ete, y, legSec === null ? "__:__" : ete(legSec), 20, ink, "end") +
+                        t(wc.eta, y, sec === null ? "__:__" : clockText(c.now() + sec * 1000, c.ui.setup, false), 20, ink, "end") + t(wc.brg, y, brg, 20, ink, "end");
+                }
             }
-            list += (cur ? hiText(ix, y, id, 20, "start", textW(id, 20) * 1.1) : t(ix, y, id, 20, active ? MAG : CYAN)) + t(821, y, dtk, 20, ink, "end") + t(883, y, dis, 20, ink, "end") + alt;
+            list += (cur ? hiText(ix, y, id, 20, "start", textW(id, 20) * 1.1) : t(ix, y, id, 20, active ? MAG : CYAN)) + t(col.dtk, y, dtk, 20, ink, "end") + t(col.dis, y, dis, 20, ink, "end") + alt + more;
         }
         // The active leg's bracket: from the row it starts at, into the active waypoint.
-        const a = v.activeLeg, f = a - 1;
-        if (multi && f >= top && a < Math.min(n, top + FPL_ROWS) && !v.legs[a]?.point?.hold) {
-            const yf = rowY(f) - 7, ya = rowY(a) - 7, bx = ix - 18;
-            list += `<path d="M${ix - 4} ${yf}H${bx + 5}Q${bx} ${yf} ${bx} ${yf + 5}V${ya - 5}Q${bx} ${ya} ${bx + 5} ${ya}H${ix - 9}" fill="none" stroke="${MAG}" stroke-width="4"/>` +
+        const a = v.activeLeg, rf = rowOf(a - 1), ra = rowOf(a);
+        if (multi && rf >= top && ra < Math.min(rows.length, top + FPL_ROWS) && !v.legs[a]?.point?.hold) {
+            const yf = rowY(rf) - 7, ya = rowY(ra) - 7, bk = ix - 18;
+            list += `<path d="M${ix - 4} ${yf}H${bk + 5}Q${bk} ${yf} ${bk} ${yf + 5}V${ya - 5}Q${bk} ${ya} ${bk + 5} ${ya}H${ix - 9}" fill="none" stroke="${MAG}" stroke-width="4"/>` +
                 `<path d="M${ix - 1} ${ya}l-10 -7v14z" fill="${MAG}"/>`;
         }
-        if (n > FPL_ROWS)
-            list += scrollBar(1012, 152, 492, top / n, (top + FPL_ROWS) / n);
-        const head = (x, s1, unit = "") => t(x, 127, s1, 14, NEAR_WHITE, "middle") + (unit ? t(x, 140, unit, 10, NEAR_WHITE, "middle") : "");
-        const plan = groupBox({ x: 595, y: 73, w: 424, h: 425, title: "Active Flight Plan", body: t(611, 106, esc(planName(v.points)), 20, CYAN) + head(801, "DTK") + head(865, "DIS", "(NM)") + head(965, "ALT") +
-                `<path d="M595 148H1019" stroke="${FRAME_GRAY}" stroke-width="1.5"/>` + list });
+        if (rows.length > FPL_ROWS)
+            list += scrollBar(1012, 152, 492, top / rows.length, (top + FPL_ROWS) / rows.length);
+        const hd = (x, s1, unit = "") => t(x, 127, s1, 14, NEAR_WHITE, "middle") + (unit ? t(x, 140, unit, 10, NEAR_WHITE, "middle") : "");
+        const heads = hd(col.dtk - 20, "DTK") + hd(col.dis - 18, "DIS", view.cum ? "(CUM)" : "(NM)") + hd(col.alt - 41, "ALT") +
+            (wide ? hd(wc.fuel - 30, "FUEL", "REM") + hd(wc.ete - 25, "ETE") + hd(wc.eta - 25, "ETA") + hd(wc.brg - 20, "BRG") : "");
+        const plan = groupBox({ x: bx, y: 73, w: bw, h: 425, title: "Active Flight Plan", body: t(bx + 16, 106, esc(planName(v.points)), 20, CYAN) + heads + `<path d="M${bx} 148H1019" stroke="${FRAME_GRAY}" stroke-width="1.5"/>` + list });
         // Active VNV Profile: the active waypoint and its altitude; no vertical navigation here, so the rest stays dashed.
-        const act = multi ? v.points[a] : undefined, L = 605, lab = (x, y, s1) => t(x, y, s1, 14, LGRAY);
-        const vnv = groupBox({ x: 595, y: 514, w: 424, h: 102, title: "Active VNV Profile", body: lab(L, 546, "WPT") + t(L + 50, 546, act ? esc(act.id) : blank(6), 16, NEAR_WHITE) + valUnit(L + 270, 546, act?.alt ? esc(act.alt) : blank(5), 16, "FT", 11, NEAR_WHITE) +
+        const act = multi ? v.points[a] : undefined, L = bx + 10, lab = (x, y, s1) => t(x, y, s1, 14, LGRAY);
+        const vnv = groupBox({ x: bx, y: 514, w: bw, h: 102, title: "Active VNV Profile", body: lab(L, 546, "WPT") + t(L + 50, 546, act ? esc(act.id) : blank(6), 16, NEAR_WHITE) + valUnit(L + 270, 546, act?.alt ? esc(act.alt) : blank(5), 16, "FT", 11, NEAR_WHITE) +
                 lab(L + 290, 546, "TOD") + t(1004, 546, "_ _:_ _", 16, NEAR_WHITE, "end") +
                 lab(L, 576, "VS TGT") + valUnit(L + 170, 576, blank(5), 16, "FPM", 11, NEAR_WHITE) + lab(L + 250, 576, "FPA") + t(1004, 576, `${blank(4)}°`, 16, NEAR_WHITE, "end") +
                 lab(L, 606, "VS REQ") + valUnit(L + 170, 606, blank(5), 16, "FPM", 11, NEAR_WHITE) + lab(L + 250, 606, "V DEV") + valUnit(1004, 606, blank(5), 16, "FT", 11, NEAR_WHITE) });
-        return pageMap(c, page, FPL_MAP) + panel(590) + plan + vnv + groupBox({ x: 595, y: 628, w: 424, h: 79, title: "Selected Waypoint Weather" }) +
-            t(807, 726, 'Press the "FPL" key to view the previous page', 16, NEAR_WHITE, "middle");
+        return (wide ? panel(AREA.x) : pageMap(c, page, FPL_MAP) + panel(590)) + plan + vnv + groupBox({ x: bx, y: 628, w: bw, h: 79, title: "Selected Waypoint Weather" }) +
+            t(bx + bw / 2, 726, 'Press the "FPL" key to view the previous page', 16, NEAR_WHITE, "middle");
     },
     // PROC - Approach, Arrival or Departure Loading (PDF 252, 255, 264): the procedure previewed on the map, the airport,
     // the procedure, its transition and runway (and an approach's minimums), the sequence with DTK and distance, and Load?

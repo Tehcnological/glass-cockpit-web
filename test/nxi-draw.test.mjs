@@ -117,3 +117,23 @@ test("review round 2: bearings, trend, unusual attitude, AFCS reference, radio f
   assert.match(map, /&#60;b&#62;/);
   assert.doesNotMatch(map, /<b>/);
 });
+
+test("the map's range ring: a circle north up, a compass arc heading up", () => {
+  const geo = { x: 0, y: 0, w: 600, h: 400, cx: 300, cy: 200, px: 100 };
+  const s = { heading: 90, lat: 33.4, lon: -112, range: 10, airspaces: [], points: [], route: [], activeLeg: 0 };
+  assert.match(mapIndicators({ ...s, orientation: "NORTH UP" }, geo, ["10", "NM"]), /<circle cx="300" cy="200" r="100"/);
+  const arc = mapIndicators({ ...s, orientation: "HDG UP" }, geo, ["10", "NM"]);
+  assert.ok(balanced(arc));
+  assert.doesNotMatch(arc, /<circle/);
+  assert.match(arc, />E<\/text>/); // east straight up
+  assert.match(arc, />12<\/text>/);
+});
+
+test("AFCS flashes: a flashing mode and MAXSPD carry the flash class; the meters boxes clear the tape labels", () => {
+  const m = drawPfd({ ...PFD, maxspd: true, status: { ...PFD.status, ap: "AP", flash: { ap: true } } });
+  assert.match(m, /class="nxi-flash">AP</);
+  assert.match(m, /class="nxi-flash">MAXSPD</);
+  // 3400 sits 56 below the 3500 readout, under the meters box: left off with meters on.
+  assert.match(drawPfd(PFD), /<tspan font-size="25">34<\/tspan>/);
+  assert.doesNotMatch(drawPfd({ ...PFD, meters: { alt: 1067, sel: 1128 } }), /<tspan font-size="25">34<\/tspan>/);
+});

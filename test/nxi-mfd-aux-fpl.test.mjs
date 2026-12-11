@@ -81,3 +81,45 @@ test("the flight plan shows its legs, the active one magenta, and escapes names"
   assert.match(proc, /Demo &#60;Field&#62;/);
   assert.match(proc, />ONEIF</);
 });
+
+test("the flight plan's View level: Wide adds fuel, time and bearing columns, CUM sums distance; procedures get headers", async () => {
+  const { fplView } = await import("../dist/nxi/mfd-profile.js");
+  const appr = [{ id: "FAFIX", type: "FIX", lat: 33.3, lon: -112, approach: "ILS RWY 36" }, { id: "RW36", type: "FIX", lat: 33.39, lon: -112, approach: "ILS RWY 36" }];
+  const c = make({ ...DATA, route: [...DATA.route, ...appr] });
+  c.set({ engine: { ...c.state.engine, fuelFlow: 9 } });
+  const page = c.page("ActiveFlightPlanNarrow"), draw = () => FPL_PAGES.ActiveFlightPlanNarrow(c, page);
+  c.go("FPLPageGroup", "ActiveFlightPlanNarrow");
+  const narrow = draw();
+  assert.ok(balanced(narrow));
+  assert.match(narrow, />Approach - ILS RWY 36</);
+  assert.doesNotMatch(narrow, />FUEL</);
+  const press = (label) => c.softkeys().find((k) => k.label === label).act();
+  press("View");
+  press("Wide");
+  press("CUM");
+  const v = fplView(c);
+  assert.ok(v.wide && v.cum);
+  const wide = draw();
+  assert.ok(balanced(wide));
+  assert.match(wide, />FUEL</);
+  assert.match(wide, />\(CUM\)</);
+  assert.match(wide, /GL<\/tspan>/);
+});
+
+test("the Engine level's fuel keys: Tabs, DEC Fuel, INC Fuel, RST Fuel", () => {
+  const c = make({});
+  c.ui.menu = "engine";
+  const press = (label) => c.softkeys().find((k) => k.label === label).act();
+  const f = c.engine.fuel;
+  f.used = 5;
+  press("Tabs");
+  assert.equal(f.remaining, 35);
+  assert.equal(f.used, 0);
+  press("DEC Fuel");
+  assert.equal(f.remaining, 34);
+  press("INC Fuel");
+  press("INC Fuel");
+  assert.equal(f.remaining, 36);
+  press("RST Fuel");
+  assert.equal(f.remaining, 53);
+});
