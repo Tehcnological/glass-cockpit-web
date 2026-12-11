@@ -1,10 +1,9 @@
 <script setup lang="ts">
 // Every instrument in the kit on one state, with sliders. The GFC 700's keys on the MFD work once the PFD's AHRS has
 // aligned and the preflight test has passed; with the autopilot engaged the sliders fly toward the command bars.
-// The displays are Cockpit.vue's: `layout` and `autopilot` pass through. The sliders and steam gauges show only with
-// both displays (a desktop); a tablet gets one display, a phone a notice.
+// The displays are Cockpit.vue's: `layout` and `autopilot` pass through. The sliders show only with both displays
+// (a desktop); a tablet gets one display, a phone a notice.
 import { onMounted, onUnmounted, reactive, ref, shallowRef } from "vue";
-import Steam from "./Steam.vue";
 import Cockpit from "./Cockpit.vue";
 import type { MfdState } from "glass-cockpit-web";
 // Not the main entry: that would pull the displays (Glass.vue loads them on its own) into this chunk.
@@ -51,7 +50,7 @@ function tick() {
   // FlightState's CDI is full scale ±1; its turn rate is in standard-rate units (3°/s), from the bank as the demo's PFD.
   Object.assign(s, a, { cdi: Math.max(-1, Math.min(1, cdiDots / 2)), turnRate: (1091 * Math.tan((a.roll * Math.PI) / 180)) / (a.ias + 6) / 3 });
 }
-// Each change redraws both displays and the steam gauges, so: nothing while the AFCS shows nothing, 10 times a second
+// Each change redraws both displays, so: nothing while the AFCS shows nothing, 10 times a second
 // while it only annunciates (they flash), 30 while it flies.
 function loop(now: number) {
   raf = requestAnimationFrame(loop);
@@ -84,10 +83,6 @@ onUnmounted(() => cancelAnimationFrame(raf));
       <template v-if="shown === 'single'" #bar><small><a href="/">Exit</a> · <a href="/credits/">FAA NASR {{ cycle }}</a> · Not for navigation</small></template>
     </Cockpit>
     <small v-if="shown !== 'single'"><a href="/credits/">FAA NASR {{ cycle }}</a> · Not for navigation</small>
-    <template v-if="shown === 'both'">
-      <Steam :state="s" />
-      <Steam :state="s" :gauges="['vor', 'adf']" />
-    </template>
   </div>
 </template>
 
