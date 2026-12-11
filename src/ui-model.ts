@@ -48,10 +48,15 @@ export class IdSpeller {
   }
   protected chars: string[] | null = null;
   protected pos = 0;
-  constructor(protected size: number) {}
+  constructor(readonly size: number) {}
 
   get editing() {
     return this.chars !== null;
+  }
+
+  /** The character the knob is on while editing. */
+  get cursor() {
+    return this.pos;
   }
 
   inner(d: number) {
