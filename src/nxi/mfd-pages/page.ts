@@ -69,10 +69,19 @@ export function freqsBox(y: number, h: number, rows: number, freqs: { FreqLabel:
   return pbox(y, h, "Frequencies", m);
 }
 
-/** The waypoint submenu (Direct To, Waypoint Information): its list in a box, `rows` at a time, scrolled to the selection. */
-export function submenuBox(x: number, y: number, w: number, sub: { type: number; onList: boolean; items: string[]; sel: number }, rows = 8): string {
-  const top = firstRow(sub.sel, sub.items.length, rows), shown = sub.items.slice(top, top + rows), L = x + 4;
-  return groupBox({ x, y, w, h: 26 + Math.max(1, shown.length) * 24, title: ["FPL", "NRST", "Recent", "User", "Airway"][sub.type] ?? "",
-    body: shown.map((it, i) => (sub.onList && top + i === sub.sel ? hiText(L, y + 30 + i * 24, esc(it), 18) : t(L, y + 30 + i * 24, esc(it), 18, CYAN))).join("") +
-      (sub.items.length > rows ? scrollBar(x + w - 8, y + 8, y + 18 + shown.length * 24, top / sub.items.length, (top + rows) / sub.items.length) : "") });
+/**
+ * The waypoint submenu (Direct To, Waypoint Information; Pilot's Guide p.205): a small popup, top left at (x, y), 10
+ * under the identifier and 8 right of it. A 2-unit light border, corners 9, round a black panel: the list's name between
+ * green arrows (the small knob changes it; under the cursor until the large knob moves into the list), a rule, then 7
+ * waypoints, white, the one under the cursor highlighted; NONE when empty.
+ */
+export function submenuBox(x: number, y: number, sub: { type: number; onList: boolean; items: string[]; sel: number }): string {
+  const rows = 7, top = firstRow(sub.sel, sub.items.length, rows), shown = sub.items.slice(top, top + rows), L = x + 15, cx = x + 81, cy = y + 22, ly = y + 41;
+  const title = ["Flight Plan", "Nearest", "Recent", "User", "Airway"][sub.type] ?? "", tw = textW(title, 19) / 2 + 2;
+  let m = `<rect x="${x + 1}" y="${y + 1}" width="160" height="221" rx="9" fill="#3c3c3c" stroke="#c8c8c8" stroke-width="2"/><rect x="${x + 6}" y="${y + 6}" width="150" height="211" rx="6" fill="#000000"/>` +
+    `<path d="M${+(cx - tw - 12).toFixed(1)} ${cy}l10 -7v14ZM${+(cx + tw + 12).toFixed(1)} ${cy}l-10 -7v14Z" fill="#00dc00"/>` +
+    (sub.onList ? t(cx, y + 29, title, 19, "#ffffff", "middle") : hiText(cx, y + 29, title, 19, "middle")) + `<path d="M${x + 12} ${y + 38}H${x + 150}" stroke="#dcdcdc" stroke-width="2"/>`;
+  m += shown.length ? shown.map((it, i) => (sub.onList && top + i === sub.sel ? hiText(L, ly + 19 + i * 24, esc(it), 20) : t(L, ly + 19 + i * 24, esc(it), 20))).join("") : t(L, ly + 19, "NONE", 20);
+  if (sub.items.length > rows) m += scrollBar(x + 147, ly, ly + rows * 24, top / sub.items.length, (top + rows) / sub.items.length);
+  return m;
 }

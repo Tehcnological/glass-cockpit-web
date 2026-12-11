@@ -16,7 +16,7 @@ import { drawNxiMap } from "./map-draw.js";
 import { eisStrip, engineDraw } from "./mfd-draw.js";
 import { NXI, PARENTS, nxiUi, type NxiKey } from "./profile.js";
 import {
-  DEFS, SCREEN_STYLE, syncFlash, FLASH, mapBox, northArrow, groupBox, CYAN, GREEN, YELLOW, MAG, LGRAY, NEAR_WHITE, DIS_GRAY, t, valUnit, hiText, button, popDivider, scrollBar, mapAirport, deg3,
+  DEFS, SCREEN_STYLE, syncFlash, FLASH, mapBox, northArrow, groupBox, CYAN, GREEN, YELLOW, MAG, LGRAY, NEAR_WHITE, DIS_GRAY, t, valUnit, hiText, button, popDivider, scrollBar, mapAirport, deg3, textW,
   type SoftkeyDraw, type PopupDraw,
 } from "./kit.js";
 
@@ -281,7 +281,9 @@ export class NxiPfd {
         const id = w.id ?? "_____";
         const body = (w.act ? t(L, 540, esc(id), 18, CYAN) : hiText(L, 540, esc(id), 18)) + t(797, 540, esc(w.city), 18, CYAN) +
           t(L, 563, esc(w.name), 18, CYAN) + popDivider(X + 4, R - 4, 575) +
-          t(L, 598, "ALT", 14, LGRAY) + t(L + 34, 598, "_ _ _ _ _FT", 14, CYAN) + t(902, 598, "Offset", 14, LGRAY) + t(948, 598, "+0NM", 14, CYAN) +
+          // ALT and Offset in columns 185 and 115 wide, each value 4 after its label; MSL after an airport's altitude.
+          t(L, 598, "ALT", 14, LGRAY) + t(L + 28, 598, "_ _ _ _ _FT", 14, CYAN) + (s.airports.some((a) => a.id === w.id) ? t(L + 28 + textW("_ _ _ _ _FT", 14) + 4, 598, "MSL", 14, CYAN) : "") +
+          t(L + 185, 598, "Offset", 14, LGRAY) + t(L + 230, 598, "+0NM", 14, CYAN) +
           popDivider(X + 4, R - 4, 610) +
           t(L, 633, "BRG", 13.5, "#b7b7b7") + t(758, 633, w.crs === null ? "___°" : deg3(w.crs), 18, NEAR_WHITE) + t(880, 633, "DIS", 13.5, "#b7b7b7") +
           valUnit(1005, 633, w.dis === null ? "__._" : w.dis.toFixed(1), 18, "NM", 13, NEAR_WHITE) +

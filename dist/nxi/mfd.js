@@ -9,7 +9,7 @@ import { eisView } from "../eis.js";
 import { DEFS, SCREEN_STYLE, t, NEAR_WHITE } from "./kit.js";
 import { MFD_DEFS, drawMfd, engineDraw, pageGroupWindow, leanStrip, systemStrip } from "./mfd-draw.js";
 import { NXI_MFD, NXI_TITLES, NXI_PAGE_NAMES, NXI_OPTIONAL } from "./mfd-profile.js";
-import { MAP_PAGES, MAP_FULL } from "./mfd-pages/map.js";
+import { MAP_PAGES, MAP_FULL, MAP_VSD } from "./mfd-pages/map.js";
 import { WPT_PAGES } from "./mfd-pages/wpt.js";
 import { NRST_PAGES } from "./mfd-pages/nrst.js";
 import { AUX_PAGES } from "./mfd-pages/aux-group.js";
@@ -44,7 +44,7 @@ export class NxiMfd {
             onScheduler: (m) => this.options.onScheduler?.(m),
             // A heading-up map's center sits low: the pan limits are worked out about it, as a window twice its lower part.
             panWindow: (p) => {
-                const m = oriented(p.pans ? FPL_MAP : MAP_FULL, this.c.state), h = 2 * (m.y + m.h - m.cy);
+                const m = oriented(p.pans ? FPL_MAP : this.c.ui.layers.PROFILE && p.name === "NavigationMap" ? MAP_VSD : MAP_FULL, this.c.state), h = 2 * (m.y + m.h - m.cy);
                 return { w: m.w, h, px: m.px, bar: 40 + h / 2 - (m.cy - m.y) };
             },
         }, NXI_MFD);

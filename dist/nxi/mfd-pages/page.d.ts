@@ -39,10 +39,15 @@ export declare function freqsBox(y: number, h: number, rows: number, freqs: {
     FreqLabel: string;
     Freq: string;
 }[], sel: number, cursor: boolean): string;
-/** The waypoint submenu (Direct To, Waypoint Information): its list in a box, `rows` at a time, scrolled to the selection. */
-export declare function submenuBox(x: number, y: number, w: number, sub: {
+/**
+ * The waypoint submenu (Direct To, Waypoint Information; Pilot's Guide p.205): a small popup, top left at (x, y), 10
+ * under the identifier and 8 right of it. A 2-unit light border, corners 9, round a black panel: the list's name between
+ * green arrows (the small knob changes it; under the cursor until the large knob moves into the list), a rule, then 7
+ * waypoints, white, the one under the cursor highlighted; NONE when empty.
+ */
+export declare function submenuBox(x: number, y: number, sub: {
     type: number;
     onList: boolean;
     items: string[];
     sel: number;
-}, rows?: number): string;
+}): string;

@@ -6,7 +6,7 @@ import { NXI_MFD, NXI_TITLES, NXI_PAGE_NAMES } from "../dist/nxi/mfd-profile.js"
 import { dial, GAUGES_172S } from "../dist/nxi/mfd-draw.js";
 import { runwayHeading } from "../dist/nxi/map-draw.js";
 import { surfaceName } from "../dist/nxi/mfd-pages/page.js";
-import { MAP_PAGES } from "../dist/nxi/mfd-pages/map.js";
+import { MAP_PAGES, vsdScales } from "../dist/nxi/mfd-pages/map.js";
 
 test("titles take an en dash with spaces, except the NRST group's hyphen; System Setup is page 1", () => {
   assert.equal(NXI_TITLES.NavigationMap, "Map – Navigation Map");
@@ -58,4 +58,30 @@ test("the traffic map: mode and altitude band boxes, STANDBY across the middle o
   assert.match(op, />OPERATING</);
   assert.doesNotMatch(op, /font-size="28"/);
   assert.match(op, /stroke-dasharray="4 4"/);
+});
+
+test("the VSD: a third of the range in feet, labels every fifth of it, quarters of the range; Inset level and page menu", () => {
+  assert.deepEqual(vsdScales(10, 4500), { span: 10000 / 3, step: 1000, bottom: 4500 - 5000 / 3, ticks: ["2.5", "5", "7.5", "10"] });
+  assert.equal(vsdScales(0.5, 0).span, 1000);
+  assert.equal(vsdScales(0.5, 0).step, 200);
+  assert.equal(vsdScales(0.5, 0).bottom, -500);
+  assert.equal(vsdScales(100, 0).span, 15000);
+  assert.equal(vsdScales(100, 0).bottom, -1000);
+  assert.deepEqual(vsdScales(1.5, 0).ticks, ["0.4", "0.8", "1.1", "1.5"]);
+  const c = new MfdController({ later: () => () => {} }, NXI_MFD);
+  c.set({ lat: 33.4, lon: -112, alt: 4500, selectedAlt: 5500, range: 10 });
+  const press = (label) => c.softkeys().find((k) => k.label === label).act();
+  c.ui.menu = "map";
+  press("Inset");
+  press("VSD");
+  assert.ok(c.ui.layers.PROFILE);
+  assert.deepEqual(c.softkeys().filter((k) => k.label).map((k) => [k.label, !!k.lit]), [["Off", false], ["VSD", true], ["VSD TRK", false], ["Back", false]]);
+  const m = MAP_PAGES.NavigationMap(c, c.page("NavigationMap"));
+  assert.match(m, />10NM</);
+  assert.match(m, />TRK</);
+  assert.match(m, /stroke="#00ffff" stroke-width="2" stroke-dasharray="8 6"/);
+  assert.equal(c.profile.pageMenus.NavigationMap(c.page("NavigationMap"), c).at(-1).label, "Hide VSD");
+  press("Off");
+  assert.ok(!c.ui.layers.PROFILE);
+  assert.doesNotMatch(MAP_PAGES.NavigationMap(c, c.page("NavigationMap")), />TRK</);
 });

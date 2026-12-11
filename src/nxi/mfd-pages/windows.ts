@@ -5,7 +5,7 @@ import type { MapSetupPage } from "../../mfd/map.js";
 import { SETUP_GROUPS } from "../../map-setup.js";
 import type { MapGeometry, MapPoint } from "../../map.js";
 import { mapUp } from "../../map.js";
-import { CYAN, TITLE_GRAY, OFF_GRAY, VAL_WHITE, t, hiText, button, mfdWindow, groupBox, deg3, valUnit, mapBox, northArrow, boxTitle } from "../kit.js";
+import { CYAN, TITLE_GRAY, OFF_GRAY, VAL_WHITE, t, hiText, button, mfdWindow, groupBox, deg3, valUnit, mapBox, northArrow, boxTitle, textW } from "../kit.js";
 import { pageMenu, mapSettings } from "../mfd-draw.js";
 import { esc, submenuBox, wptEntry, type PageDraw } from "./page.js";
 import { boxMap } from "./fpl.js";
@@ -31,7 +31,8 @@ export const WINDOWS: Record<string, PageDraw> = {
     let body = groupBox({ x: X, y: 111, w: BW, h: 80, title: "Ident, Facility, City",
       body: wptEntry(L, 118, R - L, idm, pt, v.airport?.city ?? pt?.city ?? "", v.airport?.name ?? pt?.name ?? "") });
     body += groupBox({ x: X, y: 211, w: BW, h: 43, title: "VNV",
-      body: valUnit(L, 240, "_ _ _ _ _", 20, "FT", 12, VAL_WHITE, "start") + valUnit(R - 20, 240, "+0", 20, "NM", 12, VAL_WHITE) });
+      // shortcut: no vertical navigation, so the altitude and offset are not editable; MSL follows an airport's altitude.
+      body: t(L, 240, "_ _ _ _ _FT", 20, CYAN) + (v.airport ? t(L + textW("_ _ _ _ _FT", 20) + 4, 240, "MSL", 20, CYAN) : "") + t(R - 20, 240, "+0NM", 20, CYAN, "end") });
     const m: MapGeometry = { x: X + 10, y: 275, w: 290, h: 250, cx: X + 155, cy: 400, px: 125 };
     body += groupBox({ x: X + 9, y: 274, w: 292, h: 252, title: "Map" }) +
       (pt ? boxMap(c, "dto-map", m, pt, undefined, 10) + mapBox(m.x + 2, m.y + 10, s.orientation, "", 14) + northArrow(m.x + 22, m.y + 50, 40, -mapUp(s)) + boxTitle(X + 9, 274, "Map") : "");
@@ -42,7 +43,7 @@ export const WINDOWS: Record<string, PageDraw> = {
     body += groupBox({ x: X, y: 609, w: BW / 2, h: 43, title: "Course", body: t(X + BW / 4, 638, v.crs === null ? "___°" : deg3(v.crs), 20, CYAN, "middle") });
     body += button(X + BW / 3 - 48, 676, 96, 30, "Activate?", { cursor: v.crsr && v.onActivate, size: 20, ink: VAL_WHITE }) +
       button(X + (2 * BW) / 3 - 34, 676, 68, 30, "Hold?", { size: 20, ink: VAL_WHITE });
-    if (v.sub.open) body += submenuBox(X, 274, BW, { ...v.sub, items: v.sub.items.map(String) });
+    if (v.sub.open) body += submenuBox(L + 8, 153, { ...v.sub, items: v.sub.items.map(String) });
     return mfdWindow({ title: "Direct To", body });
   },
   // The Procedures window (PDF 252): its options (unusable ones subdued), what is loaded, and how to leave; NOT APPROVED
