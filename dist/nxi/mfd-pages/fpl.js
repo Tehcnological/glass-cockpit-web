@@ -1,62 +1,114 @@
 import { bearingDistance, latLon, planName } from "../../nav.js";
-import { holdRow } from "../../fpl-tools.js";
-import { clockText, ete } from "../../aux-pages.js";
+import { holdRow, MENU_QUESTIONS } from "../../fpl-tools.js";
 import { fplView } from "../mfd-profile.js";
 import { firstRow } from "../../ui-model.js";
-import { CYAN, MAG, GREEN, NEAR_WHITE, LGRAY, DIS_GRAY, PANEL_GRAY, TITLE_GRAY, VAL_WHITE, EDGE_GRAY, W, t, groupBox, hiText, button, scrollBar, mfdWindow, mapBox, textW, valUnit, deg3 } from "../kit.js";
+import { CYAN, MAG, GREEN, NEAR_WHITE, LGRAY, DIS_GRAY, PANEL_GRAY, MFD_PANEL, fontW, WIN_GRAY, TITLE_GRAY, VAL_WHITE, EDGE_GRAY, W, H, t, groupBox, button, scrollBar, mfdWindow, mapBox, valUnit, deg3 } from "../kit.js";
 import { drawNxiMap, mapIndicators, oriented, symbol } from "../map-draw.js";
 import { MAP_PARTIAL, pageMap, rangeParts } from "./map.js";
 import { WINDOWS } from "./windows.js";
-import { AREA, esc, submenuBox } from "./page.js";
+import { AREA, esc, gaps, hi, panel, submenuBox } from "./page.js";
 /** A map of its own in `m` (a box or window's), centered on `center`, with a procedure to preview. */
 export function boxMap(c, id, m0, center, preview, rx = 0) {
     const md = { ...c.state, center, preview, airways: c.airways(), trackVector: 0 }, [r, u] = rangeParts(c.state.range), m = m0.w < 400 ? m0 : oriented(m0, md);
     // A small map has room for its range box only, at its top right.
-    const marks = m.w < 400 ? mapBox(+(m.x + m.w - textW(r, 16) - textW(u, 11.2) - 10).toFixed(1), m.y + 4, r, u) : mapIndicators(md, m, [r, u]);
+    const marks = m.w < 400 ? mapBox(+(m.x + m.w - fontW(r, 16) - fontW(u, 11.2) - 11).toFixed(1), m.y + 4, r, u) : mapIndicators(md, m, [r, u]);
     return `<clipPath id="nxi-${id}"><rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}"${rx ? ` rx="${rx}"` : ""}/></clipPath>` +
         `<g clip-path="url(#nxi-${id})"><rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" fill="#000000"/>${drawNxiMap(md, m, c.ui.dcltr)}` +
         `${marks}</g>`;
 }
 /** The right-hand panel from x to the screen's edge. */
-const panel = (x) => `<rect x="${x}" y="${AREA.y}" width="${W - x}" height="${AREA.h}" fill="${PANEL_GRAY}"/>`;
-const blank = (n) => Array(n).fill("_").join(" ");
+const blank = (n) => gaps("_".repeat(n));
 /** No data (underscores, maybe a unit after) with the underscores spaced, so each reads as a dash. */
 const spaced = (s) => s.replace(/^(_+)(\D*)$/, (_, b, u) => blank(b.length) + u);
 const dim = (on, ink = CYAN) => (on ? ink : DIS_GRAY);
 // The narrow view: the map from the engine strip to x 590, the panel to the right.
 export const FPL_MAP = { x: AREA.x, y: AREA.y, w: 440, h: AREA.h, cx: AREA.x + 220, cy: AREA.y + AREA.h / 2, px: AREA.h / 4 };
-const FPL_ROWS = 10, PITCH = 32, LIST_Y = 152;
+const FPL_ROWS = 10, WIDE_ROWS = 5, PITCH = 32, LIST_Y = 152;
+// The wide view: the map under the plan box, as wide as the narrow view's.
+const WIDE_TOP = LIST_Y + WIDE_ROWS * PITCH + 8 + 6, WIDE_MAP = { ...FPL_MAP, y: WIDE_TOP, h: AREA.y + AREA.h - WIDE_TOP, cy: (WIDE_TOP + AREA.y + AREA.h) / 2, px: (AREA.y + AREA.h - WIDE_TOP) / 4 };
+const p2 = (n) => String(n).padStart(2, "0");
+/** Wide view FUEL: fuel left at the waypoint in whole gallons and the endurance then (h:mm); `sec` from the aircraft,
+ * null under 30 kt (the fuel now, no endurance). No endurance with no fuel left, at 10 hours or more, or with no flow. */
+export function fuelCell(fuel, ff, sec) {
+    const left = sec === null ? fuel : Math.max(0, fuel - (ff * sec) / 3600), h = left / ff;
+    return `${Math.round(left)}GL/${sec === null || ff < 0.1 || !(left > 0) || h >= 10 ? "_:__" : `${Math.floor(h)}:${p2(Math.floor((h * 60) % 60))}`}`;
+}
+/** Wide view ETE: mm:ss under an hour, hh:mm from one; null (under 30 kt) or past 99 hours, blank. */
+export function eteCell(sec) {
+    if (sec === null || sec >= 99 * 3600)
+        return "__:__";
+    const n = Math.round(sec);
+    return n < 3600 ? `${p2(Math.floor(n / 60))}:${p2(n % 60)}` : `${p2(Math.floor(n / 3600))}:${p2(Math.floor(n / 60) % 60)}`;
+}
+/** Wide view ETA by System Setup's time format: "2:43pm", "14:43LCL" or "14:43UTC"; null (under 30 kt), blank. */
+export function etaCell(ms, s) {
+    if (ms === null)
+        return "__:__";
+    const d = new Date(ms + (s.timeFormat === "UTC" ? 0 : s.offset * 60_000)), h = d.getUTCHours(), m = p2(d.getUTCMinutes());
+    return s.timeFormat === "UTC" ? `${p2(h)}:${m}UTC` : s.timeFormat === "LOCAL 24hr" ? `${p2(h)}:${m}LCL` : `${h % 12 || 12}:${m}${h < 12 ? "am" : "pm"}`;
+}
 // PROC loading and Waypoint Information panels: x 730, 289 wide.
 const PX = 730, PW = 289;
 const pbox = (y, h, title, body = "") => groupBox({ x: PX, y, w: PW, h, title, body });
 /** Text cut to about `w` units at `size`. */
-const fit = (s, size, w) => (textW(s, size) <= w ? s : s.slice(0, Math.max(1, Math.floor(w / (size * 0.56)) - 1)).trimEnd() + "...");
+const fit = (s, size, w) => (fontW(s, size) <= w ? s : s.slice(0, Math.max(1, Math.floor(w / (size * 0.56)) - 1)).trimEnd() + "...");
+/** The plan list's display rows (the legs and the empty row, with a header over each procedure's legs), the first one
+ * shown with `n` rows, and each row's baseline. */
+function listLayout(v, n) {
+    const head = (p) => p?.departure ? `Departure - ${p.departure}` : p?.arrival ? `Arrival - ${p.arrival}` : p?.approach ? `Approach - ${p.approach}` : "Enroute";
+    const procs = v.legs.some((l) => l.point?.departure || l.point?.arrival || l.point?.approach);
+    const rows = [];
+    let last = "";
+    v.legs.forEach((l, i) => {
+        const h = head(l.point);
+        if (procs && h !== last && !(i === 0 && h === "Enroute"))
+            rows.push({ head: h });
+        last = h;
+        rows.push({ i });
+    });
+    rows.push({ i: v.legs.length });
+    const rowOf = (i) => rows.findIndex((r) => "i" in r && r.i === i);
+    const top = firstRow(rowOf(v.sel ?? v.activeLeg), rows.length, n);
+    return { rows, rowOf, top, rowY: (r) => LIST_Y + (r - top) * PITCH + 24 };
+}
+/** The message window, as the guide's delete questions ask OK or Cancel (PDF 243): 338 wide at the right, centered top to bottom, its lines centered over a rule and the
+ * two choices spread along the bottom with "or" between them. */
+function messageWindow(lines, yes, no, onYes) {
+    const h = 9 + lines.length * 22 + 9 + 2 + 36 + 7, H = h + 22, x = 686, y = Math.round(384 - H / 2), px = 697, py = y + 11, by = py + h - 7 - 32;
+    const bw = (s1) => fontW(s1, 18) + 10, gap = (316 - bw(yes) - fontW("or", 18) - bw(no)) / 4;
+    return `<rect x="${x + 2}" y="${y + 2}" width="334" height="${H - 4}" rx="10" fill="${MFD_PANEL}" stroke="${WIN_GRAY}" stroke-width="4"/>` +
+        `<rect x="695" y="${y + 6}" width="320" height="${h + 10}" rx="10" fill="#1e1e1e"/><rect x="${px}" y="${py}" width="316" height="${h}" rx="10" fill="#000000"/>` +
+        lines.map((l, i) => t(px + 158, py + 24 + i * 22, esc(l), 18, VAL_WHITE, "middle")).join("") +
+        `<rect x="${px + 10}" y="${py + 18 + lines.length * 22}" width="296" height="2" fill="#1e1e1e"/>` +
+        button(+(px + gap).toFixed(1), by, +bw(yes).toFixed(1), 28, esc(yes), { cursor: onYes, size: 18, ink: VAL_WHITE }) +
+        t(+(px + 2 * gap + bw(yes) + fontW("or", 18) / 2).toFixed(1), by + 20, "or", 18, VAL_WHITE, "middle") +
+        button(+(px + 316 - gap - bw(no)).toFixed(1), by, +bw(no).toFixed(1), 28, esc(no), { cursor: !onYes, size: 18, ink: VAL_WHITE });
+}
+/** The Along Track Offset window (PDF 232), top left at (x, y): the parent waypoint, ATK, the offset always under the
+ * cursor, NM; a line for a message under it. */
+function atkWindow(x, y, id, value) {
+    const base = y + 63, vw = Math.max(44, fontW(value, 20) + 6), vr = x + 205;
+    return `<rect x="${x + 1}" y="${y + 1}" width="240" height="100" rx="9" fill="#3c3c3c" stroke="#c8c8c8" stroke-width="2"/><rect x="${x + 6}" y="${y + 6}" width="230" height="90" rx="6" fill="#000000"/>` +
+        t(x + 121, y + 28, "Along Track Offset", 18, "#ffffff", "middle") + `<path d="M${x + 14} ${y + 37}H${x + 228}" stroke="#dcdcdc" stroke-width="2"/>` +
+        t(x + 14, base, esc(id), 20) + t(+(vr - vw - 6).toFixed(1), base, "ATK", 16, "#ffffff", "end") +
+        `<rect x="${+(vr - vw).toFixed(1)}" y="${base - 18}" width="${+vw.toFixed(1)}" height="24" fill="${CYAN}"/>` + t(vr - 3, base, esc(value), 20, "#000000", "end") + t(vr + 2, base, "NM", 15, CYAN);
+}
 export const FPL_PAGES = {
     // Active Flight Plan (PDF 208, 209): the plan's name, the legs with DTK (magnetic), DIS and ALT, the active leg magenta
     // with its bracket, flown legs dashed, the empty row after the last; a header over each procedure's legs (and Enroute
-    // between them). Narrow: the map on the left. Wide (View > Wide): no map, and Fuel REM, ETE, ETA and BRG columns.
-    // View > CUM shows distance along the plan from the aircraft, Leg-Leg each leg's. Active VNV Profile and Selected
-    // Waypoint Weather under it.
+    // between them). Narrow: the map on the left. Wide (View > Wide): the plan across the top with 5 rows and Fuel REM, ETE,
+    // ETA and BRG columns, the map under it on the left. View > CUM shows distance along the plan from the aircraft (the
+    // DIS header reads CUM), Leg-Leg each leg's. Active VNV Profile and Selected Waypoint Weather in the right column under
+    // the plan. The ALT cell is empty on the origin, departure legs, runway fixes and legs flown; a missed approach leg
+    // shows its published altitude in white.
     ActiveFlightPlanNarrow(c, page) {
         const v = page.view(), s = c.state, n = v.legs.length + 1, view = fplView(c), wide = view.wide;
         // The box's content runs from CL to CR; the identifier 25 in, DTK and DIS right-aligned in their cells, ALT 20 short of the right.
         const bx = wide ? AREA.x + 5 : 594, bw = 1019 - bx, CL = bx + 7, CR = bx + bw - 7, ix = CL + 25;
-        const col = wide ? { dtk: 395, dis: 480, alt: 590 } : { dtk: CL + 220, dis: CL + 300, alt: CR - 20 }, wc = { fuel: 690, ete: 785, eta: 885, brg: 990 };
-        // Display rows: the legs (and the empty row) with procedure headers among them.
-        const head = (p) => p?.departure ? `Departure - ${p.departure}` : p?.arrival ? `Arrival - ${p.arrival}` : p?.approach ? `Approach - ${p.approach}` : "Enroute";
-        const procs = v.legs.some((l) => l.point?.departure || l.point?.arrival || l.point?.approach);
-        const rows = [];
-        let last = "";
-        v.legs.forEach((l, i) => {
-            const h = head(l.point);
-            if (procs && h !== last && !(i === 0 && h === "Enroute"))
-                rows.push({ head: h });
-            last = h;
-            rows.push({ i });
-        });
-        rows.push({ i: v.legs.length });
-        const rowOf = (i) => rows.findIndex((r) => "i" in r && r.i === i);
-        const top = firstRow(rowOf(v.sel ?? v.activeLeg), rows.length, FPL_ROWS), rowY = (r) => LIST_Y + (r - top) * PITCH + 24;
+        // Wide: ALT's cell 300 into the row, 86 wide with 8 of padding before it; the new cells right-aligned.
+        const col = { dtk: CL + 220, dis: CL + 300, alt: wide ? CL + 394 : CR - 20 }, wc = { fuel: CL + 540, ete: CL + 640, eta: CL + 760, brg: CL + 835 };
+        const N = wide ? WIDE_ROWS : FPL_ROWS;
+        const { rows, rowOf, top, rowY } = listLayout(v, N);
         const multi = v.legs.length > 1;
         // Distance from the aircraft along the plan to each leg not yet flown; time and fuel at the groundspeed and fuel flow.
         const along = [];
@@ -66,7 +118,7 @@ export const FPL_PAGES = {
         });
         const gs = s.groundspeed > 30 ? s.groundspeed : 0, fuel = c.engine.fuel.remaining, ff = s.engine.fuelFlow;
         let list = "";
-        for (let r = top; r < Math.min(rows.length, top + FPL_ROWS); r++) {
+        for (let r = top; r < Math.min(rows.length, top + N); r++) {
             const y = rowY(r), row = rows[r];
             if ("head" in row) {
                 list += t(CL + 15, y, esc(row.head), 18, CYAN);
@@ -74,7 +126,7 @@ export const FPL_PAGES = {
             }
             const i = row.i, cur = v.crsr && i === v.sel, leg = v.legs[i];
             if (!leg) {
-                list += cur ? hiText(ix, y, blank(6), 20) : t(ix, y, blank(6), 20, CYAN);
+                list += cur ? hi(ix, y, blank(6), 20) : t(ix, y, blank(6), 20, CYAN);
                 continue;
             }
             const p = leg.point, active = multi && i === v.activeLeg, ink = active ? MAG : NEAR_WHITE;
@@ -88,23 +140,27 @@ export const FPL_PAGES = {
                 const d = view.cum ? along[i] : i === v.activeLeg && p ? bearingDistance(s.lat, s.lon, p.lat, p.lon).dist : leg.leg?.dist;
                 if (leg.leg || (!flown && d !== undefined))
                     [dtk, dis] = flown ? [`${blank(3)}°`, blank(4)] : [leg.leg ? deg3(leg.leg.brg - s.magVar) : "", d.toFixed(1)];
-                alt = p?.alt ? valUnit(col.alt, y, esc(p.alt), 20, "FT", 14, ink) : valUnit(col.alt, y, blank(5), 20, "FT", 14, NEAR_WHITE);
-                if (wide) {
-                    const sec = !flown && gs && !isNaN(along[i]) ? (along[i] / gs) * 3600 : null, legSec = sec === null ? null : view.cum ? sec : ((d ?? 0) / gs) * 3600;
-                    const brg = p && !flown ? deg3(bearingDistance(s.lat, s.lon, p.lat, p.lon).brg - s.magVar) : `${blank(3)}°`;
-                    more = valUnit(wc.fuel, y, sec === null || !ff ? blank(4) : Math.max(0, fuel - (ff * sec) / 3600).toFixed(1), 20, "GL", 14, ink) +
-                        t(wc.ete, y, legSec === null ? "__:__" : ete(legSec), 20, ink, "end") +
-                        t(wc.eta, y, sec === null ? "__:__" : clockText(c.now() + sec * 1000, c.ui.setup, false), 20, ink, "end") + t(wc.brg, y, brg, 20, ink, "end");
+                const noAlt = flown || (multi && i === 0 && p?.type === "APT") || !!p?.departure || /^RW\d/.test(p?.id ?? "");
+                if (p?.role === "MISSED")
+                    alt = p.alt ? valUnit(col.alt, y, esc(p.alt), 20, "FT", 15, NEAR_WHITE) : "";
+                else if (!noAlt)
+                    alt = p?.alt ? valUnit(col.alt, y, esc(p.alt), 20, "FT", 14, ink) : valUnit(col.alt, y, blank(5), 20, "FT", 14, NEAR_WHITE);
+                // Wide: near-white on every row, blank on legs flown.
+                if (wide && !flown) {
+                    const sec = gs && !isNaN(along[i]) ? (along[i] / gs) * 3600 : null, legSec = sec === null ? null : view.cum ? sec : ((d ?? 0) / gs) * 3600;
+                    const cell = (x, s1) => t(x, y, gaps(s1), 20, NEAR_WHITE, "end");
+                    more = cell(wc.fuel, fuelCell(fuel, ff, sec)) + cell(wc.ete, eteCell(legSec)) + cell(wc.eta, etaCell(sec === null ? null : c.now() + sec * 1000, c.ui.setup)) +
+                        (p ? cell(wc.brg, deg3(bearingDistance(s.lat, s.lon, p.lat, p.lon).brg - s.magVar)) : "");
                 }
             }
-            list += (cur ? hiText(ix, y, id, 20, "start", textW(id, 20) * 1.1) : t(ix, y, id, 20, active ? MAG : CYAN)) + t(col.dtk, y, dtk, 20, ink, "end") + t(col.dis, y, dis, 20, ink, "end") + alt + more;
+            list += (cur ? hi(ix, y, id, 20) : t(ix, y, id, 20, active ? MAG : CYAN)) + t(col.dtk, y, dtk, 20, ink, "end") + t(col.dis, y, dis, 20, ink, "end") + alt + more;
         }
         // The active leg's bracket: from the row it starts at, into the active waypoint.
         const a = v.activeLeg, rf = rowOf(a - 1), ra = rowOf(a);
         // The active leg's arrow, 2 in from the list's left with its tip 20 further: a stub from the row it starts at down a
         // bar into the active waypoint's row; a direct-to's single waypoint gets a block arrow.
         const al = CL + 2;
-        if (multi && rf >= top && ra < Math.min(rows.length, top + FPL_ROWS) && !v.legs[a]?.point?.hold) {
+        if (multi && rf >= top && ra < Math.min(rows.length, top + N) && !v.legs[a]?.point?.hold) {
             const yf = rowY(rf) - 7, ya = rowY(ra) - 7;
             list += `<path d="M${al + 15} ${yf}H${al + 8}Q${al + 3} ${yf} ${al + 3} ${yf + 5}M${al + 3} ${ya - 5}Q${al + 3} ${ya} ${al + 8} ${ya}H${al + 13}" fill="none" stroke="${MAG}" stroke-width="4"/>` +
                 `<rect x="${al}" y="${yf + 4}" width="6" height="${ya - yf - 8}" fill="${MAG}"/><path d="M${al + 13} ${ya - 7}L${al + 20} ${ya}L${al + 13} ${ya + 7}Z" fill="${MAG}"/>`;
@@ -113,22 +169,27 @@ export const FPL_PAGES = {
             const ya = rowY(rowOf(0)) - 7;
             list += `<path d="M${al} ${ya - 2}H${al + 13}V${ya - 7}L${al + 20} ${ya}L${al + 13} ${ya + 7}V${ya + 2}H${al}Z" fill="${MAG}"/>`;
         }
-        if (rows.length > FPL_ROWS)
-            list += scrollBar(1012, LIST_Y, LIST_Y + FPL_ROWS * PITCH, top / rows.length, (top + FPL_ROWS) / rows.length);
-        const hd = (x, s1, unit = "") => t(x, 127, s1, 14, NEAR_WHITE, "middle") + (unit ? t(x, 140, unit, 10, NEAR_WHITE, "middle") : "");
-        // Narrow: DTK, DIS and ALT 14 white, left edges 170, 250 and 320 from the content's left.
-        const heads = wide ? hd(col.dtk - 20, "DTK") + hd(col.dis - 18, "DIS", view.cum ? "(CUM)" : "") + hd(col.alt - 41, "ALT") +
-            hd(wc.fuel - 30, "FUEL", "REM") + hd(wc.ete - 25, "ETE") + hd(wc.eta - 25, "ETA") + hd(wc.brg - 20, "BRG")
-            : t(CL + 170, 140, "DTK", 14) + t(CL + 250, 140, view.cum ? "CUM" : "DIS", 14) + t(CL + 320, 140, "ALT", 14);
-        const plan = groupBox({ x: bx, y: 73, w: bw, h: LIST_Y + FPL_ROWS * PITCH + 8 - 73, title: "Active Flight Plan", body: t(CL + 42, 108, esc(planName(v.points)), 20, CYAN) + heads + `<path d="M${bx} 150H${bx + bw}" stroke="${EDGE_GRAY}" stroke-width="2"/>` + list });
+        if (rows.length > N)
+            list += scrollBar(1012, LIST_Y, LIST_Y + N * PITCH, top / rows.length, (top + N) / rows.length);
+        // DTK, DIS (CUM with View > CUM) and ALT 14 white, left edges 170, 250 and 320 from the content's left; Wide adds FUEL
+        // over REM, ETE, ETA and BRG right-aligned.
+        const hr = (x, s1, y = 140) => t(x, y, s1, 14, "#ffffff", "end");
+        const heads = t(CL + 170, 140, "DTK", 14) + t(CL + 250, 140, view.cum ? "CUM" : "DIS", 14) + t(CL + 320, 140, "ALT", 14) +
+            (wide ? hr(CL + 534, "FUEL", 125) + hr(CL + 534, "REM") + hr(CL + 634, "ETE") + hr(CL + 754, "ETA") + hr(CL + 829, "BRG") : "");
+        const planBottom = LIST_Y + N * PITCH + 8;
+        const plan = groupBox({ x: bx, y: 73, w: bw, h: planBottom - 73, title: "Active Flight Plan", body: t(CL + 42, 108, esc(planName(v.points)), 20, CYAN) + heads + `<path d="M${bx} 150H${bx + bw}" stroke="${EDGE_GRAY}" stroke-width="2"/>` + list });
         // Active VNV Profile: the active waypoint and its altitude; no vertical navigation here, so the rest stays dashed.
-        const act = multi ? v.points[a] : undefined, lab = (x, y, s1) => t(x, y, s1, 16, TITLE_GRAY), vy = 496;
-        const vnv = groupBox({ x: bx, y: vy, w: bw, h: 100, title: "Active VNV Profile", body: lab(CL, vy + 28, "WPT") + t(CL + 190, vy + 28, act ? esc(act.id) : blank(6), 16, VAL_WHITE, "end") + valUnit(CL + 290, vy + 28, act?.alt ? esc(act.alt) : blank(5), 16, "FT", 11, VAL_WHITE) +
-                lab(CL + 296, vy + 28, "TOD") + t(CL + 340, vy + 28, "_ _:_ _", 16, VAL_WHITE) +
-                lab(CL, vy + 58, "VS TGT") + valUnit(CL + 200, vy + 58, blank(5), 16, "FPM", 11, CYAN) + lab(CL + 210, vy + 58, "FPA") + t(CL + 314, vy + 58, `${blank(4)}°`, 16, VAL_WHITE) +
-                lab(CL, vy + 88, "VS REQ") + valUnit(CL + 200, vy + 88, blank(5), 16, "FPM", 11, VAL_WHITE) + lab(CL + 210, vy + 88, "V DEV") + valUnit(CL + 314, vy + 88, blank(5), 16, "FT", 11, VAL_WHITE, "start") });
-        return (wide ? panel(AREA.x) : pageMap(c, page, FPL_MAP) + panel(590)) + plan + vnv + groupBox({ x: bx, y: 614, w: bw, h: 79, title: "Selected Waypoint Weather" }) +
-            t(bx + bw / 2, 725, 'Press the "FPL" key to view the previous page', 18, NEAR_WHITE, "middle");
+        // It and Selected Waypoint Weather sit in the right column under the plan box in both views.
+        const act = multi ? v.points[a] : undefined, lab = (x, y, s1) => t(x, y, s1, 16, TITLE_GRAY), vy = planBottom + 16;
+        const VX = 594, VW = 1019 - VX, VL = VX + 7;
+        const vnv = groupBox({ x: VX, y: vy, w: VW, h: 100, title: "Active VNV Profile", body: lab(VL, vy + 28, "WPT") + t(VL + 190, vy + 28, act ? esc(act.id) : blank(6), 16, VAL_WHITE, "end") + valUnit(VL + 200, vy + 28, act?.alt ? esc(act.alt) : blank(5), 16, "FT", 11, VAL_WHITE, "start") +
+                lab(VL + 290, vy + 28, "TOD") + t(VL + 334, vy + 28, gaps("__:__"), 16, VAL_WHITE) +
+                lab(VL, vy + 58, "VS TGT") + valUnit(VL + 200, vy + 58, blank(5), 16, "FPM", 11, CYAN) + lab(VL + 210, vy + 58, "FPA") + t(VL + 314, vy + 58, `${blank(4)}°`, 16, VAL_WHITE) +
+                lab(VL, vy + 88, "VS REQ") + valUnit(VL + 200, vy + 88, blank(5), 16, "FPM", 11, VAL_WHITE) + lab(VL + 210, vy + 88, "V DEV") + valUnit(VL + 314, vy + 88, blank(5), 16, "FT", 11, VAL_WHITE, "start") });
+        // Wide: panel gray across the top down to the map, and down the right column.
+        const under = wide ? pageMap(c, page, WIDE_MAP) + `<path d="M${AREA.x} ${AREA.y}H${W}V${AREA.y + AREA.h}H590V${WIDE_TOP}H${AREA.x}Z" fill="${PANEL_GRAY}"/>` : pageMap(c, page, FPL_MAP) + panel(590);
+        return under + plan + vnv + groupBox({ x: VX, y: vy + 118, w: VW, h: 79, title: "Selected Waypoint Weather" }) +
+            t(VX + VW / 2, 725, 'Press the "FPL" key to view the previous page', 18, NEAR_WHITE, "middle");
     },
     // PROC - Approach, Arrival or Departure Loading (PDF 252, 255, 264): the procedure previewed on the map, the airport,
     // the procedure, its transition and runway (and an approach's minimums), the sequence with DTK and distance, and Load?
@@ -142,13 +203,13 @@ export const FPL_PAGES = {
         let out = boxMap(c, "proc-map", MAP_PARTIAL, apt, l.points) + panel(725);
         const pt = apt && s.points.find((q) => q.id === apt.id && q.type === "APT");
         const aptId = esc(spaced(l.apt));
-        out += pbox(77, 102, "Airport", (l.aptCur ? hiText(L, 106, aptId, 20) : t(L, 106, aptId, 20, CYAN)) +
+        out += pbox(77, 102, "Airport", (l.aptCur ? hi(L, 106, aptId, 20) : t(L, 106, aptId, 20, CYAN)) +
             (pt ? symbol(pt, PX + 124, 99) : "") + t(PX + 150, 106, esc(apt?.use ?? ""), 18, NEAR_WHITE) +
             t(L, 136, esc(fit(apt?.name ?? "", 20, PW - 20)), 20, CYAN) + t(L, 165, esc(apt?.city ?? ""), 20, CYAN));
         const value = (y, title, rows, at = -1) => {
             const r = rows.find((x) => x.cur) ?? rows.find((x) => x.sel) ?? rows[at] ?? rows[0];
             const label = esc(spaced(r?.label ?? "____"));
-            return pbox(y, 43, title, r?.cur ? hiText(L, y + 28, label, 20) : t(L, y + 28, label, 20, dim(!r?.dim)));
+            return pbox(y, 43, title, r?.cur ? hi(L, y + 28, label, 20) : t(L, y + 28, label, 20, dim(!r?.dim)));
         };
         const name = { APR: "Approach", SID: "Departure", STAR: "Arrival" }[l.kind];
         const fields = [[name, l.approaches, p.flow.apr]];
@@ -163,15 +224,15 @@ export const FPL_PAGES = {
             (out += value(y, title, rows, at)), (y += 61);
         if (l.kind === "APR") {
             const m = { ...l.min, alt: spaced(l.min.alt) };
-            out += pbox(y, 43, "Minimums", (m.cur ? hiText(L, y + 28, m.mode, 20) : t(L, y + 28, m.mode, 20, CYAN)) +
-                (m.altCur ? hiText(PX + PW - 12, y + 28, m.alt, 20, "end") : t(PX + PW - 12, y + 28, m.alt, 20, m.mode === "OFF" ? DIS_GRAY : CYAN, "end")));
+            out += pbox(y, 43, "Minimums", (m.cur ? hi(L, y + 28, m.mode, 20) : t(L, y + 28, m.mode, 20, CYAN)) +
+                (m.altCur ? hi(PX + PW - 12, y + 28, m.alt, 20, "end") : t(PX + PW - 12, y + 28, m.alt, 20, m.mode === "OFF" ? DIS_GRAY : CYAN, "end")));
             y += 61;
         }
         // The sequence, each leg's DTK (magnetic) and distance from the fix before it.
         const h = 672 - y, fitN = Math.floor((h - 12) / 29);
         let seq = l.sequence.slice(0, fitN).map((r, i) => {
             const by = y + 27 + i * 29, prev = l.points[i - 1], q = l.points[i], bd = prev && q && bearingDistance(prev.lat, prev.lon, q.lat, q.lon);
-            return t(L, by, esc(r.label), 20, CYAN) + (r.role ? t(L + textW(r.label, 20) + 8, by, esc(r.role.toLowerCase()), 16, NEAR_WHITE) : "") +
+            return t(L, by, esc(r.label), 20, CYAN) + (r.role ? t(L + fontW(r.label, 20) + 8, by, esc(r.role.toLowerCase()), 16, NEAR_WHITE) : "") +
                 (bd ? t(PX + 196, by, deg3(bd.brg - s.magVar), 19, NEAR_WHITE, "end") + valUnit(PX + PW - 14, by, bd.dist.toFixed(1), 19, "NM", 13, NEAR_WHITE) : "");
         }).join("");
         if (l.sequence.length > fitN)
@@ -221,37 +282,51 @@ export const FPL_WINDOWS = {
         let id;
         if (e.editing) {
             const ch = e.value[e.cursor] ?? "_", before = e.value.slice(0, e.cursor), after = e.value.slice(e.cursor + 1);
-            id = t(L, 127, esc(before), 20, CYAN) + hiText(L + textW(before, 20), 127, esc(ch), 20) + t(L + textW(before + ch, 20) + 2, 127, esc(after), 20, CYAN);
+            id = t(L, 142, esc(before), 20, CYAN) + hi(L + fontW(before, 20), 142, esc(ch), 20) + t(L + fontW(before + ch, 20) + 2, 142, esc(gaps(after)), 20, CYAN);
         }
         else {
             const s1 = esc(p?.id ?? blank(5));
-            id = v.crsr && !v.sub.open ? hiText(L, 127, s1, 20) : t(L, 127, s1, 20, CYAN);
+            id = v.crsr && !v.sub.open ? hi(L, 142, s1, 20) : t(L, 142, s1, 20, CYAN);
         }
-        let body = groupBox({ x: X, y: 96, w: BW, h: 88, title: "Ident, Facility, City", body: id + (p ? symbol(p, R - 24, 120) : "") +
-                t(L, 154, esc(fit(p ? v.airport?.name ?? p.name ?? p.id : "", 20, BW - 16)), 20, CYAN) + t(L, 179, esc(p ? v.airport?.city ?? p.city ?? "" : ""), 20, CYAN) });
-        const m = { x: X + 4, y: 214, w: BW - 8, h: 294, cx: X + BW / 2, cy: 361, px: 147 };
-        body += groupBox({ x: X, y: 207, w: BW, h: 308, title: "Map" }) + (p ? boxMap(c, "wpt-entry-map", m, p) : "");
+        // Under the window's title as Direct To's boxes are: the first group box 55 below the window's top.
+        let body = groupBox({ x: X, y: 111, w: BW, h: 88, title: "Ident, Facility, City", body: id + (p ? symbol(p, R - 24, 135) : "") +
+                t(L, 169, esc(fit(p ? v.airport?.name ?? p.name ?? p.id : "", 20, BW - 16)), 20, CYAN) + t(L, 194, esc(p ? v.airport?.city ?? p.city ?? "" : ""), 20, CYAN) });
+        const m = { x: X + 4, y: 229, w: BW - 8, h: 294, cx: X + BW / 2, cy: 376, px: 147 };
+        body += groupBox({ x: X, y: 222, w: BW, h: 308, title: "Map" }) + (p ? boxMap(c, "wpt-entry-map", m, p) : "");
         const bd = v.leg;
-        body += groupBox({ x: X, y: 535, w: BW, h: 81, title: "Location", body: t(L, 568, "BRG", 14, LGRAY) + t(X + 44, 568, bd ? deg3(bd.brg - s.magVar) : `${blank(3)}°`, 20, NEAR_WHITE) +
-                t(L, 598, "DIS", 14, LGRAY) + valUnit(X + 44, 598, bd ? bd.dist.toFixed(1) : blank(3), 20, "NM", 14, NEAR_WHITE, "start") +
-                t(R, 572, p ? latLon(p.lat, "N", "S") : "", 18, NEAR_WHITE, "end") + t(R, 600, p ? latLon(p.lon, "E", "W") : "", 18, NEAR_WHITE, "end") });
-        body += t(X + BW / 2, 646, 'Press "ENT" to accept', 18, NEAR_WHITE, "middle");
+        body += groupBox({ x: X, y: 550, w: BW, h: 81, title: "Location", body: t(L, 583, "BRG", 14, LGRAY) + t(X + 44, 583, bd ? deg3(bd.brg - s.magVar) : `${blank(3)}°`, 20, NEAR_WHITE) +
+                t(L, 613, "DIS", 14, LGRAY) + valUnit(X + 44, 613, bd ? bd.dist.toFixed(1) : blank(3), 20, "NM", 14, NEAR_WHITE, "start") +
+                t(R, 587, p ? latLon(p.lat, "N", "S") : "", 18, NEAR_WHITE, "end") + t(R, 615, p ? latLon(p.lon, "E", "W") : "", 18, NEAR_WHITE, "end") });
+        body += t(X + BW / 2, 661, 'Press "ENT" to accept', 18, NEAR_WHITE, "middle");
         if (v.sub.open)
-            body += submenuBox(X, 230, BW, v.sub);
-        return mfdWindow({ title: "Waypoint Information", x: 730, y: 59, w: 290, h: 614, body });
+            body += submenuBox(L + 8, 156, v.sub);
+        return mfdWindow({ title: "Waypoint Information", x: 730, y: 56, w: 290, h: 632, body });
     },
     // The flight plan's tool window (Closest Point of FPL, Parallel Track, ATK offset, holds) and its questions (Activate
     // Leg, Remove?): the model's rows, the title on top, labels left and values right, the row under the cursor cyan.
-    FplTool(_c, page) {
+    // The Delete Flight Plan question (and Invert and Remove) is the message window, OK or CANCEL; Create ATK Offset
+    // Waypoint is its own small window under the flight plan row under the cursor.
+    FplTool(c, page) {
         const rows = page.view().rows, x = 730, w = 290, L = x + 18, R = x + w - 18;
+        if (rows[0]?.title && !rows[0].label) {
+            const lines = rows.slice(1, -2).map((r) => r.label), del = lines.join(" ") === MENU_QUESTIONS["Delete Flight Plan"].join(" ");
+            return messageWindow(lines, del ? "OK" : rows.at(-2).label, del ? "CANCEL" : rows.at(-1).label, !!rows.at(-2).cur);
+        }
+        if (rows[0]?.label === "ALONG TRACK OFFSET") {
+            const v = c.page("ActiveFlightPlanNarrow").view(), wide = fplView(c).wide, n = wide ? WIDE_ROWS : FPL_ROWS, lay = listLayout(v, n), r = lay.rowOf(v.sel ?? -1);
+            const on = v.sel !== null && r >= lay.top && r < lay.top + n;
+            const [ax, ay] = on ? [Math.min(W - 242, (wide ? AREA.x + 5 : 594) + 7), Math.min(H - 70 - 102, lay.rowY(r) + 8 + 6)] : [(W - 242) / 2, (H - 102) / 2];
+            return atkWindow(ax, ay, rows[1]?.value ?? "", (rows[2]?.value ?? "").replace(/NM$/, ""));
+        }
         const title = rows[0]?.title ? rows[0].label : "";
         const list = rows.filter((r) => !r.title);
-        const body = groupBox({ x: x + 8, y: 96, w: w - 16, h: 20 + list.length * 28, body: list.map((r, i) => {
-                const y = 124 + i * 28, onLabel = !!r.cur && r.value === undefined;
-                return (onLabel ? hiText(L, y, esc(r.label), 18) : t(L, y, esc(r.label), 18, r.dim ? DIS_GRAY : NEAR_WHITE)) +
-                    (r.value === undefined ? "" : r.cur ? hiText(R, y, esc(r.value), 18, "end") : t(R, y, esc(r.value), 18, r.dim ? DIS_GRAY : CYAN, "end"));
+        // The window from y 56 like the others, its box 10 under the title, the prompt under the box.
+        const body = groupBox({ x: x + 8, y: 101, w: w - 16, h: 20 + list.length * 28, body: list.map((r, i) => {
+                const y = 129 + i * 28, onLabel = !!r.cur && r.value === undefined;
+                return (onLabel ? hi(L, y, esc(r.label), 18) : t(L, y, esc(r.label), 18, r.dim ? DIS_GRAY : NEAR_WHITE)) +
+                    (r.value === undefined ? "" : r.cur ? hi(R, y, esc(r.value), 18, "end") : t(R, y, esc(r.value), 18, r.dim ? DIS_GRAY : CYAN, "end"));
             }).join("") });
-        const y = 96 + 20 + list.length * 28 + 34;
-        return mfdWindow({ title: esc(title), x, y: 59, w, h: y - 59 + 50, body: body + t(x + w / 2, y, "Press the FMS CRSR knob to cancel", 16, NEAR_WHITE, "middle") });
+        const y = 101 + 20 + list.length * 28 + 34;
+        return mfdWindow({ title: esc(title), x, y: 56, w, h: y - 56 + 28, body: body + t(x + w / 2, y, "Press the FMS CRSR knob to cancel", 16, NEAR_WHITE, "middle") });
     },
 };

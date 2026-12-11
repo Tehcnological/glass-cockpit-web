@@ -32,8 +32,12 @@ export declare const vline: (x: number, y1: number, y2: number, w?: number) => s
 export declare const valUnit: (x: N, y: N, v: N, vs: N, u: N, us: N, fill?: string, anchor?: string, cls?: string) => string;
 /** Zero-padded three-digit heading or course with a degree sign (360 for north). */
 export declare const deg3: (a: number) => string;
+/** Blank placeholders: each run of underscores spaced out, so "_____" reads as five blanks, not one line. */
+export declare const blanks: (s: N) => string;
 /** Rough text width for Saira Semi Condensed. shortcut: no font metrics; widen boxes by hand where a label clips. */
 export declare const textW: (s: N, size: number) => number;
+/** Measured text width in Saira Semi Condensed (tags and entities stripped), for boxes that fit their text closely. */
+export declare const fontW: (s: N, size: number) => number;
 /** One softkey as drawn: a label, an optional cyan value at its right, a state and an optional pill. */
 export interface SoftkeyDraw {
     label: string;

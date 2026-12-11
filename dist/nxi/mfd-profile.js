@@ -5,9 +5,16 @@ import { engineBack } from "../eis.js";
 import { DCLTR } from "../map.js";
 import { BLANK as blank, dimKey, key as k } from "../ui-model.js";
 import { CLASSIC_MFD } from "../profiles/classic.js";
+import { panMove } from "../pan.js";
 import { nxiEngineKeys } from "./profile.js";
 const on = (label, act, lit) => ({ ...k(label, act, lit), pill: true });
 const val = (label, value, act) => ({ ...k(label, act), value });
+/** Shows or hides the VSD; the map it shrinks or grows keeps the pan pointer inside it. */
+const showVsd = (c, show) => {
+    c.ui.layers.PROFILE = show;
+    if (c.ui.pan)
+        c.ui.pan = panMove(c.ui.pan, 0, 0, c.panView());
+};
 /** The page titles as the NXi shows them, "Group – Page" with an en dash; the NRST group's keep a hyphen. */
 export const NXI_TITLES = {
     NavigationMap: "Map – Navigation Map", ChartsVFR: "Map – IFR/VFR Charts", TrafficMap: "Map – Traffic Map", WeatherDataLink: "Map – Weather Data Link", TAWSB: "Map – TAWS-B",
@@ -62,13 +69,20 @@ export const NXI_MFD = {
     ],
     menus: {
         engine, lean: engine, system: engine, galrem: engine,
-        // Map Opt (Table 1-5): Traffic, Inset, Terrain, NEXRAD, Airways, Profile; no data for the dim ones.
+        // Map Opt (Table 1-5): Traffic, Inset, Terrain, NEXRAD, Airways; no data for the dim ones.
         map(c) {
             const u = c.ui;
             const airways = ["Off", "All", "LO", "HI"];
-            return [on("Traffic", () => (u.layers.TRAFFIC = !u.layers.TRAFFIC), !!u.layers.TRAFFIC), dimKey("Inset"), dimKey("Terrain"), dimKey("NEXRAD"),
-                val("Airways", airways[u.airways], () => (u.airways = (u.airways + 1) % 4)), on("Profile", () => (u.layers.PROFILE = !u.layers.PROFILE), !!u.layers.PROFILE),
+            return [on("Traffic", () => (u.layers.TRAFFIC = !u.layers.TRAFFIC), !!u.layers.TRAFFIC), k("Inset", () => (u.menu = "inset")), dimKey("Terrain"), dimKey("NEXRAD"),
+                val("Airways", airways[u.airways], () => (u.airways = (u.airways + 1) % 4)), blank,
                 dimKey("METAR"), dimKey("DL LTNG"), blank, blank, k("Back", () => (u.menu = "top")), blank];
+        },
+        // Map Opt > Inset (PDF 44): Off hides the VSD, VSD shows it, each lit while it holds; the mode key reads the VSD's mode.
+        // shortcut: Track mode only (no flight plan vertical profile here), so the mode key is dim.
+        inset(c) {
+            const u = c.ui;
+            return [on("Off", () => showVsd(c, false), !u.layers.PROFILE), blank, on("VSD", () => showVsd(c, true), !!u.layers.PROFILE), blank,
+                dimKey("VSD TRK"), blank, blank, blank, blank, blank, k("Back", () => (u.menu = "map")), blank];
         },
     },
     keys: (c) => top(c),
@@ -107,7 +121,7 @@ export const NXI_MFD = {
         // cursor. Keys for what is not modeled (user waypoints, VNV, along-track offsets, charts) are subdued.
         ActiveFlightPlanNarrow(p, c) {
             const v = fplView(c);
-            // Wide has no map: pan mode ends and the joystick cannot start it; its ETA and fuel columns follow the clock.
+            // Wide's map, under the plan, does not pan: pan mode ends and the joystick cannot start it; its ETA and fuel columns follow the clock.
             const wide = (w) => () => { v.wide = w; p.pans = !w; p.live = w; if (w)
                 c.ui.pan = null; };
             if (v.menu)
@@ -135,6 +149,10 @@ export const NXI_MFD = {
             return top(c, { 5: sel("DP", "SID"), 6: sel("STAR", "STAR"), 7: sel("APR", "APR"), 10: k("Go Back", () => c.close()) });
         },
     },
-    // The page menus' options read the same on the NXi (Pilot's Guide); the behavior behind them is shared.
-    pageMenus: CLASSIC_MFD.pageMenus,
+    // The page menus' options read the same on the NXi (Pilot's Guide), but for the navigation map's Show or Hide VSD; the
+    // behavior behind them is shared.
+    pageMenus: {
+        ...CLASSIC_MFD.pageMenus,
+        NavigationMap: (p, c) => CLASSIC_MFD.pageMenus.NavigationMap(p, c).map((o) => (o.label.endsWith("Profile View") ? { ...o, label: c.ui.layers.PROFILE ? "Hide VSD" : "Show VSD", act: () => showVsd(c, !c.ui.layers.PROFILE) } : o)),
+    },
 };

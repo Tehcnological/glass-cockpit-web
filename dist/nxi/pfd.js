@@ -15,7 +15,7 @@ import { drawPfd } from "./pfd-draw.js";
 import { drawNxiMap } from "./map-draw.js";
 import { eisStrip, engineDraw } from "./mfd-draw.js";
 import { NXI, PARENTS, nxiUi } from "./profile.js";
-import { DEFS, SCREEN_STYLE, syncFlash, FLASH, mapBox, northArrow, groupBox, CYAN, GREEN, YELLOW, MAG, LGRAY, NEAR_WHITE, DIS_GRAY, t, valUnit, hiText, button, popDivider, scrollBar, mapAirport, deg3, } from "./kit.js";
+import { DEFS, SCREEN_STYLE, syncFlash, FLASH, mapBox, northArrow, groupBox, CYAN, GREEN, YELLOW, MAG, LGRAY, NEAR_WHITE, DIS_GRAY, t, valUnit, hiText, button, blanks, popDivider, scrollBar, mapAirport, deg3, textW, } from "./kit.js";
 let units = 0;
 const VSPEED_TAGS = [["Vr", "R"], ["Vx", "X"], ["Vglide", "G"], ["Vy", "Y"]];
 const AFCS_INK = { white: NEAR_WHITE, green: GREEN, yellow: YELLOW, red: "#ff0000" };
@@ -214,9 +214,9 @@ export class NxiPfd {
         const body = t(753, 540, esc(f.name), 20, CYAN) + t(881, 540, "DTK", 14) + t(961, 540, "DIS", 14) + popDivider(X + 4, R - 4, 548) +
             f.rows.slice(top, top + 5).map((r, i) => {
                 const y = 573 + i * 29, act = top + i === f.active, ink = act ? MAG : CYAN, flown = top + i < f.active, val = act ? MAG : flown ? LGRAY : NEAR_WHITE;
-                return t(736, y, esc(r.ID), 20, ink) + t(931, y, r.DTK || "", 20, val, "end") + t(1011, y, (r.DIS || "").toUpperCase(), 20, val, "end") +
+                return t(736, y, esc(r.ID), 20, ink) + t(931, y, blanks(r.DTK || ""), 20, val, "end") + t(1011, y, blanks((r.DIS || "").toUpperCase()), 20, val, "end") +
                     (act ? `<path d="M733 ${y - 7}l-9 -6v12Z" fill="${MAG}"/>` : "");
-            }).join("") + (f.rows.length > 5 ? scrollBar(1013, 552, 704, top / f.rows.length, Math.min(1, (top + 5) / f.rows.length)) : "");
+            }).join("") + (f.rows.length > 5 ? scrollBar(1014, 552, 704, top / f.rows.length, Math.min(1, (top + 5) / f.rows.length)) : "");
         return { title: "Flight Plan", body };
     }
     // The open window as an NXi popup in the lower right.
@@ -268,7 +268,7 @@ export class NxiPfd {
                 const swapArrow = `<path d="M861 537H886M861 537l5 -4M861 537l5 4M886 537l-5 -4M886 537l-5 4" fill="none" stroke="${CYAN}" stroke-width="2"/>`;
                 return { title: "ADF/DME TUNING", body: lab(716, 543, "ADF") +
                         (adf ? t(796, 543, khz(adf.active), 20, GREEN) + swapArrow + (w.field === "adf" ? hiText(896, 543, khz(adf.standby), 16) : t(896, 543, khz(adf.standby), 16, NEAR_WHITE))
-                            : t(796, 543, "___._", 20, DIS_GRAY)) +
+                            : t(796, 543, blanks("___._"), 20, DIS_GRAY)) +
                         lab(826, 567, "MODE", "end") + t(916, 567, "ADF", 18, CYAN, "end") + lab(951, 567, "VOL", "end") + t(991, 567, "100%", 16, CYAN, "end") +
                         popDivider(X + 4, R - 4, 578) + lab(716, 603, "DME") + lab(796, 603, "MODE") +
                         (w.field === "dme" ? hiText(851, 603, w.source, 18) : t(851, 603, w.source, 18, CYAN)) + popDivider(X + 4, R - 4, 615) };
@@ -280,13 +280,15 @@ export class NxiPfd {
                         t(L + 14, 680, "MFD Display", 18, CYAN) + t(885, 680, "Auto", 20, CYAN, "middle") };
             case "DTO": {
                 const id = w.id ?? "_____";
-                const body = (w.act ? t(L, 540, esc(id), 18, CYAN) : hiText(L, 540, esc(id), 18)) + t(797, 540, esc(w.city), 18, CYAN) +
+                const body = (w.act ? t(L, 540, blanks(esc(id)), 18, CYAN) : hiText(L, 540, blanks(esc(id)), 18)) + t(797, 540, esc(w.city), 18, CYAN) +
                     t(L, 563, esc(w.name), 18, CYAN) + popDivider(X + 4, R - 4, 575) +
-                    t(L, 598, "ALT", 14, LGRAY) + t(L + 34, 598, "_ _ _ _ _FT", 14, CYAN) + t(902, 598, "Offset", 14, LGRAY) + t(948, 598, "+0NM", 14, CYAN) +
+                    // ALT and Offset in columns 185 and 115 wide, each value 4 after its label; MSL after an airport's altitude.
+                    t(L, 598, "ALT", 14, LGRAY) + t(L + 28, 598, `${blanks("_____")}FT`, 14, CYAN) + (s.airports.some((a) => a.id === w.id) ? t(L + 28 + textW("_____FT", 14) + 9, 598, "MSL", 14, CYAN) : "") +
+                    t(L + 185, 598, "Offset", 14, LGRAY) + t(L + 230, 598, "+0NM", 14, CYAN) +
                     popDivider(X + 4, R - 4, 610) +
-                    t(L, 633, "BRG", 13.5, "#b7b7b7") + t(758, 633, w.crs === null ? "___°" : deg3(w.crs), 18, NEAR_WHITE) + t(880, 633, "DIS", 13.5, "#b7b7b7") +
-                    valUnit(1005, 633, w.dis === null ? "__._" : w.dis.toFixed(1), 18, "NM", 13, NEAR_WHITE) +
-                    t(L, 657, "CRS", 13.5, "#b7b7b7") + t(758, 657, w.crs === null ? "___°" : deg3(w.crs), 18, CYAN) +
+                    t(L, 633, "BRG", 13.5, "#b7b7b7") + t(758, 633, w.crs === null ? blanks("___°") : deg3(w.crs), 18, NEAR_WHITE) + t(880, 633, "DIS", 13.5, "#b7b7b7") +
+                    valUnit(1005, 633, w.dis === null ? blanks("__._") : w.dis.toFixed(1), 18, "NM", 13, NEAR_WHITE) +
+                    t(L, 657, "CRS", 13.5, "#b7b7b7") + t(758, 657, w.crs === null ? blanks("___°") : deg3(w.crs), 18, CYAN) +
                     button(L, 672, 92, 26, "Activate?", { size: 18, cursor: w.act }) + button(953, 672, 56, 26, "Hold?", { size: 18 });
                 return { title: "Direct To", body };
             }
@@ -301,7 +303,7 @@ export class NxiPfd {
                             t(L, 576, esc(w.question), 16, NEAR_WHITE) + button(760, 640, 70, 26, "Yes", { cursor: w.yes }) + button(890, 640, 70, 26, "No", { cursor: !w.yes }) };
                 {
                     const g = w.grp, row = (y, label, value, on) => t(L, y, label, 14, LGRAY) + (on ? hiText(1005, y, esc(value), 16, "end") : t(1005, y, esc(value), 16, CYAN, "end"));
-                    let y = 540, body = (g === "APT" ? hiText(L, y, esc(w.airport ?? "____"), 18) : t(L, y, esc(w.airport ?? "____"), 18, CYAN)) + t(L + 70, y, esc(w.name ?? ""), 14, NEAR_WHITE);
+                    let y = 540, body = (g === "APT" ? hiText(L, y, blanks(esc(w.airport ?? "____")), 18) : t(L, y, blanks(esc(w.airport ?? "____")), 18, CYAN)) + t(L + 70, y, esc(w.name ?? ""), 14, NEAR_WHITE);
                     const name = { APR: "Approach", SID: "Departure", STAR: "Arrival" }[w.proc];
                     const rows = [[name, w.procedure ?? "None", g === "APR" && w.any]];
                     const trans = ["Transition", w.trans, g === "TRANS"], rwy = ["Runway", w.rwy, g === "RWY"];

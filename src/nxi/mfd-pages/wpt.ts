@@ -9,10 +9,10 @@ import type { MapPoint } from "../../map.js";
 import { bearingDistance, latLon } from "../../nav.js";
 import { mod } from "../../page.js";
 import { firstRow } from "../../ui-model.js";
-import { CYAN, NEAR_WHITE, LGRAY, LINE_GRAY, t, arrowSel, scrollBar, deg3, valUnit, textW } from "../kit.js";
+import { CYAN, NEAR_WHITE, LGRAY, LINE_GRAY, t, arrowSel, scrollBar, deg3, valUnit, fontW } from "../kit.js";
 import { symbol } from "../map-draw.js";
 import { MAP_PARTIAL, pageMap } from "./map.js";
-import { PX, PW, R, pbox, curText, fit, nm, freqPill, aptPoint, runwaysBox, freqsBox, wptEntry, esc, type PageDraw } from "./page.js";
+import { PX, PW, R, pbox, curText, fit, nm, freqPill, aptPoint, runwaysBox, freqsBox, wptEntry, esc, panel, type PageDraw } from "./page.js";
 
 const L = PX + 8;
 const magVar = (v: number | undefined) => (v == null ? "" : v < 0 ? `${Math.round(-v)}°W` : `${Math.round(v)}°E`);
@@ -31,7 +31,7 @@ const navInfo: PageDraw = (c, page) => {
   const v = (page as NavInfoPage).view(), p = v.point;
   const id = v.entry.editing ? v.entry.value : p?.id ?? v.id ?? "_____";
   const head = curText(L, 104, id, 20, v.crsr) + (p ? symbol(p, PX + 124, 97) : "");
-  let out = pageMap(c, page, MAP_PARTIAL);
+  let out = pageMap(c, page, MAP_PARTIAL) + panel(PX - 7);
   if (v.type === "FIX") {
     const r = v.radial;
     out += pbox(77, 47, "Intersection", head) + pbox(148, 101, "Information", rows(148, [p?.region ?? ""]) + latLonRows(148 + 54, p)) +
@@ -89,7 +89,7 @@ function procInfo(c: MfdController, v: Extract<ReturnType<AirportInfoPage["view"
   let m = seq.slice(top, top + n).map((r, i) => {
     const k = top + i, by = 498 + i * 29, prev = pts[k - 1], here = pts[k];
     const leg = prev && here ? bearingDistance(prev.lat, prev.lon, here.lat, here.lon) : null;
-    return curText(L, by, r.label, 20, r.cur) + (r.role ? t(L + textW(r.label, 20) + 8, by, esc(r.role.toLowerCase()), 16, NEAR_WHITE) : "") +
+    return curText(L, by, r.label, 20, r.cur) + (r.role ? t(L + fontW(r.label, 20) + 8, by, esc(r.role.toLowerCase()), 16, NEAR_WHITE) : "") +
       (leg ? t(PX + 170, by, deg3(mod(leg.brg - c.state.magVar, 360)), 19, NEAR_WHITE, "end") + nm(R, by, leg.dist, 19) : "");
   }).join("");
   if (seq.length > n) m += scrollBar(PX + PW - 5, 477, 721, top / seq.length, (top + n) / seq.length);
@@ -99,10 +99,10 @@ function procInfo(c: MfdController, v: Extract<ReturnType<AirportInfoPage["view"
 export const WPT_PAGES: Record<string, PageDraw> = {
   AirportInfo(c, page) {
     const v = (page as AirportInfoPage).view();
-    if (v.info === "INFO") return pageMap(c, page, MAP_PARTIAL) + airportInfo(v as Extract<typeof v, { info: "INFO" }>);
+    if (v.info === "INFO") return pageMap(c, page, MAP_PARTIAL) + panel(PX - 7) + airportInfo(v as Extract<typeof v, { info: "INFO" }>);
     const pv = v as Extract<typeof v, { apr: unknown }>;
     // The map with the procedure previewed: the controller's state with the preview added.
-    return pageMap(c, page, MAP_PARTIAL, { preview: pv.preview }) + procInfo(c, pv);
+    return pageMap(c, page, MAP_PARTIAL, { preview: pv.preview }) + panel(PX - 7) + procInfo(c, pv);
   },
   IntersectionInfo: navInfo,
   NDBInfo: navInfo,
@@ -111,7 +111,7 @@ export const WPT_PAGES: Record<string, PageDraw> = {
   // minutes), the reference waypoints and the user waypoint list with each one's distance from the aircraft.
   UserWPTInfo(c, page) {
     const s = c.state, v = (page as UserWptPage).view(), p = v.point, on = (i: number) => v.crsr && v.at === i;
-    let out = pageMap(c, page, MAP_PARTIAL);
+    let out = pageMap(c, page, MAP_PARTIAL) + panel(PX - 7);
     const id = v.entry.editing ? v.entry.value : p?.id ?? "______";
     out += pbox(77, 47, "User Waypoint", curText(L, 104, id, 20, on(0)) + (p ? symbol(p, PX + 124, 97) : "") +
       t(R, 104, v.renaming ? "RENAME" : esc(v.refused), 16, NEAR_WHITE, "end"));

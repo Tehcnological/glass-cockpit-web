@@ -1,7 +1,7 @@
 // The G1000 NXi PFD drawn from a draw state: attitude, tapes, VSI, HSI (360 or HSI map), strip, top bars, popups and
 // softkeys, as the G1000 NXi Pilot's Guide shows them (190-03296-00, section 2). This package's own art. The draw state is
 // already formatted (strings where the display shows text); nxi/pfd.ts builds it from the PFD's state. DOM-free.
-import { W, CYAN, MAG, GREEN, YELLOW, NEAR_WHITE, RED, t, g, pol, ray, sector, notchL, notchR, valUnit, deg3, softkeyBar, navBar, comBar, statusBar, dataBox, strip, oatBox, xpdrBox, timeBox, pfdPopup, mapAircraft, mapBox, xpdrEntry, failX, flagBox, FLASH, } from "./kit.js";
+import { W, CYAN, MAG, GREEN, YELLOW, NEAR_WHITE, RED, t, g, blanks, pol, ray, sector, notchL, notchR, valUnit, deg3, softkeyBar, navBar, comBar, statusBar, dataBox, strip, oatBox, xpdrBox, timeBox, pfdPopup, mapAircraft, mapBox, xpdrEntry, failX, flagBox, FLASH, } from "./kit.js";
 import { vsiText } from "../vsi.js";
 // CDI ink by source: GPS (FMS on the NXi) magenta, VOR and LOC green.
 const gpsInk = (src) => (src === "GPS" || src === "FMS" ? MAG : GREEN);
@@ -24,8 +24,8 @@ export const selAltRuns = (ft, f) => {
 /** The PFD's screen markup (the caller supplies the <svg> and DEFS). */
 export function drawPfd(s) {
     const F = s.fail ?? {};
-    // Attitude center (460, 278); rose center (461, 571), rim 146. Readouts and the VSI zero sit on y 280.
-    const CX = 460, AY = 278, RX = 461, HY = 571, RIM = 146, READ_Y = 278;
+    // Attitude center (460, 277); rose center (461, 571), rim 146. The readouts sit on y 278, the VSI zero on 280.
+    const CX = 460, AY = 277, RX = 461, HY = 571, RIM = 146, READ_Y = 278;
     const PX_DEG = 8.5, HZ = AY + s.pitch * PX_DEG;
     const IAS = s.ias, ALT = s.alt, VS = s.vs, HDG = s.hdg, CRS = s.cdi.crs, DEV = s.cdi.dev;
     const iasY = (kt) => READ_Y - (kt - IAS) * 5.5, altY = (ft) => READ_Y - (ft - ALT) * 0.56, vsY = (fpm) => 280 - fpm * 0.065;
@@ -58,9 +58,9 @@ export function drawPfd(s) {
             chev += pitchChevron(CX, HZ, PX_DEG, p);
     if (!s.att)
         m += g("pitch-ladder", `<g clip-path="url(#nxi-clip-ladder)">${bank(lad + chev)}</g>`);
-    // Roll scale: a band at radius 192 about a point 9 below the attitude center, ticks 2 wide out from it (14 long, 28 at 30
+    // Roll scale: a band at radius 192 about a point 10 below the attitude center, ticks 2 wide out from it (14 long, 28 at 30
     // and 60), the zero triangle on top; fixed roll pointer and slip/skid.
-    const RCY = AY + 9, RR = 192;
+    const RCY = AY + 10, RR = 192;
     let roll = `M${pol(CX, RCY, RR, -60)}A${RR} ${RR} 0 0 1 ${pol(CX, RCY, RR, 60)}`;
     for (const a of [10, 20, 30, 45, 60])
         for (const sg of [-1, 1])
@@ -84,11 +84,11 @@ export function drawPfd(s) {
         m += g("att-fail", failX(255, 75, 415, 315));
     if (s.att === "align")
         m += g("att-align", `<text x="${CX}" y="${AY - 40}" font-size="25" text-anchor="middle" style="fill:#ffffff;stroke:#000000;stroke-width:3;paint-order:stroke">${s.attMsg ?? "AHRS ALIGN: Keep Wings Level"}</text>`);
-    // Airspeed column: tape from y 113 with its own rounded top; with a reference speed (or MAXSPD) the reference box sits
+    // Airspeed column: tape from y 113 to 471 (the inset map's top) with its own rounded top; with a reference speed (or MAXSPD) the reference box sits
     // on top of it and the two read as one frame.
     const refOn = !!(s.refIas || s.maxspd);
-    const tapeFill = refOn ? "M155 113H240V475H165A10 10 0 0 1 155 465Z" : "M165 113H240V475H165A10 10 0 0 1 155 465V123A10 10 0 0 1 165 113Z";
-    const tapeEdge = refOn ? "M155 113V465A10 10 0 0 0 165 475H240" : "M240 113H165A10 10 0 0 0 155 123V465A10 10 0 0 0 165 475H240";
+    const tapeFill = refOn ? "M155 113H240V471H165A10 10 0 0 1 155 461Z" : "M165 113H240V471H165A10 10 0 0 1 155 461V123A10 10 0 0 1 165 113Z";
+    const tapeEdge = refOn ? "M155 113V461A10 10 0 0 0 165 471H240" : "M240 113H165A10 10 0 0 0 155 123V461A10 10 0 0 0 165 471H240";
     const iasFrame = `<path d="${tapeFill}" fill="url(#nxi-tape)"/><path d="${tapeEdge}" fill="none" stroke="#646464"/>`;
     let ias = iasFrame;
     const band = (k1, k2, fill, half) => `<rect x="${half ? 235 : 230}" y="${iasY(k2)}" width="${half ? 5 : 10}" height="${(k2 - k1) * 5.5}" fill="${fill}"/>`;
@@ -116,23 +116,23 @@ export function drawPfd(s) {
         `<g clip-path="url(#nxi-clip-ias-ones)">${[(ones + 1) % 10, ones, (ones + 9) % 10].map((d, i) => t(215.5, 261 + i * 26, d, 26, "#ffffff", "middle", "dg")).join("")}` +
         `<rect x="205.5" y="248.5" width="20" height="59" fill="url(#nxi-roll)"/></g>`;
     if (F.ias)
-        m += g("ias-fail", iasFrame + failX(155, 113, 85, 362));
+        m += g("ias-fail", iasFrame + failX(155, 113, 85, 330));
     else
         m += g("ias-tape", ias);
     if (s.refIas && !F.ias)
         m += g("ref-bug", `<g clip-path="url(#nxi-clip-ias-tape)"><path d="${notchL(228, iasY(s.refIas) - 10, 12, 20)}" fill="${CYAN}" stroke="#505050"/></g>`);
     if (refOn)
-        m += g("ref-speed", `<path d="M154 113V92A10 10 0 0 1 164 82H241V113" fill="#000000" fill-opacity=".83" stroke="#646464"/>` +
+        m += g("ref-speed", `<path d="M155 113V92A10 10 0 0 1 165 82H240V113" fill="#000000" fill-opacity=".83" stroke="#646464"/>` +
             (s.maxspd ? t(197.5, 104, "MAXSPD", 18, YELLOW, "middle", FLASH) : `<path d="${notchL(161, 89, 8, 16)}" fill="${CYAN}"/>` + valUnit(206, 103, s.refIas, 17, "KT", 12, CYAN, "middle", "dg")));
     // V-speed tags at their speeds, on-tape speeds only.
     const vtag = (y, label) => `<path d="M244 ${y}L250 ${y - 7}V${y + 7}Z" fill="#000000"/><rect x="250" y="${y - 7}" width="10" height="14" fill="#000000"/>` +
         t(250.5, y + 5, label, 13, CYAN, "start", "dg");
     if (!F.ias)
         m += g("vspeeds", s.vspeeds.filter(([, k]) => Math.abs(iasY(k) - READ_Y) <= 165).map(([label, k]) => vtag(iasY(k), label)).join(""));
-    m += g("tas-box", `<path d="M155 445V465A10 10 0 0 0 165 475H240V445" fill="#000000" fill-opacity=".85" stroke="#303030"/>` +
-        (s.tas == null ? "" : t(156, 469, "TAS", 10, "#ffffff", "start", "dg") + valUnit(240, 467, Math.round(s.tas), 17, "KT", 12, "#ffffff", "end", "dg")));
+    m += g("tas-box", `<path d="M155 443V461A10 10 0 0 0 165 471H240V443" fill="#000000" fill-opacity=".85" stroke="#303030"/>` +
+        (s.tas == null ? "" : t(156, 465, "TAS", 10, "#ffffff", "start", "dg") + valUnit(240, 463, Math.round(s.tas), 17, "KT", 12, "#ffffff", "end", "dg")));
     // Altitude column: selected altitude box, tape, baro box.
-    let alt = `<path d="M700 80H800A10 10 0 0 1 810 90V465A10 10 0 0 1 800 475H700" fill="url(#nxi-tape)" stroke="url(#nxi-tape-edge)"/>`;
+    let alt = `<path d="M700 80H800A10 10 0 0 1 810 90V461A10 10 0 0 1 800 471H700" fill="url(#nxi-tape)" stroke="url(#nxi-tape-edge)"/>`;
     let atape = "";
     for (let ft = Math.ceil((ALT - 300) / 20) * 20; ft <= ALT + 300; ft += 20) {
         const y = altY(ft), major = ft % 100 === 0;
@@ -168,7 +168,7 @@ export function drawPfd(s) {
         `<g clip-path="url(#nxi-clip-alt-roll)">${[40, 20, 0, -20, -40].map((d, i) => t(784.5, 235 + i * 26, String((last + d + 100) % 100).padStart(2, "0"), 26, "#ffffff", "middle")).join("")}` +
         `<rect x="770" y="245" width="29" height="66" fill="url(#nxi-roll)"/></g>`;
     if (F.alt)
-        m += g("alt-fail", `<path d="M700 80H800A10 10 0 0 1 810 90V465A10 10 0 0 1 800 475H700" fill="url(#nxi-tape)" stroke="url(#nxi-tape-edge)"/>` + failX(700, 110, 110, 335));
+        m += g("alt-fail", `<path d="M700 80H800A10 10 0 0 1 810 90V461A10 10 0 0 1 800 471H700" fill="url(#nxi-tape)" stroke="url(#nxi-tape-edge)"/>` + failX(700, 110, 110, 335));
     else
         m += g("alt-tape", alt);
     // Altitude alerting (PDF 105): black on cyan within 1000 ft, yellow on a deviation.
@@ -182,8 +182,8 @@ export function drawPfd(s) {
     // VNAV target altitude (PDF 77), magenta beside the selected altitude box.
     if (s.vnavTarget != null)
         m += g("vnav-target", `<rect x="813" y="80" width="60" height="25" rx="3" fill="#000000" stroke="#606060"/>` + t(843, 100, s.vnavTarget, 20, MAG, "middle"));
-    m += g("baro", `<path d="M700 445V475H800A10 10 0 0 0 810 465V445" fill="#000000" stroke="#303030"/>` +
-        (s.baro == null ? "" : valUnit(755, 467, s.baro, 20, s.baroUnit, 14, CYAN, "middle")));
+    m += g("baro", `<path d="M700 441V471H800A10 10 0 0 0 810 461V441" fill="#000000" stroke="#303030"/>` +
+        (s.baro == null ? "" : valUnit(755, 463, s.baro, 20, s.baroUnit, 14, CYAN, "middle")));
     if (s.vdev)
         m += vdevScale(s.vdev);
     // Marker beacon: the letter black on its color, flashing to the color on black (outer 0.8 s, middle 0.35 s, inner 0.25 s).
@@ -325,7 +325,7 @@ export function drawPfd(s) {
     }
     // Bearing info on the strip: distance above, bearing, ident and source below, beside the rose.
     const dist = (x, b, anchor) => b.dis ? valUnit(x, 703, b.dis, 20, "NM", 14, MAG, anchor) : "";
-    const line = (b) => `<tspan font-size="20" style="fill:${MAG}">${b.brg === null ? "___°" : deg3(b.brg)}</tspan><tspan dx="5" font-size="20">${b.ident}</tspan>`;
+    const line = (b) => `<tspan font-size="20" style="fill:${MAG}">${b.brg === null ? blanks("___°") : deg3(b.brg)}</tspan><tspan dx="5" font-size="20">${b.ident}</tspan>`;
     if (s.brg1)
         m += g("brg1-info", dist(352, s.brg1, "end") +
             `<text x="400" y="728" text-anchor="end">${line(s.brg1)}<tspan dx="5" font-size="16" style="fill:${CYAN}">${s.brg1.src}</tspan></text>` +
@@ -334,7 +334,7 @@ export function drawPfd(s) {
         m += g("brg2-info", dist(568, s.brg2, "start") +
             `<path d="M500 723H503M513 721H503V725H513M511 719L515 723L511 727M515 723H519" fill="none" stroke="${CYAN}"/>` +
             `<text x="520" y="728"><tspan font-size="16" style="fill:${CYAN}">${s.brg2.src}</tspan><tspan dx="5" font-size="20">${s.brg2.ident}</tspan>` +
-            `<tspan dx="5" font-size="20" style="fill:${MAG}">${s.brg2.brg === null ? "___°" : deg3(s.brg2.brg)}</tspan></text>`);
+            `<tspan dx="5" font-size="20" style="fill:${MAG}">${s.brg2.brg === null ? blanks("___°") : deg3(s.brg2.brg)}</tspan></text>`);
     if (!s.ua)
         m += F.oat ? g("oat", t(3, 728, "OAT", 16) + failX(36, 709, 64, 24, false)) : s.oatX ? `<g transform="translate(${s.oatX} 0)">${oatBox(s.oat)}</g>` : oatBox(s.oat);
     if (!s.ua)

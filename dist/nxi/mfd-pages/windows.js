@@ -1,8 +1,8 @@
 import { SETUP_GROUPS } from "../../map-setup.js";
 import { mapUp } from "../../map.js";
-import { CYAN, TITLE_GRAY, OFF_GRAY, VAL_WHITE, t, hiText, button, mfdWindow, groupBox, deg3, valUnit, mapBox, northArrow, boxTitle } from "../kit.js";
+import { CYAN, TITLE_GRAY, OFF_GRAY, VAL_WHITE, t, button, mfdWindow, groupBox, deg3, valUnit, mapBox, northArrow, boxTitle, fontW } from "../kit.js";
 import { pageMenu, mapSettings } from "../mfd-draw.js";
-import { esc, submenuBox, wptEntry } from "./page.js";
+import { esc, gaps, hi, submenuBox, wptEntry } from "./page.js";
 import { boxMap } from "./fpl.js";
 const title = (s) => s.split(" ").map((w) => (/^(VOR|NDB|GPS|FPL)$/.test(w) ? w : w[0] + w.slice(1).toLowerCase())).join(" ");
 export const WINDOWS = {
@@ -19,24 +19,28 @@ export const WINDOWS = {
     // on the waypoint; its bearing and distance; the course; Activate? and Hold?.
     DirectTo(c, p) {
         const v = p.view(), s = c.state, X = 700, BW = 310, L = X + 7, R = X + BW - 7;
-        const id = v.entry.editing ? v.entry.value : v.id ?? "_____", pt = v.point ?? undefined;
-        const idm = v.crsr && !v.onActivate ? hiText(L, 139, esc(id), 18) : t(L, 139, esc(id), 18, CYAN);
+        const id = gaps(v.entry.editing ? v.entry.value : v.id ?? "_____"), pt = v.point ?? undefined;
+        // The 60-tall entry centered in its 80-tall box.
+        const idm = v.crsr && !v.onActivate ? hi(L, 142, esc(id), 18, "start", fontW(id, 18)) : t(L, 142, esc(id), 18, CYAN);
         let body = groupBox({ x: X, y: 111, w: BW, h: 80, title: "Ident, Facility, City",
-            body: wptEntry(L, 118, R - L, idm, pt, v.airport?.city ?? pt?.city ?? "", v.airport?.name ?? pt?.name ?? "") });
+            body: wptEntry(L, 121, R - L, idm, pt, v.airport?.city ?? pt?.city ?? "", v.airport?.name ?? pt?.name ?? "") });
         body += groupBox({ x: X, y: 211, w: BW, h: 43, title: "VNV",
-            body: valUnit(L, 240, "_ _ _ _ _", 20, "FT", 12, VAL_WHITE, "start") + valUnit(R - 20, 240, "+0", 20, "NM", 12, VAL_WHITE) });
+            // shortcut: no vertical navigation, so the altitude and offset are not editable; MSL follows an airport's altitude, 4 after it.
+            body: `<text x="${L}" y="240" font-size="20" style="fill:${CYAN}">${gaps("_____")}FT${v.airport ? `<tspan dx="4">MSL</tspan>` : ""}</text>` + t(R - 20, 240, "+0NM", 20, CYAN, "end") });
         const m = { x: X + 10, y: 275, w: 290, h: 250, cx: X + 155, cy: 400, px: 125 };
         body += groupBox({ x: X + 9, y: 274, w: 292, h: 252, title: "Map" }) +
             (pt ? boxMap(c, "dto-map", m, pt, undefined, 10) + mapBox(m.x + 2, m.y + 10, s.orientation, "", 14) + northArrow(m.x + 22, m.y + 50, 40, -mapUp(s)) + boxTitle(X + 9, 274, "Map") : "");
         const lab = (x, s1) => t(x, 575, s1, 15, TITLE_GRAY);
         body += groupBox({ x: X, y: 546, w: BW, h: 43, title: "Location",
-            body: lab(L, "BRG") + t(L + 35, 575, v.crs === null ? "___°" : deg3(v.crs), 20, VAL_WHITE) +
-                lab(L + 118, "DIS") + valUnit(L + 153, 575, v.dist === null ? "__._" : v.dist.toFixed(1), 20, "NM", 14, VAL_WHITE, "start") });
-        body += groupBox({ x: X, y: 609, w: BW / 2, h: 43, title: "Course", body: t(X + BW / 4, 638, v.crs === null ? "___°" : deg3(v.crs), 20, CYAN, "middle") });
-        body += button(X + BW / 3 - 48, 676, 96, 30, "Activate?", { cursor: v.crsr && v.onActivate, size: 20, ink: VAL_WHITE }) +
-            button(X + (2 * BW) / 3 - 34, 676, 68, 30, "Hold?", { size: 20, ink: VAL_WHITE });
+            body: lab(L, "BRG") + t(L + 35, 575, v.crs === null ? gaps("___°") : deg3(v.crs), 20, VAL_WHITE) +
+                lab(L + 118, "DIS") + valUnit(L + 153, 575, v.dist === null ? gaps("__._") : v.dist.toFixed(1), 20, "NM", 14, VAL_WHITE, "start") });
+        body += groupBox({ x: X, y: 609, w: BW / 2, h: 43, title: "Course", body: t(X + BW / 4, 638, v.crs === null ? gaps("___°") : deg3(v.crs), 20, CYAN, "middle") });
+        // Activate? and Hold? spread evenly across the window: equal space before, between and after.
+        const gap = (BW - 96 - 68) / 3;
+        body += button(X + gap, 676, 96, 30, "Activate?", { cursor: v.crsr && v.onActivate, size: 20, ink: VAL_WHITE }) +
+            button(X + 2 * gap + 96, 676, 68, 30, "Hold?", { size: 20, ink: VAL_WHITE });
         if (v.sub.open)
-            body += submenuBox(X, 274, BW, { ...v.sub, items: v.sub.items.map(String) });
+            body += submenuBox(L + 8, 156, { ...v.sub, items: v.sub.items.map(String) });
         return mfdWindow({ title: "Direct To", body });
     },
     // The Procedures window (PDF 252): its options (unusable ones subdued), what is loaded, and how to leave; NOT APPROVED
@@ -50,10 +54,10 @@ export const WINDOWS = {
         const items = ["Activate Vector-to-Final", "Activate Approach", "Activate Missed Approach", "Select Approach", "Select Arrival", "Select Departure"];
         // The flight plan's loaded procedures, from the legs PROC put in it.
         const pts = c.state.route.filter((r) => typeof r !== "string");
-        const loaded = (k) => esc(pts.find((q) => q[k])?.[k] ?? "_ _ _ _-");
+        const loaded = (k) => esc(pts.find((q) => q[k])?.[k] ?? gaps("____-"));
         const lines = ["Approach:", loaded("approach"), "Arrival:", loaded("arrival"), "Departure:", loaded("departure")];
         return mfdWindow({ title: "Procedures", body: groupBox({ x: X, y: 111, w: BW, h: 16 + items.length * 25, title: "Options",
-                body: items.map((s1, i) => i === v.item && v.crsr ? hiText(L, 136 + i * 25, s1, 18) : t(L, 136 + i * 25, s1, 18, v.enabled[i] ? CYAN : OFF_GRAY)).join("") }) +
+                body: items.map((s1, i) => i === v.item && v.crsr ? hi(L, 136 + i * 25, s1, 18) : t(L, 136 + i * 25, s1, 18, v.enabled[i] ? CYAN : OFF_GRAY)).join("") }) +
                 groupBox({ x: X, y: 297, w: BW, h: 16 + lines.length * 31, title: "Loaded", body: lines.map((s1, i) => t(L, 324 + i * 31, s1, 18, "#ffffff")).join("") }) +
                 t(X - 5 + 45 + 112, 700, 'Press the "PROC" key to', 18, VAL_WHITE, "middle") + t(X - 5 + 45 + 112, 721, "view the previous page", 18, VAL_WHITE, "middle") });
     },

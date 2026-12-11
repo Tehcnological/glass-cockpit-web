@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { MfdController } from "../dist/mfd-controller.js";
 import { NXI_MFD } from "../dist/nxi/mfd-profile.js";
 import { AUX_PAGES } from "../dist/nxi/mfd-pages/aux-group.js";
-import { FPL_PAGES, FPL_WINDOWS } from "../dist/nxi/mfd-pages/fpl.js";
+import { FPL_PAGES, FPL_WINDOWS, fuelCell, eteCell, etaCell } from "../dist/nxi/mfd-pages/fpl.js";
 
 // Every element closes, in order (no DOM in node, so a tag stack).
 function balanced(markup) {
@@ -84,7 +84,8 @@ test("the flight plan shows its legs, the active one magenta, and escapes names"
 
 test("the flight plan's View level: Wide adds fuel, time and bearing columns, CUM sums distance; procedures get headers", async () => {
   const { fplView } = await import("../dist/nxi/mfd-profile.js");
-  const appr = [{ id: "FAFIX", type: "FIX", lat: 33.3, lon: -112, approach: "ILS RWY 36" }, { id: "RW36", type: "FIX", lat: 33.39, lon: -112, approach: "ILS RWY 36" }];
+  const appr = [{ id: "FAFIX", type: "FIX", lat: 33.3, lon: -112, approach: "ILS RWY 36" }, { id: "RW36", type: "FIX", lat: 33.39, lon: -112, approach: "ILS RWY 36", alt: "1400" },
+    { id: "MISSD", type: "FIX", lat: 33.45, lon: -112, approach: "ILS RWY 36", role: "MISSED", alt: "6600" }];
   const c = make({ ...DATA, route: [...DATA.route, ...appr] });
   c.set({ engine: { ...c.state.engine, fuelFlow: 9 } });
   const page = c.page("ActiveFlightPlanNarrow"), draw = () => FPL_PAGES.ActiveFlightPlanNarrow(c, page);
@@ -93,6 +94,9 @@ test("the flight plan's View level: Wide adds fuel, time and bearing columns, CU
   assert.ok(balanced(narrow));
   assert.match(narrow, />Approach - ILS RWY 36</);
   assert.doesNotMatch(narrow, />FUEL</);
+  // The origin and runway fix leave ALT empty; the missed approach leg shows its altitude, FT at 75%.
+  assert.match(narrow, /<tspan font-size="20">6600<\/tspan><tspan font-size="15">FT/);
+  assert.doesNotMatch(narrow, />1400</);
   const press = (label) => c.softkeys().find((k) => k.label === label).act();
   press("View");
   press("Wide");
@@ -102,8 +106,10 @@ test("the flight plan's View level: Wide adds fuel, time and bearing columns, CU
   const wide = draw();
   assert.ok(balanced(wide));
   assert.match(wide, />FUEL</);
-  assert.match(wide, />\(CUM\)</);
-  assert.match(wide, /GL<\/tspan>/);
+  assert.match(wide, />CUM</);
+  assert.doesNotMatch(wide, />DIS</);
+  assert.match(wide, />\d+GL\/\d:\d\d</);
+
 });
 
 test("the Engine level's fuel keys: Tabs, DEC Fuel, INC Fuel, RST Fuel", () => {
@@ -143,4 +149,55 @@ test("Wide view: pan mode ends and stays off, the page redraws with the clock; a
   assert.doesNotMatch(FPL_PAGES.ActiveFlightPlanNarrow(c, page), />0:00</);
   press("Narrow");
   assert.ok(!page.live && page.pans);
+});
+
+test("Wide view cells: fuel and endurance, ETE, ETA by the time format", () => {
+  assert.equal(fuelCell(50, 10, 1800), "45GL/4:30");
+  assert.equal(fuelCell(50, 10, null), "50GL/_:__");
+  assert.equal(fuelCell(50, 0, 600), "50GL/_:__");
+  assert.equal(fuelCell(200, 10, 0), "200GL/_:__");
+  assert.equal(fuelCell(5, 10, 3600), "0GL/_:__");
+  assert.equal(eteCell(312), "05:12");
+  assert.equal(eteCell(5700), "01:35");
+  assert.equal(eteCell(null), "__:__");
+  assert.equal(eteCell(100 * 3600), "__:__");
+  const ms = Date.UTC(2026, 0, 1, 14, 43);
+  assert.equal(etaCell(ms, { timeFormat: "UTC", offset: -420 }), "14:43UTC");
+  assert.equal(etaCell(ms, { timeFormat: "LOCAL 24hr", offset: -420 }), "07:43LCL");
+  assert.equal(etaCell(ms, { timeFormat: "LOCAL 12hr", offset: 0 }), "2:43pm");
+  assert.equal(etaCell(null, { timeFormat: "UTC", offset: 0 }), "__:__");
+});
+
+test("the waypoint submenu, the Delete Flight Plan question and the Along Track Offset window", async () => {
+  const { WINDOWS } = await import("../dist/nxi/mfd-pages/windows.js");
+  const c = make(DATA), w = c.windows;
+  c.input({ control: "DTO", value: 1 });
+  w.directTo.fms(true, -1);
+  w.directTo.fms(false, -1);
+  let m = WINDOWS.DirectTo(c, w.directTo);
+  assert.ok(balanced(m));
+  // The list's name under the cursor between green arrows, the plan's waypoints white.
+  assert.match(m, /fill:#000000"[^>]*>Flight Plan</);
+  assert.match(m, /fill="#00dc00"/);
+  assert.match(m, /font-size="20" style="fill:#ffffff"[^>]*>KBBB</);
+  w.directTo.fms(false, 1);
+  w.directTo.fms(false, 1);
+  w.directTo.fms(false, 1);
+  w.directTo.fms(false, 1); // Airway: empty
+  assert.match(WINDOWS.DirectTo(c, w.directTo), />NONE</);
+  // Delete Flight Plan: the message window, OK or CANCEL.
+  const fpl = c.page("ActiveFlightPlanNarrow");
+  fpl.ask({ title: "", lines: ["Delete all waypoints", "in flight plan?"], yes: "YES", no: "NO", patch: () => null });
+  m = FPL_WINDOWS.FplTool(c, w.fplTool);
+  assert.ok(balanced(m));
+  assert.match(m, /fill:#000000"[^>]*>OK</);
+  assert.match(m, />or</);
+  assert.match(m, />CANCEL</);
+  assert.doesNotMatch(m, />YES</);
+  // ATK: the parent waypoint, ATK, the offset under the cursor and NM.
+  m = FPL_WINDOWS.FplTool(c, w.fplTool.open("Create ATK Offset Waypoint", 2));
+  assert.ok(balanced(m));
+  assert.match(m, />Along Track Offset</);
+  assert.match(m, />WPONE</);
+  assert.match(m, /fill:#000000" text-anchor="end">\+1</);
 });
