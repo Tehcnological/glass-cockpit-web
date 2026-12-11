@@ -15,7 +15,11 @@
 <form id="f"></form>
 <div id="yoke">Yoke and panel: <button id="disc">AP DISC</button> <button id="cws">CWS (hold)</button> <button id="ga">GA</button></div>
 <script type="module">
-  import { GlassPfd, GlassMfd } from "./dist/glass-pfd.js";
+  import { GlassPfd as ClassicPfd, GlassMfd as ClassicMfd } from "./dist/glass-pfd.js";
+  import { NxiPfd, NxiMfd } from "./dist/nxi/index.js";
+  // ?skin=nxi: the G1000 NXi displays in place of the classic ones (same options, inputs and state).
+  const nxi = new URLSearchParams(location.search).get("skin") === "nxi";
+  const [GlassPfd, GlassMfd] = nxi ? [NxiPfd, NxiMfd] : [ClassicPfd, ClassicMfd];
   import { DisplayBackup, displayModes } from "./dist/display-backup.js";
   import { Afcs, AFCS_KEYS, toyFly } from "./dist/afcs.js";
   import { RADIOS } from "./dist/surround.js";
@@ -111,7 +115,7 @@
     // The PFD aligns its AHRS on load: no autopilot until it has.
     out = afcs.update({ ...s, cdiSource: "NAV1", cdiValid: true, gpsMode: "ENR", radios: plan.radios ?? RADIOS, failed: { ...failed, attitude: failed.attitude || pfd.aligning } }, performance.now());
     const ps = { ...s, fd: out.fd, afcs: out.display, alerts: [...(f.alert.checked ? ["DEMO - A sample message."] : []), ...scheduled],
-      cdiSource: "NAV1", bearings: { ADF: { id: "", bearing: 200 }, NAV1: { id: "ABC", bearing: 45, distance: 8.2 } }, tas: s.ias + 6, turnRate: s.ias > 0 ? (1091 * Math.tan((s.roll * Math.PI) / 180)) / (s.ias + 6) : 0, lat: 33.42, lon: -112.02, leg: { from: "ABC", to: "WPONE", dis: 4.2, brg: 245 }, engine };
+      cdiSource: "NAV1", bearings: { ADF: { id: "", bearing: 200 }, NAV1: { id: "ABC", bearing: 45, distance: 8.2 } }, tas: s.ias + 6, track: s.heading, groundspeed: s.ias, turnRate: s.ias > 0 ? (1091 * Math.tan((s.roll * Math.PI) / 180)) / (s.ias + 6) : 0, lat: 33.42, lon: -112.02, leg: { from: "ABC", to: "WPONE", dis: 4.2, brg: 245 }, engine };
     dark(pfd, modes.pfd.mode === "off");
     // A unit not shown is not drawn; the next update() draws it when it comes back.
     if (modes.pfd.mode !== "off") pfd.set({ ...ps, reversionary: modes.pfd.mode === "reversionary", failed: { ...failed, ...modes.pfd.failed } });

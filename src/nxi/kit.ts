@@ -1,0 +1,294 @@
+// Drawing pieces for the G1000 NXi skin: colors, gradients, string helpers and the chrome (bars, softkeys, popups,
+// windows, map symbols). Drawn from the Garmin G1000 NXi Pilot's Guide (190-03296-00); this package's own art, not
+// Garmin's. Everything is SVG markup as strings on the 1024 x 768 screen. DOM-free, so the tests can run it.
+
+export const W = 1024, H = 768;
+export const WHITE = "#ffffff", CYAN = "#00ffff", MAG = "#ff00ff", GREEN = "#00ff00", YELLOW = "#ffff00", RED = "#ff0000", DK_YELLOW = "#a09000";
+export const LGRAY = "#b0b0b0", NEAR_WHITE = "#f0f0f0", FRAME_GRAY = "#909090", LINE_GRAY = "#808080", PANEL_GRAY = "#303030", DIS_GRAY = "#404040";
+
+type N = number | string;
+
+/** Every gradient, pattern and clip path the skin references, as one <defs>. */
+export const DEFS = [
+  `<linearGradient id="nxi-sky" x2="0" y2="1"><stop offset="0" stop-color="#0030e0"/><stop offset=".95" stop-color="#0030e0"/><stop offset="1" stop-color="#2050e0"/></linearGradient>`,
+  `<linearGradient id="nxi-bar" x2="0" y2="1"><stop offset="0" stop-color="#000010"/><stop offset="1" stop-color="#202030"/></linearGradient>`,
+  `<linearGradient id="nxi-key" x2="0" y2="1"><stop offset="0" stop-color="#202020"/><stop offset=".6" stop-color="#000000"/></linearGradient>`,
+  `<linearGradient id="nxi-key-edge" x2="0" y2="1"><stop offset="0" stop-color="#404040"/><stop offset=".5" stop-color="#000000"/></linearGradient>`,
+  `<linearGradient id="nxi-key-pressed" x2="0" y2="1"><stop offset="0" stop-color="#305070"/><stop offset=".2" stop-color="#203040"/><stop offset=".4" stop-color="#101030"/></linearGradient>`,
+  `<linearGradient id="nxi-key-warn" x2="0" y2="1"><stop offset=".4" stop-color="#f03020"/><stop offset="1" stop-color="#901010"/></linearGradient>`,
+  `<linearGradient id="nxi-key-caut" x2="0" y2="1"><stop offset=".4" stop-color="#e0f000"/><stop offset="1" stop-color="#809000"/></linearGradient>`,
+  `<linearGradient id="nxi-pill-off"><stop offset="0" stop-color="#202020"/><stop offset=".5" stop-color="#606060"/><stop offset="1" stop-color="#202020"/></linearGradient>`,
+  `<linearGradient id="nxi-pill-on"><stop offset="0" stop-color="#002000"/><stop offset=".5" stop-color="#00ff00"/><stop offset="1" stop-color="#002000"/></linearGradient>`,
+  `<linearGradient id="nxi-pill-dim"><stop offset="0" stop-color="#002000"/><stop offset=".5" stop-color="#003000"/><stop offset="1" stop-color="#002000"/></linearGradient>`,
+  `<linearGradient id="nxi-popup" x2="0" y2="1"><stop offset="0" stop-color="#000000" stop-opacity=".75"/><stop offset="1" stop-color="#000000"/></linearGradient>`,
+  `<linearGradient id="nxi-popup-sub" x2="0" y2="1"><stop offset="0" stop-color="#202020"/><stop offset="1" stop-color="#101010"/></linearGradient>`,
+  `<linearGradient id="nxi-group-glow" x2="0" y2="1"><stop offset="0" stop-color="#90a0b0" stop-opacity=".1"/><stop offset="1" stop-color="#90a0b0" stop-opacity="0"/></linearGradient>`,
+  `<linearGradient id="nxi-strip" x2="0" y2="1"><stop offset="0" stop-color="#202020"/><stop offset="1" stop-color="#000000"/></linearGradient>`,
+  `<linearGradient id="nxi-tape" x2="0" y2="1"><stop offset="0" stop-opacity=".5"/><stop offset=".5" stop-opacity="0"/><stop offset="1" stop-opacity=".5"/></linearGradient>`,
+  `<linearGradient id="nxi-tape-edge" x2="0" y2="1"><stop offset=".3" stop-color="#606060"/><stop offset=".7" stop-color="#303030"/></linearGradient>`,
+  `<linearGradient id="nxi-vsi" x2="0" y2="1"><stop offset="0" stop-opacity=".25"/><stop offset=".37" stop-opacity="0"/><stop offset=".63" stop-opacity="0"/><stop offset="1" stop-opacity=".25"/></linearGradient>`,
+  `<linearGradient id="nxi-vsi-edge" x2="0" y2="1"><stop offset="0" stop-color="#505050"/><stop offset="1" stop-color="#000000"/></linearGradient>`,
+  `<linearGradient id="nxi-digit" x2="0" y2="1"><stop offset="0" stop-color="#000000"/><stop offset=".5" stop-color="#202020"/><stop offset="1" stop-color="#000000"/></linearGradient>`,
+  `<linearGradient id="nxi-roll" x2="0" y2="1"><stop offset=".05"/><stop offset=".2" stop-opacity="0"/><stop offset=".8" stop-opacity="0"/><stop offset=".95"/></linearGradient>`,
+  `<pattern id="nxi-barber" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#ffffff"/><rect width="6" height="12" fill="#ff0000"/></pattern>`,
+  `<clipPath id="nxi-clip-ias-ones"><rect x="206" y="246" width="23" height="68"/></clipPath>`,
+  `<clipPath id="nxi-clip-alt-roll"><rect x="776" y="246" width="28" height="68"/></clipPath>`,
+  `<clipPath id="nxi-clip-ladder"><rect x="280" y="135" width="355" height="250"/></clipPath>`,
+  `<clipPath id="nxi-clip-ias-tape"><rect x="155" y="115" width="85" height="330"/></clipPath>`,
+  `<clipPath id="nxi-clip-alt-tape"><rect x="700" y="115" width="110" height="330"/></clipPath>`,
+].join("");
+
+/** Text element; cls "dg" picks the semi-bold digit face. */
+export const t = (x: N, y: N, s: N, size: N, fill = "#ffffff", anchor = "start", cls = "") =>
+  `<text x="${x}" y="${y}" font-size="${size}" style="fill:${fill}" text-anchor="${anchor}"${cls ? ` class="${cls}"` : ""}>${s}</text>`;
+/** A named group. */
+export const g = (id: string, body: string) => `<g data-nxi="${id}">${body}</g>`;
+/** 4-unit etched groove divider. */
+export const groove = (x1: number, y1: number, x2: number, y2: number) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#080808" stroke-opacity=".7" stroke-width="4"/>`;
+/** Double-headed swap arrow, about 22 x 16, centered on (cx, cy). */
+export const swap = (cx: number, cy: number) => `<path d="M${cx - 11} ${cy}l7 -7v14zM${cx + 11} ${cy}l-7 -7v14z" fill="${CYAN}"/><path d="M${cx - 5} ${cy}H${cx + 5}" stroke="${CYAN}" stroke-width="2"/>`;
+/** 1-unit cyan tuning box, 24 tall. */
+export const tuneBox = (x: number, y: number, w: number) => `<rect x="${x}" y="${y}" width="${w}" height="24" fill="none" stroke="${CYAN}"/>`;
+/** Point at radius r, angle a (degrees clockwise from up) around (cx, cy). */
+export const pol = (cx: number, cy: number, r: number, a: number) => { const q = a * Math.PI / 180; return `${+(cx + r * Math.sin(q)).toFixed(2)} ${+(cy - r * Math.cos(q)).toFixed(2)}`; };
+/** Radial line from r1 to r2 at angle a. */
+export const ray = (cx: number, cy: number, r1: number, r2: number, a: number) => `M${pol(cx, cy, r1, a)}L${pol(cx, cy, r2, a)}`;
+/** Annulus sector r1 < r2, a1 < a2. */
+export const sector = (cx: number, cy: number, r1: number, r2: number, a1: number, a2: number) =>
+  `M${pol(cx, cy, r2, a1)}A${r2} ${r2} 0 0 1 ${pol(cx, cy, r2, a2)}L${pol(cx, cy, r1, a2)}A${r1} ${r1} 0 0 0 ${pol(cx, cy, r1, a1)}Z`;
+/** Block with a notch on the left: mouth 30% to 65% of the height, point 55% of the width in (airspeed reference bug and icon). */
+export const notchL = (x: number, y: number, w: number, h: number) =>
+  `M${x} ${y}H${x + w}V${y + h}H${x}V${y + h * .65}L${+(x + w * .55).toFixed(2)} ${y + h * .475}L${x} ${y + h * .3}Z`;
+/** Block centered on cy with a V notch on the right: nh tall, depth deep, optional flat inner end (altitude and VS bugs). */
+export const notchR = (x: number, cy: number, w: number, h: number, nh: number, depth: number, flat = 0) =>
+  `M${x} ${cy - h / 2}H${x + w}V${cy - nh / 2}L${x + w - depth} ${cy - flat / 2}${flat ? `V${cy + flat / 2}` : ""}L${x + w} ${cy + nh / 2}V${cy + h / 2}H${x}Z`;
+/** Thin vertical divider. */
+export const vline = (x: number, y1: number, y2: number, w = 1) => `<path d="M${x} ${y1}V${y2}" stroke="#808080" stroke-width="${w}"/>`;
+/** Value with a smaller unit suffix in one <text>, e.g. 700FPM. */
+export const valUnit = (x: N, y: N, v: N, vs: N, u: N, us: N, fill = "#ffffff", anchor = "end", cls = "") =>
+  `<text x="${x}" y="${y}" text-anchor="${anchor}"${cls ? ` class="${cls}"` : ""}${fill === "#ffffff" ? "" : ` style="fill:${fill}"`}><tspan font-size="${vs}">${v}</tspan><tspan font-size="${us}">${u}</tspan></text>`;
+/** Zero-padded three-digit heading or course with a degree sign (360 for north). */
+export const deg3 = (a: number) => `${String((Math.round(a) % 360 + 360) % 360 || 360).padStart(3, "0")}°`;
+/** Rough text width for Saira Semi Condensed. shortcut: no font metrics; widen boxes by hand where a label clips. */
+export const textW = (s: N, size: number) => [...String(s).replace(/<[^>]*>/g, "")].reduce((w, c) => w + (/[A-Z0-9]/.test(c) ? 0.56 : c === " " ? 0.25 : 0.47), 0) * size;
+
+/** One softkey as drawn: a label, an optional cyan value at its right, a state and an optional pill. */
+export interface SoftkeyDraw {
+  label: string;
+  value?: string;
+  state?: "lit" | "adv" | "pressed" | "disabled" | "warn" | "caut";
+  pill?: "off" | "on" | "dim";
+}
+/** The softkey bar: twelve tabs at y 733. */
+export const softkeyBar = (keys: SoftkeyDraw[]) => {
+  const FILL: Record<string, string> = { lit: "#a0a0a0", adv: "#a0a0a0", pressed: "url(#nxi-key-pressed)", warn: "url(#nxi-key-warn)", caut: "url(#nxi-key-caut)" };
+  const INK: Record<string, string> = { lit: "#000000", adv: "#000000", caut: "#000000", disabled: "#404040" };
+  const softkey = (k: SoftkeyDraw, i: number) => {
+    const w = W / 12, x = i * w, y = 733, h = 35, r = 5, base = k.pill ? y + 20 : y + 24, ink = (k.state && INK[k.state]) ?? "#ffffff";
+    const d = `M${x} ${y + h}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h}`;
+    return `<path d="${d}" fill="${(k.state && FILL[k.state]) ?? "url(#nxi-key)"}" stroke="url(#nxi-key-edge)"/>` +
+      // A value too wide to sit beside its label goes under it.
+      (k.value && textW(k.label, 17) + textW(k.value, 17) > w - 16 ? t(x + w / 2, y + 15, k.label, 15, ink, "middle") + t(x + w / 2, y + 31, k.value, 15, k.state === "disabled" ? "#106060" : CYAN, "middle")
+        : k.value ? t(x + 6, base, k.label, 17, ink) + t(x + w - 6, base, k.value, 17, k.state === "disabled" ? "#106060" : CYAN, "end")
+        : t(x + w / 2, base, k.label, 17, ink, "middle")) +
+      (k.pill ? `<rect x="${x + w / 2 - 15}" y="${y + 25}" width="30" height="4" rx="2" fill="url(#nxi-pill-${k.pill})"/>` : "");
+  };
+  return g("softkeys", `<rect y="733" width="${W}" height="35" fill="#000000"/>` + keys.map(softkey).join(""));
+};
+/** Twelve softkeys from a short list: a string is a plain key, null a blank key, an object passes through. */
+export const keyRow = (...items: (string | SoftkeyDraw | null | undefined)[]): SoftkeyDraw[] => Array.from({ length: 12 }, (_, i) => {
+  const k = items[i];
+  return k == null ? { label: "" } : typeof k === "string" ? { label: k } : k;
+});
+
+export interface NavBarDraw { stby: string[]; act: string[]; ident?: string[]; cdi?: number; tune?: number; w?: number; /** Radios crossed out. */ failed?: boolean[] }
+/** NAV bar, top left. cdi: the radio (1, 2) driving the CDI shows green; tune: the radio with the tuning box. w: 249 on the PFD, 255 on the MFD. */
+export const navBar = ({ stby, act, ident = ["", ""], cdi = 0, tune = 1, w = 249, failed = [] }: NavBarDraw) =>
+  g("nav-bar",
+    `<path d="M0 0H${w}V45A10 10 0 0 1 ${w - 10} 55H0Z" fill="url(#nxi-bar)"/><path d="M${w} 0V45A10 10 0 0 1 ${w - 10} 55H0" fill="none" stroke="#808080"/>` +
+    ["N", "A", "V"].map((c, i) => t(9, 18 + i * 17, c, 18, "#ffffff", "middle")).join("") +
+    t(24, 23, 1, 16, "#ffffff", "middle") + t(24, 47, 2, 16, "#ffffff", "middle") + groove(34, 2, 34, 53) +
+    [0, 1].map((i) => {
+      const y = 23 + i * 25, ink = cdi === i + 1 ? GREEN : "#ffffff";
+      if (failed[i]) return failX(38, 3 + i * 25, w - 44, 24);
+      return (tune === i + 1 ? tuneBox(38, 3 + i * 25, 75) : "") + t(40, y, stby[i], 24) + (tune === i + 1 ? swap(125, 15 + i * 25) : "") +
+        t(137, y, act[i], 24, ink) + (ident[i] ? t(212, y, ident[i], 16, ink) : "");
+    }).join(""));
+
+export interface ComBarDraw { act: string[]; stby: string[]; tune?: number; w?: number; /** Radios crossed out. */ failed?: boolean[] }
+/** COM bar, top right, mirrored: active toward the center, standby toward the edge. */
+export const comBar = ({ act, stby, tune = 1, w = 249, failed = [] }: ComBarDraw) =>
+  g("com-bar",
+    `<path d="M${W - w} 0V45A10 10 0 0 0 ${W - w + 10} 55H${W}V0Z" fill="url(#nxi-bar)"/><path d="M${W - w} 0V45A10 10 0 0 0 ${W - w + 10} 55H${W}" fill="none" stroke="#808080"/>` +
+    ["C", "O", "M"].map((c, i) => t(1015, 18 + i * 17, c, 18, "#ffffff", "middle")).join("") +
+    t(1000, 23, 1, 16, "#ffffff", "middle") + t(1000, 47, 2, 16, "#ffffff", "middle") + groove(991, 2, 991, 53) +
+    [0, 1].map((i) => {
+      const y = 23 + i * 25;
+      if (failed[i]) return failX(W - w + 6, 3 + i * 25, w - 44, 24);
+      return t(871, y, act[i], 24, "#ffffff", "end") + (tune === i + 1 ? swap(884, 15 + i * 25) + tuneBox(897, 3 + i * 25, 90) : "") +
+        t(985, y, stby[i], 24, "#ffffff", "end");
+    }).join(""));
+
+export interface StatusDraw {
+  dtk: string; dis: string; brg: string; trk: string; gs: string;
+  lat: string; latArm: string; ap: string; vert: string; vertRef?: [string, string] | null; vertArm: string; posInk?: string;
+  /** Colors of the autopilot fields when not the usual (a disconnect's yellow or red AP, an amber mode). */
+  inks?: Partial<Record<"lat" | "latArm" | "ap" | "vert" | "vertArm", string>>;
+}
+/** PFD center status bar. Top row: the leg's DTK, DIS, BRG, then TRK and GS. Bottom row: lateral armed and active, AP, vertical active with its reference, vertical armed (PDF 393). */
+export const statusBar = ({ dtk, dis, brg, trk, gs, lat, latArm, ap, vert, vertRef, vertArm, posInk = MAG, inks = {} }: StatusDraw) =>
+  g("status-bar",
+    `<path d="M259 0V45A10 10 0 0 0 269 55H754A10 10 0 0 0 764 45V0Z" fill="url(#nxi-bar)" stroke="#808080"/>` +
+    `<path d="M259 27H764" stroke="#808080" stroke-width="2"/>` + vline(544, 0, 27, 2) +
+    t(266, 21, "DTK", 14, LGRAY) + t(340, 22, dtk, 20, MAG, "end") +
+    t(352, 21, "DIS", 14, LGRAY) + t(446, 22, dis, 20, posInk, "end") +
+    t(456, 21, "BRG", 14, LGRAY) + t(536, 22, brg, 20, posInk, "end") +
+    t(554, 21, "TRK", 14, LGRAY) + t(640, 22, trk, 20, LGRAY, "end") +
+    t(656, 21, "GS", 14, LGRAY) + t(756, 22, gs, 20, LGRAY, "end") +
+    t(266, 50, latArm, 20, inks.latArm ?? NEAR_WHITE) + t(324, 51, lat, 24, inks.lat ?? GREEN) + vline(399, 30, 53) +
+    t(434, 51, ap, 24, inks.ap ?? GREEN, "middle") + vline(469, 30, 53) +
+    t(478, 51, vert, 24, inks.vert ?? GREEN) + (vertRef ? valUnit(590, 50, vertRef[0], 20, vertRef[1], 14, inks.vert ?? GREEN) : "") +
+    vline(600, 30, 53) + t(612, 50, vertArm, 20, inks.vertArm ?? NEAR_WHITE));
+
+/** HDG/CRS style data field: 85 x 25 box, black at 50%, label 14 white, value 18 right aligned. */
+export const dataBox = (x: number, y: number, label: string, value: string, fill = CYAN) =>
+  `<rect x="${x}" y="${y}" width="85" height="25" rx="5" fill="#000000" fill-opacity=".5"/>` + t(x + 6, y + 17, label, 14) + t(x + 79, y + 18, value, 18, fill, "end");
+
+/** Bottom strip background: y 680 to 735, notched about (461, 573) around the compass rose. */
+export const strip = () => {
+  const NR = 147, NY = 573, RX = 461, cutX = +Math.sqrt(NR ** 2 - (680 - NY) ** 2).toFixed(2);
+  return g("strip", `<path d="M0 680H${RX - cutX}A${NR} ${NR} 0 0 0 ${RX + cutX} 680H${W}V735H0Z" fill="url(#nxi-strip)"/>`);
+};
+/** OAT box, lower row of the strip. oat: degrees C. */
+export const oatBox = (oat: number) =>
+  g("oat", t(3, 728, "OAT", 16) + `<text x="99" y="728" text-anchor="end"><tspan font-size="20">${oat}°</tspan><tspan font-size="14">C</tspan></text>`);
+/** Transponder: code and mode in the given color (green replying in the air, white on ground or standby, #303030 off). */
+export const xpdrBox = (code: string, mode: string, fill = GREEN) =>
+  g("xpdr", t(715, 729, "XPDR", 18) + t(775, 729, code, 20, fill) + t(833, 729, mode, 20, fill));
+/** Time box: timer on the upper row, local clock on the lower. */
+export const timeBox = (tmr: string, lcl: string) =>
+  g("time", t(900, 703, "TMR", 16) + t(1015, 703, tmr, 20, "#ffffff", "end") + t(900, 728, "LCL", 16) + t(1015, 728, lcl, 20, "#ffffff", "end"));
+/**
+ * Transponder code entry (PDF 145): a block over the code column, typed digits dark from the left, a black cursor cell on
+ * the next digit. fms: FMS knob entry, the first pair plain and the pair being set on a block.
+ */
+export const xpdrEntry = (typed: string, mode: string, fill = GREEN, fms = false) => fms
+  ? g("xpdr", t(715, 729, "XPDR", 18) + t(777, 729, typed.slice(0, 2), 20, fill) + `<rect x="800" y="709" width="25" height="24" fill="${fill}"/>` +
+    t(801, 729, typed.slice(2), 20, PANEL_GRAY) + t(833, 729, mode, 20, fill))
+  : g("xpdr", t(715, 729, "XPDR", 18) + `<rect x="775" y="709" width="55" height="24" fill="${fill}"/>` + t(777, 729, typed, 20, PANEL_GRAY) +
+    (typed.length < 4 ? `<rect x="${777 + typed.length * 11.5}" y="711" width="11" height="20" fill="#000000"/>` : "") + t(833, 729, mode, 20, fill));
+
+export interface PopupDraw { title: string; body?: string; w?: number; h?: number; x?: number; y?: number; sub?: boolean }
+/** PFD popup window: 310 x 220 by default, lower right, above the softkeys; 3-unit border, title strip with a rule. sub: the nested dark gray kind. */
+export const pfdPopup = ({ title, body = "", w = 310, h = 220, x = W - 5 - w, y = 708 - h, sub = false }: PopupDraw) =>
+  g("popup",
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="url(#nxi-popup${sub ? "-sub" : ""})" stroke="${FRAME_GRAY}" stroke-width="3"/>` +
+    t(x + w / 2, y + 20, title, 16, CYAN, "middle") + `<path d="M${x} ${y + 28}h${w}" stroke="${FRAME_GRAY}"/>` + body);
+/** MFD side window: 320 wide at the right, under the top bar to just above the softkeys. */
+export const mfdWindow = ({ title, body = "", w = 320, h = 668, x = W - 4 - w, y = 60 }: PopupDraw) =>
+  g("window",
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${PANEL_GRAY}" stroke="${FRAME_GRAY}" stroke-width="4"/>` +
+    t(x + w / 2, y + 22, title, 16, "#ffffff", "middle") + body);
+/** Group box inside a window: rounded, black with a faint glow at the top, title on the border line. */
+export const groupBox = ({ x, y, w, h, title = "", body = "" }: { x: number; y: number; w: number; h: number; title?: string; body?: string }) =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="#000000" stroke="${LINE_GRAY}"/>` +
+  `<path d="M${x} ${y + 10}A10 10 0 0 1 ${x + 10} ${y}H${x + w - 10}A10 10 0 0 1 ${x + w} ${y + 10}Z" fill="url(#nxi-group-glow)"/>` +
+  (title ? `<text x="${x + 15}" y="${y + 5}" font-size="14" style="fill:#ffffff;stroke:${PANEL_GRAY};stroke-width:8;paint-order:stroke">${title}</text>` : "") + body;
+
+export interface Cell { x: number; text: N; size?: number; fill?: string; anchor?: string; w?: number }
+/**
+ * A list or table row, baseline-centered in a row of height h at top y. cursor: true highlights the whole row, a number
+ * highlights that cell (it needs `w`); magenta for the active flight plan leg. Optional divider under the row.
+ */
+export const listRow = ({ x, y, w, h = 24, cells, cursor = false, magenta = false, divider = false }:
+  { x: number; y: number; w: number; h?: number; cells: Cell[]; cursor?: boolean | number; magenta?: boolean; divider?: boolean }) => {
+  const hi = magenta ? MAG : CYAN, base = y + h / 2 + 6;
+  let out = "";
+  if (cursor === true) out += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${hi}"/>`;
+  else if (typeof cursor === "number") {
+    const c = cells[cursor], cw = c.w ?? textW(c.text, c.size ?? 16), left = c.anchor === "end" ? c.x - cw : c.anchor === "middle" ? c.x - cw / 2 : c.x;
+    out += `<rect x="${left - 2}" y="${y + 1}" width="${cw + 4}" height="${h - 2}" fill="${hi}"/>`;
+  }
+  out += cells.map((c, i) => t(c.x, base, c.text, c.size ?? 16, cursor === true || cursor === i ? "#000000" : c.fill ?? NEAR_WHITE, c.anchor ?? "start")).join("");
+  return out + (divider ? `<path d="M${x} ${y + h}h${w}" stroke="${FRAME_GRAY}"/>` : "");
+};
+/** Text under the cursor: a solid cyan box over the text, black text. */
+export const hiText = (x: number, y: number, s: N, size: number, anchor = "start", w = textW(s, size), fill = CYAN) => {
+  const left = anchor === "end" ? x - w : anchor === "middle" ? x - w / 2 : x;
+  return `<rect x="${+(left - 2).toFixed(1)}" y="${+(y - size * 0.85).toFixed(1)}" width="${+(w + 4).toFixed(1)}" height="${+(size * 1.1).toFixed(1)}" fill="${fill}"/>` + t(x, y, s, size, "#000000", anchor);
+};
+/** Arrow selector: cyan value with a small triangle each side, green when it can step that way, panel gray when not. */
+export const arrowSel = (x: number, y: number, s: N, size: number, { left = true, right = true, cursor = false, anchor = "start", w = textW(s, size) } = {}) => {
+  const x0 = anchor === "end" ? x - w : anchor === "middle" ? x - w / 2 : x, th = size * 0.64, tw = th / 2, cy = y - size * 0.35;
+  const tri = (tx: number, dir: number, on: boolean) => `<path d="M${+(tx + dir * tw).toFixed(1)} ${+cy.toFixed(1)}l${-dir * tw} ${-th / 2}v${th}Z" fill="${on ? GREEN : PANEL_GRAY}"/>`;
+  return tri(x0 - 4, -1, left) + (cursor ? hiText(x0, y, s, size, "start", w) : t(x0, y, s, size, CYAN)) + tri(x0 + w + 4, 1, right);
+};
+/** Action button: black with a blue-gray border; under the cursor cyan with black text. */
+export const button = (x: number, y: number, w: number, h: number, label: string, { cursor = false, size = 16, ink = CYAN } = {}) =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${+(h * 0.4).toFixed(1)}" fill="${cursor ? CYAN : "#000000"}" stroke="#90a0b0"/>` +
+  t(x + w / 2, +(y + h / 2 + size * 0.35).toFixed(1), label, size, cursor ? "#000000" : ink, "middle");
+/** Scroll bar: a track with end triangles and a thumb from frac0 to frac1 of it. */
+export const scrollBar = (x: number, y1: number, y2: number, frac0: number, frac1: number) => {
+  const ty1 = y1 + 6, ty2 = y2 - 6, len = ty2 - ty1;
+  return `<path d="M${x - 2} ${y1 + 3}h4l-2 -3ZM${x - 2} ${y2 - 3}h4l-2 3Z" fill="${FRAME_GRAY}"/><path d="M${x} ${ty1}V${ty2}" stroke="${FRAME_GRAY}"/>` +
+    `<rect x="${x - 2}" y="${+(ty1 + len * frac0).toFixed(1)}" width="4" height="${+(len * (frac1 - frac0)).toFixed(1)}" fill="${FRAME_GRAY}"/>`;
+};
+/** Thin divider inside a PFD popup. */
+export const popDivider = (x1: number, x2: number, y: number) => `<path d="M${x1} ${y}H${x2}" stroke="#606060"/>`;
+
+// Map symbols, centered on (x, y).
+/** Airport: blue (towered) or magenta (non-towered) disc, white runway line at rwy degrees, four tabs when it has services. */
+export const mapAirport = (x: number, y: number, { towered = true, services = true, rwy = 0, r = 6 } = {}) => {
+  const fill = towered ? "#70a0f0" : "#f020d0";
+  const tabs = services ? [0, 90, 180, 270].map((a) => `<rect x="${x - 2}" y="${y - r - 3}" width="4" height="4" transform="rotate(${a} ${x} ${y})"/>`).join("") : "";
+  return `<g fill="${fill}" stroke="#000000" stroke-width=".5">${tabs}<circle cx="${x}" cy="${y}" r="${r}"/></g>` +
+    `<path d="${ray(x, y, -r + 1, r - 1, rwy)}" stroke="#ffffff" stroke-width="2"/>`;
+};
+/** VORTAC: cyan hexagon outline, black inside, center dot, three small blocks on alternate sides. */
+export const mapVortac = (x: number, y: number, r = 6) => {
+  const hex = [0, 60, 120, 180, 240, 300].map((a) => pol(x, y, r, a + 30)).join("L");
+  return `<path d="M${hex}Z" fill="#000000" stroke="${CYAN}" stroke-width="1.5"/><circle cx="${x}" cy="${y}" r="1.5" fill="${CYAN}"/>` +
+    [0, 120, 240].map((a) => `<rect x="${x - 3}" y="${y - r - 4}" width="6" height="3" fill="${CYAN}" transform="rotate(${a} ${x} ${y})"/>`).join("");
+};
+/** Intersection: a small cyan triangle. */
+export const mapFix = (x: number, y: number) => `<path d="M${x} ${y - 6}L${x + 5.5} ${y + 4}H${x - 5.5}Z" fill="${CYAN}" stroke="#000000" stroke-width=".6"/>`;
+/** Waypoint label not in the flight plan: white with a thick black halo, centered above. */
+export const mapLabel = (x: number, y: number, s: string, size = 16, up = 12) =>
+  `<text x="${x}" y="${y - up}" font-size="${size}" text-anchor="middle" style="fill:#ffffff;stroke:#000000;stroke-width:6;paint-order:stroke">${s}</text>`;
+/** Flight plan waypoint label, box bottom left at (x, y): black on white, or magenta on black for the active waypoint. */
+export const fplLabel = (x: number, y: number, s: string, active = false, size = 16) => {
+  const w = textW(s, size) + 5;
+  return `<rect x="${x}" y="${y - size - 2}" width="${+w.toFixed(1)}" height="${size + 2}" fill="${active ? "#000000" : "#ffffff"}" stroke="${active ? MAG : "#000000"}"/>` +
+    t(x + 4, y - 3, s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), size, active ? MAG : "#000000");
+};
+/** Aircraft symbol: white top-down light aircraft about 30 x 30, nose at (x, y - 15), turned by rot. */
+export const mapAircraft = (x: number, y: number, rot = 0) =>
+  `<g transform="translate(${x} ${y})${rot ? ` rotate(${rot})` : ""}"><path d="M-1.5 -15H1.5L2.5 -11V-6H14L15 -3V0H2.5L1.5 8H6L7 10V12H-7V10L-6 8H-1.5L-2.5 0H-15V-3L-14 -6H-2.5V-11Z" fill="#ffffff" stroke="#000000" stroke-width=".75"/>` +
+  `<rect x="-1" y="-15" width="2" height="2" fill="#000000"/></g>`;
+/** Map indicator box (orientation, range): black, near-white border, cyan bold text, unit smaller. */
+export const mapBox = (x: number, y: number, s: N, unit = "", size = 16) => {
+  const w = textW(s, size) + (unit ? textW(unit, size * 0.7) : 0) + 6;
+  return `<rect x="${x}" y="${y}" width="${+w.toFixed(1)}" height="${size + 4}" rx="4" fill="#000000" stroke="${NEAR_WHITE}"/>` +
+    `<text x="${x + 3}" y="${y + size}" font-weight="bold" style="fill:${CYAN}"><tspan font-size="${size}">${s}</tspan>${unit ? `<tspan font-size="${+(size * 0.7).toFixed(1)}">${unit}</tspan>` : ""}</text>`;
+};
+/** North arrow: an arrowhead with a black N, s units tall, turned to north by rot. */
+export const northArrow = (x: number, y: number, s = 26, rot = 0) =>
+  `<g transform="translate(${x} ${y})${rot ? ` rotate(${rot})` : ""} scale(${s / 64})"><path d="M0 -32L22 30L0 18L-22 30Z" fill="${NEAR_WHITE}" stroke="#404040" stroke-width="3"/>` +
+  `<text y="12" font-size="22" font-weight="bold" text-anchor="middle" style="fill:#000000">N</text></g>`;
+/** Failure flag: translucent red (or amber) fill over the failed field with an X corner to corner. */
+export const failX = (x: number, y: number, w: number, h: number, red = true) => {
+  const c = red ? RED : YELLOW;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" fill-opacity=".4"/><path d="M${x} ${y}L${x + w} ${y + h}M${x} ${y + h}L${x + w} ${y}" stroke="${c}" stroke-width="3"/>`;
+};
+/** Small annunciation box (LOW ALT, TRAFFIC, DR and the like), bottom left at (x, y). */
+export const flagBox = (x: number, y: number, s: string, { fill = YELLOW, ink = "#000000", size = 16, pad = 4 } = {}, w = textW(s, size) + 2 * pad) =>
+  `<rect x="${x}" y="${y - size - 3}" width="${+w.toFixed(1)}" height="${size + 5}" rx="4" fill="${fill}"/>` + t(+(x + w / 2).toFixed(1), y - 1, s, size, ink, "middle");
+/** Traffic symbol, about 21 across. kind: ta (yellow disc), prox (white diamond), other (hollow diamond); rel: relative altitude; trend: +1 climbing, -1 descending. */
+export const trafficSym = (x: number, y: number, { kind = "ta", rel = "", trend = 0 } = {}) => {
+  const ink = kind === "ta" ? YELLOW : "#ffffff", d = `M${x} ${y - 10.5}L${x + 10.5} ${y}L${x} ${y + 10.5}L${x - 10.5} ${y}Z`;
+  const sym = kind === "ta" ? `<circle cx="${x}" cy="${y}" r="8" fill="${YELLOW}" stroke="#000000" stroke-width="1.5"/>`
+    : `<path d="${d}" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>` + (kind === "other" ? `<path d="M${x} ${y - 6.3}L${x + 6.3} ${y}L${x} ${y + 6.3}L${x - 6.3} ${y}Z" fill="#000000"/>` : "");
+  const up = rel.startsWith("+");
+  return sym + (rel ? `<text x="${x}" y="${up ? y - 13 : y + 26}" font-size="16" font-weight="bold" text-anchor="middle" style="fill:${ink};stroke:#000000;stroke-width:3;paint-order:stroke">${rel}</text>` : "") +
+    (trend ? `<path d="M${x + 15} ${y - 7}V${y + 7}M${x + 11} ${trend > 0 ? y - 3 : y + 3}L${x + 15} ${trend > 0 ? y - 8 : y + 8}L${x + 19} ${trend > 0 ? y - 3 : y + 3}" fill="none" stroke="${ink}" stroke-width="2"/>` : "");
+};

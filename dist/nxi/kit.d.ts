@@ -1,0 +1,199 @@
+export declare const W = 1024, H = 768;
+export declare const WHITE = "#ffffff", CYAN = "#00ffff", MAG = "#ff00ff", GREEN = "#00ff00", YELLOW = "#ffff00", RED = "#ff0000", DK_YELLOW = "#a09000";
+export declare const LGRAY = "#b0b0b0", NEAR_WHITE = "#f0f0f0", FRAME_GRAY = "#909090", LINE_GRAY = "#808080", PANEL_GRAY = "#303030", DIS_GRAY = "#404040";
+type N = number | string;
+/** Every gradient, pattern and clip path the skin references, as one <defs>. */
+export declare const DEFS: string;
+/** Text element; cls "dg" picks the semi-bold digit face. */
+export declare const t: (x: N, y: N, s: N, size: N, fill?: string, anchor?: string, cls?: string) => string;
+/** A named group. */
+export declare const g: (id: string, body: string) => string;
+/** 4-unit etched groove divider. */
+export declare const groove: (x1: number, y1: number, x2: number, y2: number) => string;
+/** Double-headed swap arrow, about 22 x 16, centered on (cx, cy). */
+export declare const swap: (cx: number, cy: number) => string;
+/** 1-unit cyan tuning box, 24 tall. */
+export declare const tuneBox: (x: number, y: number, w: number) => string;
+/** Point at radius r, angle a (degrees clockwise from up) around (cx, cy). */
+export declare const pol: (cx: number, cy: number, r: number, a: number) => string;
+/** Radial line from r1 to r2 at angle a. */
+export declare const ray: (cx: number, cy: number, r1: number, r2: number, a: number) => string;
+/** Annulus sector r1 < r2, a1 < a2. */
+export declare const sector: (cx: number, cy: number, r1: number, r2: number, a1: number, a2: number) => string;
+/** Block with a notch on the left: mouth 30% to 65% of the height, point 55% of the width in (airspeed reference bug and icon). */
+export declare const notchL: (x: number, y: number, w: number, h: number) => string;
+/** Block centered on cy with a V notch on the right: nh tall, depth deep, optional flat inner end (altitude and VS bugs). */
+export declare const notchR: (x: number, cy: number, w: number, h: number, nh: number, depth: number, flat?: number) => string;
+/** Thin vertical divider. */
+export declare const vline: (x: number, y1: number, y2: number, w?: number) => string;
+/** Value with a smaller unit suffix in one <text>, e.g. 700FPM. */
+export declare const valUnit: (x: N, y: N, v: N, vs: N, u: N, us: N, fill?: string, anchor?: string, cls?: string) => string;
+/** Zero-padded three-digit heading or course with a degree sign (360 for north). */
+export declare const deg3: (a: number) => string;
+/** Rough text width for Saira Semi Condensed. shortcut: no font metrics; widen boxes by hand where a label clips. */
+export declare const textW: (s: N, size: number) => number;
+/** One softkey as drawn: a label, an optional cyan value at its right, a state and an optional pill. */
+export interface SoftkeyDraw {
+    label: string;
+    value?: string;
+    state?: "lit" | "adv" | "pressed" | "disabled" | "warn" | "caut";
+    pill?: "off" | "on" | "dim";
+}
+/** The softkey bar: twelve tabs at y 733. */
+export declare const softkeyBar: (keys: SoftkeyDraw[]) => string;
+/** Twelve softkeys from a short list: a string is a plain key, null a blank key, an object passes through. */
+export declare const keyRow: (...items: (string | SoftkeyDraw | null | undefined)[]) => SoftkeyDraw[];
+export interface NavBarDraw {
+    stby: string[];
+    act: string[];
+    ident?: string[];
+    cdi?: number;
+    tune?: number;
+    w?: number; /** Radios crossed out. */
+    failed?: boolean[];
+}
+/** NAV bar, top left. cdi: the radio (1, 2) driving the CDI shows green; tune: the radio with the tuning box. w: 249 on the PFD, 255 on the MFD. */
+export declare const navBar: ({ stby, act, ident, cdi, tune, w, failed }: NavBarDraw) => string;
+export interface ComBarDraw {
+    act: string[];
+    stby: string[];
+    tune?: number;
+    w?: number; /** Radios crossed out. */
+    failed?: boolean[];
+}
+/** COM bar, top right, mirrored: active toward the center, standby toward the edge. */
+export declare const comBar: ({ act, stby, tune, w, failed }: ComBarDraw) => string;
+export interface StatusDraw {
+    dtk: string;
+    dis: string;
+    brg: string;
+    trk: string;
+    gs: string;
+    lat: string;
+    latArm: string;
+    ap: string;
+    vert: string;
+    vertRef?: [string, string] | null;
+    vertArm: string;
+    posInk?: string;
+    /** Colors of the autopilot fields when not the usual (a disconnect's yellow or red AP, an amber mode). */
+    inks?: Partial<Record<"lat" | "latArm" | "ap" | "vert" | "vertArm", string>>;
+}
+/** PFD center status bar. Top row: the leg's DTK, DIS, BRG, then TRK and GS. Bottom row: lateral armed and active, AP, vertical active with its reference, vertical armed (PDF 393). */
+export declare const statusBar: ({ dtk, dis, brg, trk, gs, lat, latArm, ap, vert, vertRef, vertArm, posInk, inks }: StatusDraw) => string;
+/** HDG/CRS style data field: 85 x 25 box, black at 50%, label 14 white, value 18 right aligned. */
+export declare const dataBox: (x: number, y: number, label: string, value: string, fill?: string) => string;
+/** Bottom strip background: y 680 to 735, notched about (461, 573) around the compass rose. */
+export declare const strip: () => string;
+/** OAT box, lower row of the strip. oat: degrees C. */
+export declare const oatBox: (oat: number) => string;
+/** Transponder: code and mode in the given color (green replying in the air, white on ground or standby, #303030 off). */
+export declare const xpdrBox: (code: string, mode: string, fill?: string) => string;
+/** Time box: timer on the upper row, local clock on the lower. */
+export declare const timeBox: (tmr: string, lcl: string) => string;
+/**
+ * Transponder code entry (PDF 145): a block over the code column, typed digits dark from the left, a black cursor cell on
+ * the next digit. fms: FMS knob entry, the first pair plain and the pair being set on a block.
+ */
+export declare const xpdrEntry: (typed: string, mode: string, fill?: string, fms?: boolean) => string;
+export interface PopupDraw {
+    title: string;
+    body?: string;
+    w?: number;
+    h?: number;
+    x?: number;
+    y?: number;
+    sub?: boolean;
+}
+/** PFD popup window: 310 x 220 by default, lower right, above the softkeys; 3-unit border, title strip with a rule. sub: the nested dark gray kind. */
+export declare const pfdPopup: ({ title, body, w, h, x, y, sub }: PopupDraw) => string;
+/** MFD side window: 320 wide at the right, under the top bar to just above the softkeys. */
+export declare const mfdWindow: ({ title, body, w, h, x, y }: PopupDraw) => string;
+/** Group box inside a window: rounded, black with a faint glow at the top, title on the border line. */
+export declare const groupBox: ({ x, y, w, h, title, body }: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    title?: string;
+    body?: string;
+}) => string;
+export interface Cell {
+    x: number;
+    text: N;
+    size?: number;
+    fill?: string;
+    anchor?: string;
+    w?: number;
+}
+/**
+ * A list or table row, baseline-centered in a row of height h at top y. cursor: true highlights the whole row, a number
+ * highlights that cell (it needs `w`); magenta for the active flight plan leg. Optional divider under the row.
+ */
+export declare const listRow: ({ x, y, w, h, cells, cursor, magenta, divider }: {
+    x: number;
+    y: number;
+    w: number;
+    h?: number;
+    cells: Cell[];
+    cursor?: boolean | number;
+    magenta?: boolean;
+    divider?: boolean;
+}) => string;
+/** Text under the cursor: a solid cyan box over the text, black text. */
+export declare const hiText: (x: number, y: number, s: N, size: number, anchor?: string, w?: number, fill?: string) => string;
+/** Arrow selector: cyan value with a small triangle each side, green when it can step that way, panel gray when not. */
+export declare const arrowSel: (x: number, y: number, s: N, size: number, { left, right, cursor, anchor, w }?: {
+    left?: boolean | undefined;
+    right?: boolean | undefined;
+    cursor?: boolean | undefined;
+    anchor?: string | undefined;
+    w?: number | undefined;
+}) => string;
+/** Action button: black with a blue-gray border; under the cursor cyan with black text. */
+export declare const button: (x: number, y: number, w: number, h: number, label: string, { cursor, size, ink }?: {
+    cursor?: boolean | undefined;
+    size?: number | undefined;
+    ink?: string | undefined;
+}) => string;
+/** Scroll bar: a track with end triangles and a thumb from frac0 to frac1 of it. */
+export declare const scrollBar: (x: number, y1: number, y2: number, frac0: number, frac1: number) => string;
+/** Thin divider inside a PFD popup. */
+export declare const popDivider: (x1: number, x2: number, y: number) => string;
+/** Airport: blue (towered) or magenta (non-towered) disc, white runway line at rwy degrees, four tabs when it has services. */
+export declare const mapAirport: (x: number, y: number, { towered, services, rwy, r }?: {
+    towered?: boolean | undefined;
+    services?: boolean | undefined;
+    rwy?: number | undefined;
+    r?: number | undefined;
+}) => string;
+/** VORTAC: cyan hexagon outline, black inside, center dot, three small blocks on alternate sides. */
+export declare const mapVortac: (x: number, y: number, r?: number) => string;
+/** Intersection: a small cyan triangle. */
+export declare const mapFix: (x: number, y: number) => string;
+/** Waypoint label not in the flight plan: white with a thick black halo, centered above. */
+export declare const mapLabel: (x: number, y: number, s: string, size?: number, up?: number) => string;
+/** Flight plan waypoint label, box bottom left at (x, y): black on white, or magenta on black for the active waypoint. */
+export declare const fplLabel: (x: number, y: number, s: string, active?: boolean, size?: number) => string;
+/** Aircraft symbol: white top-down light aircraft about 30 x 30, nose at (x, y - 15), turned by rot. */
+export declare const mapAircraft: (x: number, y: number, rot?: number) => string;
+/** Map indicator box (orientation, range): black, near-white border, cyan bold text, unit smaller. */
+export declare const mapBox: (x: number, y: number, s: N, unit?: string, size?: number) => string;
+/** North arrow: an arrowhead with a black N, s units tall, turned to north by rot. */
+export declare const northArrow: (x: number, y: number, s?: number, rot?: number) => string;
+/** Failure flag: translucent red (or amber) fill over the failed field with an X corner to corner. */
+export declare const failX: (x: number, y: number, w: number, h: number, red?: boolean) => string;
+/** Small annunciation box (LOW ALT, TRAFFIC, DR and the like), bottom left at (x, y). */
+export declare const flagBox: (x: number, y: number, s: string, { fill, ink, size, pad }?: {
+    fill?: string | undefined;
+    ink?: string | undefined;
+    size?: number | undefined;
+    pad?: number | undefined;
+}, w?: number) => string;
+/** Traffic symbol, about 21 across. kind: ta (yellow disc), prox (white diamond), other (hollow diamond); rel: relative altitude; trend: +1 climbing, -1 descending. */
+export declare const trafficSym: (x: number, y: number, { kind, rel, trend }?: {
+    kind?: string | undefined;
+    rel?: string | undefined;
+    trend?: number | undefined;
+}) => string;
+export {};
