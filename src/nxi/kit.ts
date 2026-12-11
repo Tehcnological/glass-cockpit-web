@@ -91,9 +91,12 @@ export const softkeyBar = (keys: SoftkeyDraw[]) => {
     // Every label at the same height; the on/off bar 3 below it; a value on the label's line, label left and value right.
     const w = W / 12, x = i * w, y = 733, h = 35, r = 5, base = y + 23, ink = (k.state && INK[k.state]) ?? "#ffffff";
     const d = `M${x} ${y + h}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h}`;
-    const vSize = k.value && textW(k.label, 17) + textW(k.value, 17) > w - 12 ? 14 : 17, vInk = k.state === "disabled" ? "#125f5f" : CYAN;
+    // A value that does not fit beside its label at 17 or 14 goes under it.
+    const fits = (n: number) => textW(k.label, n) + textW(k.value ?? "", n) <= w - 12, vSize = fits(17) ? 17 : 14, vInk = k.state === "disabled" ? "#125f5f" : CYAN;
     return `<path d="${d}" fill="${(k.state && FILL[k.state]) ?? "url(#nxi-key)"}" stroke="url(#nxi-key-edge)"/>` +
-      (k.value ? t(x + 4, base, k.label, vSize, ink) + t(x + w - 4, base, k.value, vSize, vInk, "end") : t(x + w / 2, base, k.label, 17, ink, "middle")) +
+      (!k.value ? t(x + w / 2, base, k.label, 17, ink, "middle")
+        : fits(14) ? t(x + 4, base, k.label, vSize, ink) + t(x + w - 4, base, k.value, vSize, vInk, "end")
+        : t(x + w / 2, y + 14, k.label, 14, ink, "middle") + t(x + w / 2, y + 28, k.value, 14, vInk, "middle")) +
       (k.pill ? `<rect x="${x + w / 2 - 15}" y="${y + 30}" width="30" height="4" rx="2" fill="url(#nxi-pill-${k.pill})"/>` : "");
   };
   return g("softkeys", `<rect y="733" width="${W}" height="35" fill="#000000"/>` + keys.map(softkey).join(""));
@@ -172,7 +175,9 @@ export const statusBar = ({ from, to, dis, brg, lat, latArm, ap, vert, vertRef, 
     const wf = from ? textW(from, 20) + 6 : 0, wt = textW(to, 20) + 6, x0 = 402 - (wf + 40 + wt) / 2;
     leg = (from ? t(x0 + 3, 21, from, 20, posInk) : "") + legArrow(x0 + wf, 1, !from) + t(x0 + wf + 43, 21, to, 20, posInk);
   }
-  const [arm1, arm2 = ""] = vertArm.split(" ");
+  // A glideslope or glidepath armed with another mode takes the far right slot; the rest stay together.
+  const words = vertArm.split(" ").filter(Boolean), gsgp = words.length > 1 && /^(GS|GP)$/.test(words[words.length - 1]);
+  const arm1 = (gsgp ? words.slice(0, -1) : words).join(" "), arm2 = gsgp ? words[words.length - 1] : "";
   return g("status-bar",
     `<path d="M259 0V45A10 10 0 0 0 269 55H754A10 10 0 0 0 764 45V0Z" fill="url(#nxi-bar)" stroke="#808080"/>` +
     `<path d="M259 28H764" stroke="${STATUS_GRAY}" stroke-width="2"/>` + `<path d="M544 0V28" stroke="${STATUS_GRAY}" stroke-width="1.5"/>` + leg +
