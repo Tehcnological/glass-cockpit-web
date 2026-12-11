@@ -12,11 +12,11 @@ import { latLon } from "../nav.js";
 import { rangeLabel, stepRange, type LatLon } from "../map.js";
 import { panMarkup } from "../pan.js";
 import { drawPfd, type PfdDraw, type BearingDraw } from "./pfd-draw.js";
-import { drawNxiMap, mapIndicators } from "./map-draw.js";
+import { drawNxiMap } from "./map-draw.js";
 import { eisStrip, engineDraw } from "./mfd-draw.js";
 import { NXI, PARENTS, nxiUi, type NxiKey } from "./profile.js";
 import {
-  DEFS, SCREEN_STYLE, syncFlash, FLASH, CYAN, GREEN, YELLOW, MAG, LGRAY, NEAR_WHITE, DIS_GRAY, t, valUnit, hiText, button, popDivider, scrollBar, mapAirport, deg3,
+  DEFS, SCREEN_STYLE, syncFlash, FLASH, mapBox, northArrow, groupBox, CYAN, GREEN, YELLOW, MAG, LGRAY, NEAR_WHITE, DIS_GRAY, t, valUnit, hiText, button, popDivider, scrollBar, mapAirport, deg3,
   type SoftkeyDraw, type PopupDraw,
 } from "./kit.js";
 
@@ -27,6 +27,8 @@ const AFCS_INK = { white: NEAR_WHITE, green: GREEN, yellow: YELLOW, red: "#ff000
 export const SOFTKEY_TIMEOUT_S = 45;
 // Popup slot, lower right: x 709 to 1019, title rule at 516.
 const X = 709, L = X + 8, R = X + 302;
+/** PROC's menu items in the NXi's mixed case. */
+const procLabel = (s: string) => s.toLowerCase().replace(/(^|\s)\w/g, (c) => c.toUpperCase()).replace("-final", "-Final");
 /** "3500FT" as value and unit. */
 const refParts = (s: string): [string, string] => { const m = s.match(/^(.*?)([A-Za-z]+)$/); return m ? [m[1], m[2]] : [s, ""]; };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -152,7 +154,8 @@ export class NxiPfd {
       },
       com: { failed: [!!failed.com1, !!failed.com2], act: [radios.com1.active.toFixed(3), radios.com2.active.toFixed(3)], stby: [radios.com1.standby.toFixed(3), radios.com2.standby.toFixed(3)], tune: u.sel.com },
       status: {
-        dtk: leg ? deg3(leg.brg) : "___°", dis: leg ? `${leg.dis.toFixed(1)}NM` : "__._NM", brg: leg ? deg3(leg.brg) : "___°", gs: s.groundspeed === undefined ? "___KT" : `${Math.round(s.groundspeed)}KT`, ...(s.track === undefined ? { trk: "___°" } : {}),
+        // The active leg, and the distance and bearing to its waypoint (Pilot's Guide p.139).
+        from: leg?.from ? esc(leg.from) : null, to: leg ? esc(leg.to) : null, dis: leg ? leg.dis.toFixed(1) : "__._", brg: leg ? deg3(leg.brg) : "___°",
         lat: ua ? "" : field(afcs?.lateralActive), latArm: ua ? "" : field(afcs?.lateralArmed), ap: field(afcs?.status),
         vert: ua ? "" : field(afcs?.verticalActive), vertArm: ua ? "" : field(afcs?.verticalArmed),
         // The AFCS's own reference (ALT's held altitude, FLC's speed); VS mode's comes from the selected-VS bug.
@@ -181,36 +184,39 @@ export class NxiPfd {
     // Reversionary mode (PDF 29, 119): the engine strip down the left, OAT right of it, the inset map lower right.
     const rev = s.reversionary;
     if (rev) { draw.oatX = 150; draw.extra = eisStrip(engineDraw(s.engine), "normal"); }
-    const slot = rev ? { x: 720, y: 488, w: 300, h: 190 } : { x: 2, y: 482, w: 236, h: 195 };
+    // The inset: 244 x 232 at the lower left, or the lower right (314 wide) in reversionary mode.
+    const slot = rev ? { x: 710, y: 471, w: 314, h: 232 } : { x: 0, y: 471, w: 244, h: 232 };
     if (n.layout === "inset" && v.on) {
       // Pan mode (joystick push): the map moves under the pointer, with its info bar (as the classic inset).
       const geo = { ...slot, cx: slot.x + slot.w / 2, cy: slot.y + slot.h / 2, px: slot.h / 2 };
       draw.inset = { ...slot, body: this.map(s, v.range, v.dcltr, geo, "NORTH UP", v.pan?.center) + (v.pan && v.info ? panMarkup(v.pan, v.info, geo, 12) : "") };
     }
-    if (n.layout === "hsi" && !ua) draw.hsiMap = { body: this.map({ ...s, heading: draw.hdg }, v.range, v.dcltr, { x: 286, y: 460, w: 350, h: 350, cx: 461, cy: 637, px: 175 }, "HDG UP"), range: rangeParts(v.range) };
+    if (n.layout === "hsi" && !ua) draw.hsiMap = { body: this.map({ ...s, heading: draw.hdg }, v.range, v.dcltr, { x: 284, y: 458, w: 350, h: 350, cx: 459, cy: 633, px: 175 }, "HDG UP"), range: rangeParts(v.range) };
     const w = c.windowView(), f = c.fplView();
     const popup = w ? this.windowPopup(w) : f ? this.fplPopup(f) : null;
     if (popup) draw.popups.push(popup);
-    if (s.wind === null && u.wind && !ua) draw.extra = (draw.extra ?? "") + t(287.5, 480, "NO WIND DATA", 14, "#ffffff", "middle");
+    if (s.wind === null && u.wind && !ua) draw.extra = (draw.extra ?? "") + t(286.5, 469, "NO WIND DATA", 14, "#ffffff", "middle");
     if (afcs?.alert.text) draw.top = `<rect x="155" y="58" width="85" height="20" rx="3" fill="#000000" stroke="#ffffff"/>` + t(197.5, 74, esc(afcs.alert.text), 16, AFCS_INK[afcs.alert.color], "middle", afcs.alert.flash ? FLASH : "");
     return draw;
   }
 
   private map(s: PfdState, range: number, dcltr: number, m: { x: number; y: number; w: number; h: number; cx: number; cy: number; px: number }, orientation: "NORTH UP" | "HDG UP" = "NORTH UP", center?: LatLon) {
     const md = { ...s, range, orientation, center };
-    return drawNxiMap(md, m, dcltr) + (orientation === "NORTH UP" ? mapIndicators(md, m, rangeParts(range), false) : "");
+    if (orientation !== "NORTH UP") return drawNxiMap(md, m, dcltr);
+    // The inset's indicators: the orientation at the top left, the range box in a row under it, the north arrow below.
+    const [r, u] = rangeParts(range);
+    return drawNxiMap(md, m, dcltr) + mapBox(m.x + 2, m.y + 2, "NORTH UP", "", 16) + mapBox(m.x + 2, m.y + 24, r, u, 16) + northArrow(m.x + 16, m.y + 63, 26);
   }
 
   private fplPopup(f: { rows: Record<string, string>[]; active: number; name: string }): PopupDraw {
+    // The plan's origin and destination with the DTK and DIS headers, a rule, then five rows 29 tall.
     const top = firstRow(f.active, f.rows.length, 5);
-    const body = t(X + 155, 540, esc(f.name), 18, CYAN, "middle") + popDivider(X + 4, R - 4, 551) +
-      t(905, 570, "DTK", 14, NEAR_WHITE, "end") + t(995, 570, "DIS", 14, NEAR_WHITE, "end") +
+    const body = t(753, 540, esc(f.name), 20, CYAN) + t(881, 540, "DTK", 14) + t(961, 540, "DIS", 14) + popDivider(X + 4, R - 4, 548) +
       f.rows.slice(top, top + 5).map((r, i) => {
-        const y = 596 + i * 24, act = top + i === f.active, ink = act ? MAG : CYAN, flown = top + i < f.active;
-        return t(L + 22, y, esc(r.ID), 18, ink) + t(905, y, r.DTK || "", 18, act ? MAG : flown ? LGRAY : NEAR_WHITE, "end") +
-          t(995, y, (r.DIS || "").toUpperCase(), 18, act ? MAG : flown ? LGRAY : NEAR_WHITE, "end") +
-          (act ? `<path d="M${L + 20} ${y - 6}l-8 -6v12Z" fill="${MAG}"/>` : "");
-      }).join("") + (f.rows.length > 5 ? scrollBar(1011, 556, 704, top / f.rows.length, Math.min(1, (top + 5) / f.rows.length)) : "");
+        const y = 573 + i * 29, act = top + i === f.active, ink = act ? MAG : CYAN, flown = top + i < f.active, val = act ? MAG : flown ? LGRAY : NEAR_WHITE;
+        return t(736, y, esc(r.ID), 20, ink) + t(931, y, r.DTK || "", 20, val, "end") + t(1011, y, (r.DIS || "").toUpperCase(), 20, val, "end") +
+          (act ? `<path d="M733 ${y - 7}l-9 -6v12Z" fill="${MAG}"/>` : "");
+      }).join("") + (f.rows.length > 5 ? scrollBar(1013, 552, 704, top / f.rows.length, Math.min(1, (top + 5) / f.rows.length)) : "");
     return { title: "Flight Plan", body };
   }
 
@@ -228,40 +234,44 @@ export class NxiPfd {
         if (!w.list.length) return { title: "Nearest Airports", body: t(X + 155, 600, "None Within 200NM", 18, NEAR_WHITE, "middle") };
         const top = firstRow(w.cursor, w.list.length, 3);
         const body = w.list.slice(top, top + 3).map((r, i) => {
-          const y = 540 + i * 56, a = r.a, cur = top + i === w.cursor;
+          const y = 540 + i * 58, a = r.a, cur = top + i === w.cursor;
           const freq = a.freqs.find((q) => /TWR|TOWER/i.test(q.use)) ?? a.freqs[0];
           const rwy = Math.max(0, ...a.runways.map((q) => q.length ?? 0));
           const appr = a.approaches.some((p) => /^ILS/.test(p)) ? "ILS" : a.approaches.some((p) => /RNAV|GPS/.test(p)) ? "RNAV" : a.approaches.length ? "VOR" : "VFR";
-          return (i ? popDivider(X + 4, R - 14, y - 22) : "") + (cur ? hiText(L, y, esc(a.id), 18) : t(L, y, esc(a.id), 18, CYAN)) + mapAirport(782, y - 6) +
-            t(852, y, deg3(r.brg), 18, NEAR_WHITE, "end") + valUnit(928, y, r.dist.toFixed(1), 18, "NM", 13, NEAR_WHITE) + t(940, y, appr, 16, NEAR_WHITE) +
-            (freq ? t(L, y + 24, esc(freq.use.toUpperCase().slice(0, 10)), 14, NEAR_WHITE) + t(855, y + 24, esc(freq.freq), 18, CYAN, "end") : "") +
-            (rwy ? t(868, y + 24, "RWY", 13, NEAR_WHITE) + valUnit(1000, y + 24, rwy, 18, "FT", 13, NEAR_WHITE) : "");
+          return (i ? popDivider(X + 4, R - 14, y - 23) : "") + (cur ? hiText(L, y, esc(a.id), 20) : t(L, y, esc(a.id), 20, CYAN)) + mapAirport(788, y - 7) +
+            t(856, y, deg3(r.brg), 20, NEAR_WHITE, "end") + valUnit(930, y, r.dist.toFixed(1), 20, "NM", 14, NEAR_WHITE) + t(940, y, appr, 16, NEAR_WHITE) +
+            (freq ? t(L, y + 29, esc(freq.use.toUpperCase().slice(0, 10)), 14, NEAR_WHITE) + t(858, y + 29, esc(freq.freq), 20, CYAN, "end") : "") +
+            (rwy ? t(868, y + 29, "RWY", 14, NEAR_WHITE) + valUnit(1000, y + 29, rwy, 20, "FT", 14, NEAR_WHITE) : "");
         }).join("") + scrollBar(1011, 522, 704, top / w.list.length, Math.min(1, (top + 3) / w.list.length));
         return { title: "Nearest Airports", body };
       }
       case "TMR/REF": {
+        // No title strip: the window is x 708 to 1024, y 481 to 707, its rows straight from the top.
         const cur = (f: string, x: number, y: number, s2: string, size = 18, anchor = "start") => w.field === f ? hiText(x, y, s2, size, anchor) : t(x, y, s2, size, CYAN, anchor);
         const o = this.options.vspeeds ?? {};
         const rows = VSPEED_TAGS.filter(([v]) => o[v] !== undefined).map(([v], i) => {
-          const y = 578 + i * 23, name = v === "Vglide" ? "Vg" : v;
-          return t(L, y, name, 16, NEAR_WHITE) + valUnit(905, y, o[v]!, 18, "KT", 13, CYAN) + cur(v, 950, y, s.vspeedsOn[v] ? "On" : "Off", 16);
+          const y = 539 + i * 20, name = v === "Vglide" ? "Vg" : v;
+          return t(716, y, name, 16, NEAR_WHITE) + valUnit(922, y, o[v]!, 18, "KT", 14, CYAN) + cur(v, 1000, y, s.vspeedsOn[v] ? "On" : "Off", 16, "end");
         }).join("");
-        const body = t(L, 541, "Timer", 16, LGRAY) + cur("time", 832, 541, hms(w.time), 18, "end") + cur("dir", 842, 541, w.up ? "Up" : "Dn") +
-          button(940, 524, 66, 22, w.action === "START?" ? "Start?" : w.action === "STOP?" ? "Stop?" : "Reset?", { cursor: w.field === "action" }) +
-          popDivider(X + 4, R - 4, 554) + rows + popDivider(X + 4, R - 4, 660) +
-          t(L, 686, "MINS", 16, LGRAY) + cur("minimums", 843, 686, s.minimums === null ? "Off" : "BARO", 16) +
-          (s.minimums === null ? "" : w.field === "minalt" ? hiText(1005, 686, `${s.minimums}FT`, 18, "end") : valUnit(1005, 686, s.minimums, 18, "FT", 13, CYAN));
-        return { title: "References", body };
+        const rule = (y: number) => `<rect x="713" y="${y}" width="288" height="2" fill="#646464"/>`;
+        const body = t(716, 506, "Timer", 18, "#969696") + cur("time", 871, 506, hms(w.time), 18, "end") + cur("dir", 876, 506, w.up ? "Up" : "Dn") +
+          button(916, 491, 82, 22, w.action === "START?" ? "Start?" : w.action === "STOP?" ? "Stop?" : "Reset?", { cursor: w.field === "action" }) +
+          rule(519) + rows + rule(609) +
+          t(716, 629, "MINS", 18, NEAR_WHITE) + cur("minimums", 908, 629, s.minimums === null ? "Off" : "BARO", 18, "end") +
+          (s.minimums === null ? "" : w.field === "minalt" ? hiText(1008, 629, `${s.minimums}FT`, 18, "end") : valUnit(1008, 629, s.minimums, 18, "FT", 12, CYAN));
+        return { title: "", x: 708, y: 481, w: 316, h: 226, body };
       }
-      case "DME":
-        // 150 high: the window starts at 558, its title strip ends at 586.
-        // ADF: active, then standby in cyan (the cursor's when on it); dashes with no ADF radio.
-        const adf = s.radios.adf, khz = (f: number) => f.toFixed(1);
-        return { title: "ADF/DME Tuning", h: 150, body: t(L, 614, "ADF", 16, LGRAY) +
-          (adf ? t(870, 614, khz(adf.active), 20, NEAR_WHITE, "end") + t(888, 614, "↔", 18, CYAN, "middle") +
-            (w.field === "adf" ? hiText(1005, 614, khz(adf.standby), 20, "end") : t(1005, 614, khz(adf.standby), 20, CYAN, "end")) : t(840, 614, "___._", 20, DIS_GRAY, "end")) +
-          popDivider(X + 4, R - 4, 627) + t(L, 653, "DME", 16, LGRAY) + t(L + 50, 653, "Mode", 16, LGRAY) +
-          (w.field === "dme" ? hiText(L + 96, 653, w.source, 18) : t(L + 96, 653, w.source, 18, CYAN)) };
+      case "DME": {
+        // ADF: active green, the swap arrow, standby (the cursor's when on it); its mode and volume under it; then DME.
+        const adf = s.radios.adf, khz = (f: number) => f.toFixed(1), lab = (x: number, y: number, s2: string, anchor = "start") => t(x, y, s2, 14, "#ffffff", anchor);
+        const swapArrow = `<path d="M861 537H886M861 537l5 -4M861 537l5 4M886 537l-5 -4M886 537l-5 4" fill="none" stroke="${CYAN}" stroke-width="2"/>`;
+        return { title: "ADF/DME TUNING", body: lab(716, 543, "ADF") +
+          (adf ? t(796, 543, khz(adf.active), 20, GREEN) + swapArrow + (w.field === "adf" ? hiText(896, 543, khz(adf.standby), 16) : t(896, 543, khz(adf.standby), 16, NEAR_WHITE))
+            : t(796, 543, "___._", 20, DIS_GRAY)) +
+          lab(826, 567, "MODE", "end") + t(916, 567, "ADF", 18, CYAN, "end") + lab(951, 567, "VOL", "end") + t(991, 567, "100%", 16, CYAN, "end") +
+          popDivider(X + 4, R - 4, 578) + lab(716, 603, "DME") + lab(796, 603, "MODE") +
+          (w.field === "dme" ? hiText(851, 603, w.source, 18) : t(851, 603, w.source, 18, CYAN)) + popDivider(X + 4, R - 4, 615) };
+      }
       case "SETUP":
         // shortcut: brightness is not modeled, so both rows stay on Auto.
         // 110 high: the window starts at 598, its title strip ends at 626.
@@ -271,17 +281,17 @@ export class NxiPfd {
         const id = w.id ?? "_____";
         const body = (w.act ? t(L, 540, esc(id), 18, CYAN) : hiText(L, 540, esc(id), 18)) + t(797, 540, esc(w.city), 18, CYAN) +
           t(L, 563, esc(w.name), 18, CYAN) + popDivider(X + 4, R - 4, 575) +
-          t(L, 598, "ALT", 16, LGRAY) + valUnit(830, 598, "_ _ _ _ _", 18, "FT", 13, CYAN) + t(880, 598, "Offset", 16, LGRAY) + valUnit(1005, 598, "+0", 18, "NM", 13, CYAN) +
+          t(L, 598, "ALT", 14, LGRAY) + t(L + 34, 598, "_ _ _ _ _FT", 14, CYAN) + t(902, 598, "Offset", 14, LGRAY) + t(948, 598, "+0NM", 14, CYAN) +
           popDivider(X + 4, R - 4, 610) +
-          t(L, 633, "BRG", 16, LGRAY) + t(758, 633, w.crs === null ? "___°" : deg3(w.crs), 18, NEAR_WHITE) + t(880, 633, "DIS", 16, LGRAY) +
+          t(L, 633, "BRG", 13.5, "#b7b7b7") + t(758, 633, w.crs === null ? "___°" : deg3(w.crs), 18, NEAR_WHITE) + t(880, 633, "DIS", 13.5, "#b7b7b7") +
           valUnit(1005, 633, w.dis === null ? "__._" : w.dis.toFixed(1), 18, "NM", 13, NEAR_WHITE) +
-          t(L, 657, "CRS", 16, LGRAY) + t(758, 657, w.crs === null ? "___°" : deg3(w.crs), 18, CYAN) +
-          button(L, 672, 92, 26, "Activate?", { size: 18, cursor: w.act });
+          t(L, 657, "CRS", 13.5, "#b7b7b7") + t(758, 657, w.crs === null ? "___°" : deg3(w.crs), 18, CYAN) +
+          button(L, 672, 92, 26, "Activate?", { size: 18, cursor: w.act }) + button(953, 672, 56, 26, "Hold?", { size: 18 });
         return { title: "Direct To", body };
       }
       case "PROC":
-        if (w.view === "menu") return { title: "Procedures", body: w.items.map((m, i) => { const y = 541 + i * 19;
-          return i === w.item ? hiText(L, y, esc(m.label), 16) : t(L, y, esc(m.label), 16, m.enabled ? CYAN : DIS_GRAY); }).join("") };
+        if (w.view === "menu") return { title: "Procedures", body: w.items.map((m, i) => { const y = 536 + i * 24, label = esc(procLabel(m.label));
+          return i === w.item ? hiText(714, y, label, 18) : t(714, y, label, 18, m.enabled ? CYAN : "#464646"); }).join("") };
         if (w.view === "ask") return { title: "Not Approved For GPS", body: t(L, 548, "GPS guidance is for monitoring only.", 16, NEAR_WHITE) +
           t(L, 576, esc(w.question), 16, NEAR_WHITE) + button(760, 640, 70, 26, "Yes", { cursor: w.yes }) + button(890, 640, 70, 26, "No", { cursor: !w.yes }) };
         {
@@ -299,11 +309,16 @@ export class NxiPfd {
           return { title: `Select ${name}`, body };
         }
       case "MENU": {
-        const top = firstRow(w.cursor, w.options.length, 7);
-        const body = (w.options.length ? w.options.slice(top, top + 7).map((m, i) => { const y = 548 + i * 22;
-          return top + i === w.cursor ? hiText(L, y, esc(m.label), 16) : t(L, y, esc(m.label), 16, m.enabled ? NEAR_WHITE : DIS_GRAY); }).join("")
-          : t(L, 548, "No Options", 16, NEAR_WHITE)) + (w.options.length > 7 ? scrollBar(1011, 530, 704, top / w.options.length, (top + 7) / w.options.length) : "");
-        return { title: "Page Menu", body };
+        // A gray panel over the popup: its own gray title, then an Options group box with three rows of 24.
+        const top = firstRow(w.cursor, w.options.length, 3);
+        const rows = w.options.length ? w.options.slice(top, top + 3).map((m, i) => { const y = 600 + i * 24;
+          return top + i === w.cursor ? hiText(724, y, esc(m.label), 16) : t(724, y, esc(m.label), 16, m.enabled ? CYAN : "#464646"); }).join("")
+          : t(724, 600, "No Options", 16, NEAR_WHITE);
+        const body = `<rect x="714" y="490" width="306" height="194" rx="10" fill="#323232" stroke="#969696" stroke-width="4"/>` +
+          t(867, 538, "Page Menu", 16, "#828282", "middle") +
+          groupBox({ x: 717, y: 572, w: 300, h: 96, title: "Options", body: rows + (w.options.length > 3 ? scrollBar(1009, 580, 660, top / w.options.length, (top + 3) / w.options.length) : "") });
+        // The popup is the panel's size, so only the panel's frame shows.
+        return { title: "", x: 712, y: 488, w: 310, h: 198, body };
       }
       case "TOOL": {
         let title = "", y = 520, body = "";

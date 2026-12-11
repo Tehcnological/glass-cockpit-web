@@ -106,7 +106,7 @@ export const eisStrip = (e: EngineDraw, mode: "normal" | "engine" = "normal", gg
     add(textRow(0, y, "VOLTS", e.volts.toFixed(1), bandInk(e.volts, gg.volts.bands)), ROW_H);
     if (e.battAmps != null) add(textRow(0, y, "BATT AMPS", `${e.battAmps > 0 ? "+" : ""}${Math.round(e.battAmps)}`, bandInk(e.battAmps, gg.battAmps.bands)), ROW_H);
   }
-  m += fuelQty(4, Math.max(y + 5, 622), e.fuel, gg.fuel);
+  m += fuelQty(4, y + 5, e.fuel, gg.fuel);
   return g("eis", m);
 };
 /**
