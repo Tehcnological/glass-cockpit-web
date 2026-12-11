@@ -205,3 +205,13 @@ test("PFD visual pass: leg in the status bar, reference box only with a referenc
   assert.match(nogp, />NO</);
   assert.match(nogp, />GP</);
 });
+
+test("review: armed modes all shown, odd selected altitudes kept, wide softkey values stacked", async () => {
+  const { statusBar, softkeyBar, keyRow } = await import("../dist/nxi/kit.js");
+  const bar = statusBar({ from: null, to: null, dis: "", brg: "", lat: "", latArm: "", ap: "", vert: "VS", vertArm: "ALTV /V GP" });
+  assert.match(bar, />ALTV \/V</);
+  assert.match(bar, />GP</);
+  assert.match(drawPfd({ ...PFD, selAlt: 4037 }), />40<\/tspan><tspan font-size="20">37</);
+  const keys = softkeyBar(keyRow({ label: "Bearing 2", value: "NAV2" }));
+  assert.match(keys, /text-anchor="middle"[^>]*>Bearing 2</); // stacked: label centered over the value
+});

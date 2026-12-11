@@ -171,9 +171,9 @@ export function drawPfd(s) {
     if (!s.ua)
         m += g("sel-alt", `<path d="M700 110V80H800A10 10 0 0 1 810 90V110" fill="${saBg}" stroke="#606060"/>` +
             `<path d="${notchR(706, 95, 8, 16, 8, 4, 2)}" fill="${saInk}"/>` +
-            // Hundreds of feet then a smaller "00", as on the tape; a single 0 at zero; dashes with none.
+            // Hundreds of feet then the last two digits smaller, as on the tape; a single 0 at zero; dashes with none.
             (s.selAlt == null ? t(790, 104, "----", 24, saInk, "end") : s.selAlt === 0 ? t(790, 104, "0", 20, saInk, "end")
-                : valUnit(790, 104, Math.round(s.selAlt / 100), 24, "00", 20, saInk, "end")));
+                : valUnit(790, 104, Math.trunc(s.selAlt / 100) || "", 24, String(Math.abs(s.selAlt) % 100).padStart(s.selAlt >= 100 ? 2 : 1, "0"), 20, saInk, "end")));
     // VNAV target altitude (PDF 77), magenta beside the selected altitude box.
     if (s.vnavTarget != null)
         m += g("vnav-target", `<rect x="813" y="80" width="60" height="25" rx="3" fill="#000000" stroke="#606060"/>` + t(843, 100, s.vnavTarget, 20, MAG, "middle"));
