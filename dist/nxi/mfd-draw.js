@@ -1,7 +1,7 @@
 // The G1000 NXi MFD frame and its shared pieces: engine strip gauges, navigation data bar, page group window, page menu,
 // map settings, from the G1000 NXi Pilot's Guide (190-03296-00, sections 1, 3 and 5). This package's own art. The pages
 // draw into the area right of the engine strip (x 150 to 1024, y 55 to 733). DOM-free.
-import { W, CYAN, MAG, GREEN, TITLE_GRAY, OFF_GRAY, VAL_WHITE, WIN_GRAY, YELLOW, RED, LGRAY, NEAR_WHITE, LINE_GRAY, PANEL_GRAY, t, g, pol, ray, sector, groupBox, mfdWindow, textW, softkeyBar, navBar, comBar, scrollBar, } from "./kit.js";
+import { W, CYAN, MAG, GREEN, TITLE_GRAY, OFF_GRAY, VAL_WHITE, WIN_GRAY, YELLOW, RED, LGRAY, NEAR_WHITE, LINE_GRAY, PANEL_GRAY, t, g, pol, ray, sector, groupBox, mfdWindow, fontW, softkeyBar, navBar, comBar, scrollBar, } from "./kit.js";
 import { firstRow } from "../ui-model.js";
 /** The metal shades of cylinder bars (white across the middle) and the two fuel pointers (white at 30% and at 70%). */
 export const MFD_DEFS = `<linearGradient id="nxi-metal"><stop offset="0" stop-color="#505050"/><stop offset=".3" stop-color="#ffffff"/><stop offset=".7" stop-color="#ffffff"/><stop offset="1" stop-color="#505050"/></linearGradient>` +
@@ -40,11 +40,13 @@ export const dial = (x, y, gg, value) => {
         `<path d="M${pol(cx, cy, R, -105)}A${R} ${R} 0 1 1 ${pol(cx, cy, R, 105)}" fill="none" stroke="#ffffff"/>` +
         `<path d="${[gg.min, ...(gg.ticks ?? []), gg.max].map((v) => ray(cx, cy, 53, R, ang(v))).join("")}" stroke="#ffffff"/>` +
         (gg.limits ?? []).map(([v, c]) => `<path d="${ray(cx, cy, R - 15, R, ang(v))}" stroke="${c}" stroke-width="2"/>`).join("") +
-        t(x + 71, y + 60, gg.title ?? "", 14, "#ffffff", "middle") + (gg.unit ? t(x + 65, y + 79, gg.unit, 12, "#ffffff", "middle") : "") +
         `<path d="M${cx - 7} ${cy}A7 7 0 0 1 ${cx + 7} ${cy}Z" fill="#1e1e1e"/>` +
         `<path d="M-1 -6V-44L-5 -50L0 -61L5 -50L1 -44V-6Z" transform="translate(${cx} ${cy}) rotate(${ang(value).toFixed(1)})" fill="#ffffff" stroke="#000000" stroke-width=".5"/>` +
+        // The title and unit over the needle on a black halo, so a needle pointing up does not cross them out.
+        halo(x + 71, y + 60, gg.title ?? "", 14) + (gg.unit ? halo(x + 65, y + 79, gg.unit, 12) : "") +
         t(x + 6, y + 103, gg.min, 12) + t(x + 112, y + 103, gg.max, 12) + t(x + 70, y + 105, fmt(gg, value), 30, bandInk(value, gg.bands), "middle");
 };
+const halo = (x, y, s, size) => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" style="fill:#ffffff;stroke:#000000;stroke-width:3;paint-order:stroke">${s}</text>`;
 /** Horizontal bar gauge, 142 wide and 40 tall: title and value above, bands, a house-shaped pointer. */
 export const bar = (x, y, gg, value, w = 142) => {
     const L = x + 11, R = x + w - 8, ay = y + 35, px = (v) => L + frac(gg, v) * (R - L), p = +px(value).toFixed(1);
@@ -68,8 +70,11 @@ export const fuelQty = (x, y, [l, r], gg = GAUGES_172S.fuel) => {
     m += `<path d="M39 5V85M109 5V85M35 5H43M35 85H43M105 5H113M105 85H113${[gg.min, ...(gg.ticks ?? []), gg.max].map((v) => `M30 ${vy(v)}H39M109 ${vy(v)}H118`).join("")}" stroke="#ffffff"/>`;
     m += t(74, 9, gg.max, 12, "#ffffff", "middle");
     m += `<path d="M12 ${vy(l)}H34L22 ${vy(l) + 10}V86H12Z" fill="url(#nxi-metal-l)"/><path d="M130 ${vy(r)}H108L120 ${vy(r) + 10}V86H130Z" fill="url(#nxi-metal-r)"/>`;
+    // The row under the scales spread evenly across the gauge: left value, title, right value.
+    const vl = Math.round(l), vr = Math.round(r), wl = fontW(vl, 18), wt = fontW("FUEL QTY GAL", 15), gap = (142 - wl - wt - fontW(vr, 18)) / 4;
     return `<g transform="translate(${x} ${y}) scale(.96)">${m}</g>` +
-        t(x + 3, y + 101, Math.round(l), 18, bandInk(l, gg.bands)) + t(x + 71, y + 100, "FUEL QTY GAL", 15, "#ffffff", "middle") + t(x + 139, y + 101, Math.round(r), 18, bandInk(r, gg.bands), "end");
+        t(+(x + gap).toFixed(1), y + 101, vl, 18, bandInk(l, gg.bands)) + t(+(x + 2 * gap + wl + wt / 2).toFixed(1), y + 100, "FUEL QTY GAL", 15, "#ffffff", "middle") +
+        t(+(x + 142 - gap).toFixed(1), y + 101, vr, 18, bandInk(r, gg.bands), "end");
 };
 /**
  * The engine strip, x 0 to 150: its gauges stacked from the top with 5 between them. "engine": the EIS - Engine page's
@@ -161,9 +166,11 @@ export const pageGroupWindow = (groups, group, pages, sel) => {
     const x = 762, w = 262, tabH = 26, h = 10 + pages.length * 19 + tabH, y = 734 - h, lineY = 734 - tabH;
     let m = `<rect x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${h - 1}" fill="#000000" stroke="${WIN_GRAY}"/>`;
     m += pages.map((p, i) => t(x + 6, y + 20 + i * 19, p.name, 16, i === sel ? CYAN : p.dim ? OFF_GRAY : TITLE_GRAY)).join("");
+    // Tabs 10 in, padded about 5 each side, less if the names need it to fit the window.
+    const pad = Math.min(5, (w - 12 - groups.reduce((a, n) => a + fontW(n, 16), 0)) / (2 * groups.length));
     let tx = x + 10, line = `M${x} ${lineY}`;
     m += groups.map((name) => {
-        const tw = textW(name, 16) + 10, on = name === group, out = t(+(tx + tw / 2).toFixed(1), 727, name, 16, on ? CYAN : TITLE_GRAY, "middle");
+        const tw = fontW(name, 16) + 2 * pad, on = name === group, out = t(+(tx + tw / 2).toFixed(1), 727, name, 16, on ? CYAN : TITLE_GRAY, "middle");
         if (on)
             line += `H${tx.toFixed(1)}V733M${(tx + tw).toFixed(1)} 733V${lineY}`;
         tx += tw;
@@ -173,7 +180,7 @@ export const pageGroupWindow = (groups, group, pages, sel) => {
 };
 /** Text under the cursor: a cyan box behind it, black text. */
 export const cursorText = (x, y, s, size = 18, anchor = "start", hi = CYAN) => {
-    const w = textW(s, size), left = anchor === "end" ? x - w : anchor === "middle" ? x - w / 2 : x;
+    const w = fontW(s, size), left = anchor === "end" ? x - w : anchor === "middle" ? x - w / 2 : x;
     return `<rect x="${+(left - 3).toFixed(1)}" y="${y - size + 2}" width="${+(w + 6).toFixed(1)}" height="${size + 4}" fill="${hi}"/>` + t(x, y, s, size, "#000000", anchor);
 };
 /** The PAGE MENU window (MENU key), 382 wide from y 56, fitted to its options: an Options box, unusable options subdued, the return prompt under it. */
@@ -188,7 +195,7 @@ export const pageMenu = (items, cursor, title = "Page Menu", w = 382) => {
 };
 /** Arrow selector in a settings row: the value between two small triangles, green where it can step, gray where not. */
 export const stepSel = (x, y, value, { left = true, right = true, size = 16, cursor = false } = {}) => {
-    const vw = textW(value, size), th = size * 0.6, tw = th * 0.6, my = +(y - size * 0.35).toFixed(1);
+    const vw = fontW(value, size), th = size * 0.6, tw = th * 0.6, my = +(y - size * 0.35).toFixed(1);
     const tri = (apex, dir, on) => `<path d="M${+apex.toFixed(1)} ${my}l${+(-dir * tw).toFixed(1)} ${+(-th / 2).toFixed(1)}v${+th.toFixed(1)}Z" fill="${on ? GREEN : PANEL_GRAY}"/>`;
     return tri(x, -1, left) + (cursor ? cursorText(x + tw + 4, y, value, size) : t(+(x + tw + 4).toFixed(1), y, value, size, CYAN)) + tri(x + tw + vw + 12, 1, right);
 };

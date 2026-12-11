@@ -1,17 +1,17 @@
 import { TRIP_INPUTS } from "../../mfd/aux-group.js";
 import { SETUP_FIELDS, clockText, ete, hms, setupValue } from "../../aux-pages.js";
 import { latLon } from "../../nav.js";
-import { CYAN, GREEN, NEAR_WHITE, LGRAY, DIS_GRAY, PANEL_GRAY, FRAME_GRAY, TITLE_GRAY, t, groupBox, hiText, button, scrollBar, textW, deg3 } from "../kit.js";
+import { CYAN, GREEN, NEAR_WHITE, LGRAY, DIS_GRAY, PANEL_GRAY, FRAME_GRAY, TITLE_GRAY, t, groupBox, button, scrollBar, fontW, deg3 } from "../kit.js";
 import { boxMap } from "./fpl.js";
-import { AREA, esc } from "./page.js";
+import { AREA, esc, gaps, hi } from "./page.js";
 const bg = () => `<rect x="${AREA.x}" y="${AREA.y}" width="${AREA.w}" height="${AREA.h}" fill="${PANEL_GRAY}"/>`;
 const box = (x, y, w, h, title, body = "") => groupBox({ x, y, w, h, title, body });
 const rule = (x1, x2, y) => `<path d="M${x1} ${y}H${x2}" stroke="${FRAME_GRAY}"/>`;
 /** Underscores spaced, so each reads as a dash (no data). */
-const blank = (s) => s.replace(/_+/g, (b) => [...b].join(" "));
+const blank = gaps;
 /** A gray label at x0 and its value right-aligned at x1, a smaller unit after it; on the cursor, a cyan box. */
 function lv(x0, x1, y, label, value, { ink = NEAR_WHITE, unit = "", cur = false, size = 20 } = {}) {
-    const v = blank(value), w = textW(v, size) + (unit ? textW(unit, size * 0.65) : 0);
+    const v = blank(value), w = fontW(v, size) + (unit ? fontW(unit, Math.round(size * 0.65)) : 0);
     const val = unit
         ? `<text x="${x1}" y="${y}" text-anchor="end" style="fill:${cur ? "#000000" : ink}"><tspan font-size="${size}">${v}</tspan><tspan font-size="${Math.round(size * 0.65)}">${unit}</tspan></text>`
         : t(x1, y, v, size, cur ? "#000000" : ink, "end");
@@ -47,8 +47,8 @@ export const AUX_PAGES = {
         const leg = v.leg === "REM" ? "REM" : String(v.leg).padStart(2, "0");
         let input = boxMap(c, "trip-map", { x: 173, y: 95, w: 269, h: 280, cx: 307.5, cy: 235, px: 140 }) + `<rect x="173" y="95" width="269" height="280" fill="none" stroke="${FRAME_GRAY}"/>` +
             t(731, 113, "Page Mode -", 17, LGRAY, "end") + t(741, 113, v.manual ? "Manual" : "Auto", 20, NEAR_WHITE) + rule(458, 1000, 120) +
-            t(458, 146, "LEG", 17, LGRAY) + (cur(0) ? hiText(500, 146, leg, 20) : t(500, 146, leg, 20, CYAN)) +
-            t(458, 175, esc(v.from ?? "____"), 20, NEAR_WHITE) + t(590, 174, "→", 18, NEAR_WHITE, "middle") + t(614, 175, esc(v.to ?? "____"), 20, NEAR_WHITE) + rule(458, 713, 190) +
+            t(458, 146, "LEG", 17, LGRAY) + (cur(0) ? hi(500, 146, leg, 20) : t(500, 146, leg, 20, CYAN)) +
+            t(458, 175, esc(v.from ?? blank("____")), 20, NEAR_WHITE) + t(590, 174, "→", 18, NEAR_WHITE, "middle") + t(614, 175, esc(v.to ?? blank("____")), 20, NEAR_WHITE) + rule(458, 713, 190) +
             lv(458, 713, 229, "Departure Time", dep, { unit: depU });
         // GS, fuel flow and fuel on board in the middle column; the air data at the right. AUTO has no air data.
         const at = [[458, 713, 259], [458, 713, 289], [458, 713, 318], [746, 1000, 146], [746, 1000, 175], [746, 1000, 204], [746, 1000, 233]];
@@ -79,7 +79,7 @@ export const AUX_PAGES = {
     // what starts them, trip statistics, and the scheduler. shortcut: no Flight Data Logger box (not ported).
     Utility(_c, page) {
         const v = page.view(), u = v.setup, on = (f) => v.crsr && v.field === f;
-        const field = (x, y, s, f, size = 20) => (on(f) ? hiText(x, y, s, size) : t(x, y, s, size, CYAN));
+        const field = (x, y, s, f, size = 20) => (on(f) ? hi(x, y, s, size) : t(x, y, s, size, CYAN));
         const [dep, depU] = v.departure === null ? ["__:__", ""] : clock(v.departure, u);
         let out = bg() + box(176, 79, 397, 104, "Timers", t(185, 111, "Generic", 18, LGRAY) + field(300, 111, v.up ? "Up" : "Dn", "dir") +
             button(338, 93, 102, 25, v.action[0] + v.action.slice(1).toLowerCase(), { cursor: on("action"), size: 18, ink: NEAR_WHITE }) +
@@ -99,7 +99,7 @@ export const AUX_PAGES = {
             const time = r.type === "Event"
                 ? (r.at === null ? "__-___-__ __:__" : `${dateText(r.at, u)} ${clock(r.at, u)[0]}`)
                 : hms(r.due === null ? r.timer : Math.max(0, (r.due - v.now) / 1000));
-            sched += t(606, y0, "Message", 18, LGRAY) + (at("text") ? hiText(975, y0, text, 18, "end") : t(975, y0, text, 18, r.text ? CYAN : NEAR_WHITE, "end")) +
+            sched += t(606, y0, "Message", 18, LGRAY) + (at("text") ? hi(975, y0, text, 18, "end") : t(975, y0, text, 18, r.text ? CYAN : NEAR_WHITE, "end")) +
                 lv(606, 975, y0 + 30, "Type", r.type, { ink: CYAN, cur: at("type") }) +
                 lv(606, 975, y0 + 60, r.type === "Event" ? "Time" : "Remaining", time, { ink: CYAN, cur: at("time") }) + rule(606, 981, y0 + 76);
         });
@@ -131,7 +131,7 @@ export const AUX_PAGES = {
         const v = page.view(), u = v.setup, now = v.now, mv = c.state.magVar;
         const COLS = [[169, 265], [454, 266], [740, 265]];
         const row = (col, y, label, value, { unit = "", ink = "#ffffff", cur = false } = {}) => {
-            const [x, w] = COLS[col], x1 = x + w - 7, val = blank(value), vw = textW(val, 20) + (unit ? textW(unit, 14) : 0);
+            const [x, w] = COLS[col], x1 = x + w - 7, val = blank(value), vw = fontW(val, 20) + (unit ? fontW(unit, 14) : 0);
             return t(x + 7, y, label, 15, TITLE_GRAY) + (cur ? `<rect x="${+(x1 - vw - 3).toFixed(1)}" y="${y - 17}" width="${+(vw + 5).toFixed(1)}" height="22" fill="${CYAN}"/>` : "") +
                 `<text x="${x1}" y="${y}" text-anchor="end" style="fill:${cur ? "#000000" : ink}"><tspan font-size="20">${val}</tspan>${unit ? `<tspan font-size="14">${unit}</tspan>` : ""}</text>`;
         };

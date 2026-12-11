@@ -5,7 +5,7 @@ import type { MapData, MapGeometry } from "../../map.js";
 import { TRAFFIC_RANGES, rangeLabel, mapUp } from "../../map.js";
 import { panProject, type Pan, type panInfo } from "../../pan.js";
 import { latLon } from "../../nav.js";
-import { CYAN, VAL_WHITE, AMBER, YELLOW, t, mapBox, northArrow, pol, textW } from "../kit.js";
+import { CYAN, VAL_WHITE, AMBER, YELLOW, t, mapBox, northArrow, pol, fontW } from "../kit.js";
 import { drawNxiMap, mapIndicators, oriented } from "../map-draw.js";
 import { AREA, type PageDraw } from "./page.js";
 import type { MfdController } from "../../mfd-controller.js";
@@ -49,7 +49,8 @@ export function nxiPanMarkup(p: Pan, info: ReturnType<typeof panInfo>, m: MapGeo
     swap("fill", "#ffffff", "#000000") + swap("stroke", "#000000", "#ffffff") + `</path>`;
   const [dv, du] = info.dis.match(/^([\d.]+)(\D*)$/)?.slice(1) ?? [info.dis, ""];
   const bx = m.x + 89, by = m.y + 1, ll = bx + 2 + 90 + 4 + 75 + 6, mid = by + 27;
-  const box = infoBox(bx, by, ll - bx + Math.max(textW(latLon(info.lat, "N", "S"), 16), textW(latLon(info.lon, "E", "W"), 16)) + 8, 42) +
+  // The box ends 2 past the wider of latitude and longitude (bold, so a pixel more), with its border.
+  const box = infoBox(bx, by, ll - bx + Math.max(fontW(latLon(info.lat, "N", "S"), 16), fontW(latLon(info.lon, "E", "W"), 16)) + 4, 42) +
     bold(bx + 3, mid, "DIS", 16, VAL_WHITE) + `<text x="${bx + 92}" y="${mid}" font-weight="bold" text-anchor="end" style="fill:${CYAN}"><tspan font-size="16">${dv}</tspan><tspan font-size="11">${du}</tspan></text>` +
     bold(bx + 96, mid, "BRG", 16, VAL_WHITE) + bold(bx + 171, mid, info.brg, 16, CYAN, "end") +
     bold(ll, by + 18, latLon(info.lat, "N", "S"), 16, CYAN) + bold(ll, by + 37, latLon(info.lon, "E", "W"), 16, CYAN);
@@ -103,7 +104,7 @@ function vsd(s: { range: number; alt: number; selectedAlt: number | null }): str
   }
   v.ticks.forEach((label, i) => {
     const x = Math.min(L + ((i + 1) / 4) * (R - L), R - 24);
-    out += t(+x.toFixed(1), Y + 227, i === 3 ? `${label}NM` : label, 15, "#ffffff", "middle");
+    out += t(+x.toFixed(1), Y + 225, i === 3 ? `${label}NM` : label, 15, "#ffffff", "middle");
   });
   const a = Math.min(B, Math.max(T, yOf(s.alt)));
   return out + t(X + 4, Y + 16, "TRK", 15) + t(X + 870, Y + 16, "TERRAIN N/A", 15, YELLOW, "end") +
@@ -126,7 +127,7 @@ export const MAP_PAGES: Record<string, PageDraw> = {
     const mark = (r: number, a: number, k: number) => { const [x, y] = pol(m.cx, m.cy, r, a).split(" ").map(Number); return `<rect x="${x - k / 2}" y="${y - k / 2}" width="${k}" height="${k}" fill="#ffffff"/>`; };
     out += ring(R) + ring(R / 2);
     for (let a = 0; a < 360; a += 30) out += a % 90 ? mark(R, a, 5) : mark(R, a, 10) + mark(R / 2, a, 10);
-    const rangeBox = (r: number, n: number) => { const [x, y] = pol(m.cx, m.cy, r, 225).split(" ").map(Number), w = textW(n, 16) + textW("NM", 11.2) + 6;
+    const rangeBox = (r: number, n: number) => { const [x, y] = pol(m.cx, m.cy, r, 225).split(" ").map(Number), w = fontW(n, 16) + fontW("NM", 11.2) + 7;
       return mapBox(+(x - w / 2).toFixed(1), +(y - 10.5).toFixed(1), n, "NM"); };
     out += rangeBox(R, outer) + (v.ri > 0 ? rangeBox(R / 2, TRAFFIC_RANGES[v.ri - 1]) : "");
     out += mapBox(m.x - 1, m.y + 1, "HDG UP") + northArrow(m.x + 36, m.y + 57, 64, -mapUp(md));
