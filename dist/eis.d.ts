@@ -26,17 +26,27 @@ export declare function leanMarkup(e: Engine, lean: LeanAssist): string;
 /** The SYSTEM page: oil pressure and temperature, and the fuel calculator (fuel flow, GAL USED, GAL REM; GAL REM cyan
  * while its keys are up). Engine hours and the electrical block are below, as on the ENGINE page. */
 export declare function systemMarkup(e: Engine, fuel: FuelCalc, editing: boolean): string;
-/** The strip with its three pages. The lean assist and fuel calculator live here, in the unit, not in the host's state. */
-export declare class EisStrip {
-    private page;
+/** The lean assist and fuel calculator, DOM-free. They live in the unit, not in the host's state. */
+export declare class EngineCalc {
     lean: LeanAssist;
     fuel: FuelCalc;
+    /** Counts fuel and watches for a peak, whatever the page. */
+    update(e: Engine, now: number): void;
+}
+/** The strip with its three pages, drawing `calc`'s lean assist and fuel calculator. */
+export declare class EisStrip {
+    private page;
+    readonly calc: EngineCalc;
     private band;
     /** FG1000's gauges the LEAN and SYSTEM pages replace, found once (any missing are skipped). */ private gauges;
     private drawn;
-    constructor(page: Page);
-    /** Draws the page for the softkey menu `menu`; counts fuel and watches for a peak whatever the page. */
+    constructor(page: Page, calc?: EngineCalc);
+    get lean(): LeanAssist;
+    get fuel(): FuelCalc;
+    /** Updates `calc` and draws the page for the softkey menu `menu`. */
     draw(e: Engine, menu: string, now?: number): void;
+    /** Draws the page for the softkey menu `menu`, without updating `calc`. */
+    paint(e: Engine, menu: string): void;
 }
 interface Box {
     x: number;

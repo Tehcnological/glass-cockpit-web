@@ -14,6 +14,9 @@ export declare const pad: (s: string | number, n: number, c?: string) => string;
 export declare const deg3: (d: number) => string;
 /** `v`, or `shown` while `v` is within `band` degrees of it, so a readout does not flicker (the trainer's heading box, 0.7°). */
 export declare const steady: (shown: number | null, v: number, band: number) => number;
+/** Runs `fn` in `sec` seconds; returns what cancels it. Injected where the tests run time by hand. */
+export type Later = (sec: number, fn: () => void) => () => void;
+export declare const later: Later;
 export declare const matrixAttr: (m: DOMMatrix) => string;
 /** An element's own transform attribute as one matrix, read without layout. */
 export declare function ownMatrix(e: SVGGraphicsElement): DOMMatrix;

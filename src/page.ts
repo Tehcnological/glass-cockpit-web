@@ -24,6 +24,13 @@ export const deg3 = (d: number) => pad(Math.round(mod(d, 360)) % 360 || 360, 3, 
 export const steady = (shown: number | null, v: number, band: number) =>
   shown !== null && Math.abs(mod(v - shown + 180, 360) - 180) < band ? shown : v;
 
+/** Runs `fn` in `sec` seconds; returns what cancels it. Injected where the tests run time by hand. */
+export type Later = (sec: number, fn: () => void) => () => void;
+export const later: Later = (sec, fn) => {
+  const t = setTimeout(fn, sec * 1000);
+  return () => clearTimeout(t);
+};
+
 export const matrixAttr = (m: DOMMatrix) => `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`;
 /** An element's own transform attribute as one matrix, read without layout. */
 export function ownMatrix(e: SVGGraphicsElement): DOMMatrix {

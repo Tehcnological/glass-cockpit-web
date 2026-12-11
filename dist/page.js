@@ -11,6 +11,10 @@ export const pad = (s, n, c = " ") => String(s).padStart(n, c);
 export const deg3 = (d) => pad(Math.round(mod(d, 360)) % 360 || 360, 3, "0") + "°";
 /** `v`, or `shown` while `v` is within `band` degrees of it, so a readout does not flicker (the trainer's heading box, 0.7°). */
 export const steady = (shown, v, band) => shown !== null && Math.abs(mod(v - shown + 180, 360) - 180) < band ? shown : v;
+export const later = (sec, fn) => {
+    const t = setTimeout(fn, sec * 1000);
+    return () => clearTimeout(t);
+};
 export const matrixAttr = (m) => `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`;
 /** An element's own transform attribute as one matrix, read without layout. */
 export function ownMatrix(e) {

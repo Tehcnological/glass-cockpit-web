@@ -1,0 +1,211 @@
+// PfdController without a display: softkey paths, XPDR code entry, DIRECT TO, CLR's order and the profile, on a clock
+// run by hand.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { PfdController } from "../dist/pfd-controller.js";
+import { CLASSIC } from "../dist/profiles/classic.js";
+
+function clock() {
+  let t = 0;
+  const q = [];
+  return {
+    now: () => t,
+    later: (sec, fn) => {
+      const e = { at: t + sec * 1000, fn };
+      q.push(e);
+      return () => (e.fn = null);
+    },
+    run(ms) {
+      t += ms;
+      for (const e of q.filter((e) => e.fn && e.at <= t).sort((a, b) => a.at - b.at)) {
+        const fn = e.fn;
+        e.fn = null;
+        fn();
+      }
+    },
+  };
+}
+
+function make(profile) {
+  const c = clock();
+  const changes = [];
+  const pfd = new PfdController({ startup: 0, now: c.now, later: c.later, onChange: (p) => changes.push(p) }, profile);
+  pfd.set({});
+  const S = (n) => pfd.input({ control: "SOFTKEY", value: n });
+  const K = (control, value = 1) => pfd.input({ control, value });
+  const labels = () => pfd.softkeys().map((k) => k.label);
+  return { pfd, c, changes, S, K, labels };
+}
+
+const points = [{ id: "KAAA", type: "APT", lat: 33.4, lon: -112 }, { id: "ABC", type: "VOR", lat: 33.5, lon: -111.85 }];
+const airports = [{ id: "KAAA", name: "Demo Field", lat: 33.4, lon: -112, elev: 1200, runways: [], freqs: [] }];
+
+test("softkeys: the top menu, PFD and back, INSET and OFF, WIND's options", () => {
+  const { pfd, S, labels } = make();
+  assert.deepEqual(labels(), ["", "INSET", "", "PFD", "OBS", "CDI", "DME", "XPDR", "IDENT", "TMR/REF", "NRST", "ALERTS"]);
+  assert.equal(pfd.softkeys()[4].dim, true, "OBS is dim with no flight plan");
+  S(4);
+  assert.equal(pfd.ui.menu, "pfd");
+  assert.equal(labels()[0], "SYN VIS");
+  S(3); // WIND
+  S(4); // OPTN2
+  assert.equal(pfd.ui.wind, 2);
+  assert.equal(pfd.softkeys()[3].lit, true);
+  S(11); // back to PFD
+  S(11); // back to the top
+  assert.equal(pfd.ui.menu, "top");
+  S(2); // INSET
+  assert.equal(pfd.ui.inset, true);
+  assert.equal(pfd.insetView().on, true);
+  S(1); // OFF
+  assert.deepEqual([pfd.ui.inset, pfd.ui.menu], [false, "top"]);
+});
+
+test("softkeys: CDI cycles and reports; a window key lights while its window is open", () => {
+  const { pfd, S, changes } = make();
+  S(6);
+  assert.deepEqual(changes.at(-1), { cdiSource: "NAV2" });
+  S(11); // NRST
+  assert.equal(pfd.ui.window, "NRST");
+  assert.equal(pfd.softkeys()[10].lit, true);
+  assert.equal(pfd.windowView().kind, "NRST");
+  S(11);
+  assert.equal(pfd.ui.window, null);
+});
+
+test("XPDR: CODE takes four digits, sets the code and goes back to the top menu; the readout holds 2 s", () => {
+  const { pfd, S, c, changes } = make();
+  S(8); // XPDR
+  S(3); // STBY
+  assert.deepEqual(changes.at(-1), { xpdr: { mode: "STBY", code: "1200", ident: false } });
+  S(8); // CODE
+  assert.equal(pfd.ui.menu, "code");
+  S(5); // 4
+  S(6); // 5
+  assert.deepEqual(pfd.xpdrView(), { mode: "STBY", white: true, code: "45  " });
+  S(3); // 2
+  S(2); // 1
+  assert.equal(pfd.ui.menu, "top");
+  assert.equal(pfd.state.xpdr.code, "4521");
+  assert.equal(pfd.xpdrView().code, "4521");
+  pfd.set({ xpdr: { ...pfd.state.xpdr, code: "7000" } }); // the host's code, held off for 2 s
+  assert.equal(pfd.xpdrView().code, "4521");
+  c.run(2001);
+  assert.equal(pfd.xpdrView().code, "7000");
+});
+
+test("XPDR: BKSP on nothing and BACK cancel; entry times out 10 s after the last key; IDENT for 18 s", () => {
+  const { pfd, S, c } = make();
+  S(8);
+  S(8); // CODE
+  S(10); // BKSP with nothing typed
+  assert.deepEqual([pfd.ui.menu, pfd.ui.xpdrEdit], ["xpdr", null]);
+  S(8);
+  S(2); // 1
+  c.run(10000);
+  assert.equal(pfd.tick(), false);
+  c.run(1);
+  assert.equal(pfd.tick(), true);
+  assert.deepEqual([pfd.ui.menu, pfd.ui.xpdrEdit], ["top", null]);
+  S(9); // IDENT
+  assert.equal(pfd.xpdrView().mode, "IDNT");
+  c.run(18000);
+  assert.equal(pfd.state.xpdr.ident, false);
+});
+
+test("DTO: opens on the active waypoint; ENT to ACTIVATE?, ENT flies direct", () => {
+  const { pfd, K, changes } = make();
+  pfd.set({ points, airports, route: ["ABC", "KAAA"], activeLeg: 1, lat: 33.42, lon: -112.02 });
+  K("DTO");
+  const v = pfd.windowView();
+  assert.equal(v.kind, "DTO");
+  assert.equal(v.id, "KAAA");
+  assert.equal(v.act, true);
+  assert.ok(v.dis > 0 && v.crs !== null);
+  K("ENT");
+  assert.equal(pfd.ui.window, null);
+  assert.ok(changes.at(-1).directFrom, "a direct-to from the aircraft");
+});
+
+test("DTO: an identifier spelled on the keyboard, ENT takes it, ENT again activates", () => {
+  const { pfd, K } = make();
+  pfd.set({ points, airports });
+  K("DTO");
+  assert.equal(pfd.windowView().id, null);
+  for (const ch of "KAAA") K("CHAR", ch.charCodeAt(0));
+  assert.equal(pfd.windowView().id, "KAAA_");
+  K("ENT");
+  assert.deepEqual(pfd.ui.dto, { id: "KAAA", act: true });
+  K("ENT");
+  assert.equal(pfd.ui.window, null);
+  assert.equal(pfd.state.directFrom !== null, true);
+});
+
+test("CLR: the open window answers first, then XPDR code entry, then the window closes", () => {
+  const { pfd, S, K } = make();
+  pfd.set({ points, airports });
+  S(8);
+  S(8); // CODE
+  S(2); // 1
+  K("DTO");
+  K("CHAR", "K".charCodeAt(0)); // spelling in DIRECT TO
+  K("CLR");
+  assert.equal(pfd.ui.window, "DTO", "the spelling is cancelled, the window stays");
+  assert.equal(pfd.ui.xpdrEdit, "1", "code entry untouched");
+  K("CLR");
+  assert.deepEqual([pfd.ui.window, pfd.ui.xpdrEdit, pfd.ui.menu], ["DTO", null, "xpdr"]);
+  K("CLR");
+  assert.equal(pfd.ui.window, null);
+});
+
+test("CLR: NRST's airport information goes back to the list, then the window closes", () => {
+  const { pfd, S, K } = make();
+  pfd.set({ airports, lat: 33.42, lon: -112.02 });
+  S(11);
+  K("ENT");
+  assert.equal(pfd.windowView().info, true);
+  K("CLR");
+  assert.deepEqual([pfd.ui.window, pfd.ui.nrstInfo], ["NRST", false]);
+  K("CLR");
+  assert.equal(pfd.ui.window, null);
+});
+
+test("unusual attitude: the top menu with its map and window keys dim; windows other than ALERTS and DME hide", () => {
+  const { pfd, S } = make();
+  S(10); // TMR/REF
+  S(4); // PFD menu
+  pfd.set({ pitch: 40 });
+  assert.equal(pfd.ua, true);
+  assert.deepEqual(pfd.softkeys().filter((k) => k.dim).map((k) => k.label), ["INSET", "PFD", "OBS", "XPDR", "IDENT", "TMR/REF", "NRST"]);
+  assert.equal(pfd.windowView(), null);
+  pfd.set({ pitch: 0 });
+  assert.equal(pfd.ui.menu, "pfd", "the submenu comes back");
+  assert.equal(pfd.windowView().kind, "TMR/REF");
+});
+
+test("a profile: its own menus, and no window it does not list", () => {
+  const own = {
+    windows: CLASSIC.windows.filter((w) => w !== "PROC" && w !== "SETUP"),
+    menus: { ...CLASSIC.menus, top: (c) => [{ label: "ONE", act: () => c.openWindow("PROC") }, { label: "TWO", act: () => c.openWindow("NRST") }] },
+  };
+  const { pfd, S, K, labels } = make(own);
+  assert.deepEqual(labels(), ["ONE", "TWO"]);
+  S(1);
+  K("PROC");
+  K("MENU");
+  assert.equal(pfd.ui.window, null);
+  S(2);
+  assert.equal(pfd.ui.window, "NRST");
+});
+
+test("start-up: attitude and heading invalid until the AHRS aligns, reported once", () => {
+  const c = clock();
+  const changes = [];
+  const pfd = new PfdController({ startup: 45, now: c.now, later: c.later, onChange: (p) => changes.push(p) });
+  assert.deepEqual(pfd.failed(), { attitude: true, heading: true, airspeed: true, altitude: true, vsi: true });
+  c.run(5000);
+  assert.deepEqual(pfd.failed(), { attitude: true, heading: true });
+  c.run(40000);
+  assert.equal(pfd.aligning, false);
+  assert.deepEqual(changes, [{ aligning: false }]);
+});

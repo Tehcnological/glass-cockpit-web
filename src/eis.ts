@@ -122,25 +122,45 @@ export function systemMarkup(e: Engine, fuel: FuelCalc, editing: boolean): strin
     row("GAL REM", fuel.remaining.toFixed(1), 348, editing ? CYAN : "#ffffff");
 }
 
-/** The strip with its three pages. The lean assist and fuel calculator live here, in the unit, not in the host's state. */
-export class EisStrip {
+/** The lean assist and fuel calculator, DOM-free. They live in the unit, not in the host's state. */
+export class EngineCalc {
   lean = new LeanAssist();
   fuel = new FuelCalc();
+  /** Counts fuel and watches for a peak, whatever the page. */
+  update(e: Engine, now: number) {
+    this.fuel.burn(e.fuelFlow, now);
+    this.lean.update(e.cylinders, e.fuelFlow);
+  }
+}
+
+/** The strip with its three pages, drawing `calc`'s lean assist and fuel calculator. */
+export class EisStrip {
   private band: SVGGElement;
   /** FG1000's gauges the LEAN and SYSTEM pages replace, found once (any missing are skipped). */ private gauges: SVGElement[];
   private drawn = "";
 
-  constructor(private page: Page) {
+  constructor(private page: Page, readonly calc = new EngineCalc()) {
     const group = page.el("Group")!;
     this.gauges = BAND.map((id) => group.querySelector<SVGElement>(`[id="${id}"]`)).filter((g): g is SVGElement => !!g);
     this.band = group.appendChild(document.createElementNS(NS, "g"));
   }
 
-  /** Draws the page for the softkey menu `menu`; counts fuel and watches for a peak whatever the page. */
+  get lean() {
+    return this.calc.lean;
+  }
+  get fuel() {
+    return this.calc.fuel;
+  }
+
+  /** Updates `calc` and draws the page for the softkey menu `menu`. */
   draw(e: Engine, menu: string, now = Date.now()) {
+    this.calc.update(e, now);
+    this.paint(e, menu);
+  }
+
+  /** Draws the page for the softkey menu `menu`, without updating `calc`. */
+  paint(e: Engine, menu: string) {
     drawEis(this.page, e);
-    this.fuel.burn(e.fuelFlow, now);
-    this.lean.update(e.cylinders, e.fuelFlow);
     const view = eisView(menu);
     for (const g of this.gauges) g.style.display = view === "engine" ? "" : "none";
     const m = view === "lean" ? leanMarkup(e, this.lean) : view === "system" ? systemMarkup(e, this.fuel, menu === "galrem") : "";

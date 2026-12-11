@@ -105,25 +105,44 @@ export function systemMarkup(e, fuel, editing) {
         title("FUEL CALC", 274) + row("FFLOW GPH", e.fuelFlow.toFixed(1), 300) + row("GAL USED", fuel.used.toFixed(1), 324) +
         row("GAL REM", fuel.remaining.toFixed(1), 348, editing ? CYAN : "#ffffff");
 }
-/** The strip with its three pages. The lean assist and fuel calculator live here, in the unit, not in the host's state. */
-export class EisStrip {
-    page;
+/** The lean assist and fuel calculator, DOM-free. They live in the unit, not in the host's state. */
+export class EngineCalc {
     lean = new LeanAssist();
     fuel = new FuelCalc();
+    /** Counts fuel and watches for a peak, whatever the page. */
+    update(e, now) {
+        this.fuel.burn(e.fuelFlow, now);
+        this.lean.update(e.cylinders, e.fuelFlow);
+    }
+}
+/** The strip with its three pages, drawing `calc`'s lean assist and fuel calculator. */
+export class EisStrip {
+    page;
+    calc;
     band;
     /** FG1000's gauges the LEAN and SYSTEM pages replace, found once (any missing are skipped). */ gauges;
     drawn = "";
-    constructor(page) {
+    constructor(page, calc = new EngineCalc()) {
         this.page = page;
+        this.calc = calc;
         const group = page.el("Group");
         this.gauges = BAND.map((id) => group.querySelector(`[id="${id}"]`)).filter((g) => !!g);
         this.band = group.appendChild(document.createElementNS(NS, "g"));
     }
-    /** Draws the page for the softkey menu `menu`; counts fuel and watches for a peak whatever the page. */
+    get lean() {
+        return this.calc.lean;
+    }
+    get fuel() {
+        return this.calc.fuel;
+    }
+    /** Updates `calc` and draws the page for the softkey menu `menu`. */
     draw(e, menu, now = Date.now()) {
+        this.calc.update(e, now);
+        this.paint(e, menu);
+    }
+    /** Draws the page for the softkey menu `menu`, without updating `calc`. */
+    paint(e, menu) {
         drawEis(this.page, e);
-        this.fuel.burn(e.fuelFlow, now);
-        this.lean.update(e.cylinders, e.fuelFlow);
         const view = eisView(menu);
         for (const g of this.gauges)
             g.style.display = view === "engine" ? "" : "none";
