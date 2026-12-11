@@ -3,17 +3,17 @@ import { holdRow } from "../../fpl-tools.js";
 import { clockText, ete } from "../../aux-pages.js";
 import { fplView } from "../mfd-profile.js";
 import { firstRow } from "../../ui-model.js";
-import { CYAN, MAG, GREEN, NEAR_WHITE, LGRAY, DIS_GRAY, PANEL_GRAY, FRAME_GRAY, W, t, groupBox, hiText, button, scrollBar, mfdWindow, mapBox, textW, valUnit, deg3 } from "../kit.js";
-import { drawNxiMap, mapIndicators, symbol } from "../map-draw.js";
+import { CYAN, MAG, GREEN, NEAR_WHITE, LGRAY, DIS_GRAY, PANEL_GRAY, TITLE_GRAY, VAL_WHITE, EDGE_GRAY, W, t, groupBox, hiText, button, scrollBar, mfdWindow, mapBox, textW, valUnit, deg3 } from "../kit.js";
+import { drawNxiMap, mapIndicators, oriented, symbol } from "../map-draw.js";
 import { MAP_PARTIAL, pageMap, rangeParts } from "./map.js";
 import { WINDOWS } from "./windows.js";
 import { AREA, esc, submenuBox } from "./page.js";
 /** A map of its own in `m` (a box or window's), centered on `center`, with a procedure to preview. */
-export function boxMap(c, id, m, center, preview) {
-    const md = { ...c.state, center, preview, airways: c.airways(), trackVector: 0 }, [r, u] = rangeParts(c.state.range);
+export function boxMap(c, id, m0, center, preview, rx = 0) {
+    const md = { ...c.state, center, preview, airways: c.airways(), trackVector: 0 }, [r, u] = rangeParts(c.state.range), m = m0.w < 400 ? m0 : oriented(m0, md);
     // A small map has room for its range box only, at its top right.
     const marks = m.w < 400 ? mapBox(+(m.x + m.w - textW(r, 16) - textW(u, 11.2) - 10).toFixed(1), m.y + 4, r, u) : mapIndicators(md, m, [r, u]);
-    return `<clipPath id="nxi-${id}"><rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}"/></clipPath>` +
+    return `<clipPath id="nxi-${id}"><rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}"${rx ? ` rx="${rx}"` : ""}/></clipPath>` +
         `<g clip-path="url(#nxi-${id})"><rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" fill="#000000"/>${drawNxiMap(md, m, c.ui.dcltr)}` +
         `${marks}</g>`;
 }
@@ -24,8 +24,8 @@ const blank = (n) => Array(n).fill("_").join(" ");
 const spaced = (s) => s.replace(/^(_+)(\D*)$/, (_, b, u) => blank(b.length) + u);
 const dim = (on, ink = CYAN) => (on ? ink : DIS_GRAY);
 // The narrow view: the map from the engine strip to x 590, the panel to the right.
-export const FPL_MAP = { x: AREA.x, y: AREA.y, w: 440, h: AREA.h, cx: AREA.x + 220, cy: AREA.y + AREA.h / 2, px: 200 };
-const FPL_ROWS = 9, PITCH = 34;
+export const FPL_MAP = { x: AREA.x, y: AREA.y, w: 440, h: AREA.h, cx: AREA.x + 220, cy: AREA.y + AREA.h / 2, px: AREA.h / 4 };
+const FPL_ROWS = 10, PITCH = 32, LIST_Y = 152;
 // PROC loading and Waypoint Information panels: x 730, 289 wide.
 const PX = 730, PW = 289;
 const pbox = (y, h, title, body = "") => groupBox({ x: PX, y, w: PW, h, title, body });
@@ -39,8 +39,9 @@ export const FPL_PAGES = {
     // Waypoint Weather under it.
     ActiveFlightPlanNarrow(c, page) {
         const v = page.view(), s = c.state, n = v.legs.length + 1, view = fplView(c), wide = view.wide;
-        const bx = wide ? AREA.x + 5 : 595, bw = 1019 - bx, ix = bx + 35;
-        const col = wide ? { dtk: 395, dis: 480, alt: 590 } : { dtk: 821, dis: 883, alt: 1006 }, wc = { fuel: 690, ete: 785, eta: 885, brg: 990 };
+        // The box's content runs from CL to CR; the identifier 25 in, DTK and DIS right-aligned in their cells, ALT 20 short of the right.
+        const bx = wide ? AREA.x + 5 : 594, bw = 1019 - bx, CL = bx + 7, CR = bx + bw - 7, ix = CL + 25;
+        const col = wide ? { dtk: 395, dis: 480, alt: 590 } : { dtk: CL + 220, dis: CL + 300, alt: CR - 20 }, wc = { fuel: 690, ete: 785, eta: 885, brg: 990 };
         // Display rows: the legs (and the empty row) with procedure headers among them.
         const head = (p) => p?.departure ? `Departure - ${p.departure}` : p?.arrival ? `Arrival - ${p.arrival}` : p?.approach ? `Approach - ${p.approach}` : "Enroute";
         const procs = v.legs.some((l) => l.point?.departure || l.point?.arrival || l.point?.approach);
@@ -55,7 +56,7 @@ export const FPL_PAGES = {
         });
         rows.push({ i: v.legs.length });
         const rowOf = (i) => rows.findIndex((r) => "i" in r && r.i === i);
-        const top = firstRow(rowOf(v.sel ?? v.activeLeg), rows.length, FPL_ROWS), rowY = (r) => 180 + (r - top) * PITCH;
+        const top = firstRow(rowOf(v.sel ?? v.activeLeg), rows.length, FPL_ROWS), rowY = (r) => LIST_Y + (r - top) * PITCH + 24;
         const multi = v.legs.length > 1;
         // Distance from the aircraft along the plan to each leg not yet flown; time and fuel at the groundspeed and fuel flow.
         const along = [];
@@ -68,7 +69,7 @@ export const FPL_PAGES = {
         for (let r = top; r < Math.min(rows.length, top + FPL_ROWS); r++) {
             const y = rowY(r), row = rows[r];
             if ("head" in row) {
-                list += t(bx + 15, y, esc(row.head), 18, CYAN);
+                list += t(CL + 15, y, esc(row.head), 18, CYAN);
                 continue;
             }
             const i = row.i, cur = v.crsr && i === v.sel, leg = v.legs[i];
@@ -100,25 +101,34 @@ export const FPL_PAGES = {
         }
         // The active leg's bracket: from the row it starts at, into the active waypoint.
         const a = v.activeLeg, rf = rowOf(a - 1), ra = rowOf(a);
+        // The active leg's arrow, 2 in from the list's left with its tip 20 further: a stub from the row it starts at down a
+        // bar into the active waypoint's row; a direct-to's single waypoint gets a block arrow.
+        const al = CL + 2;
         if (multi && rf >= top && ra < Math.min(rows.length, top + FPL_ROWS) && !v.legs[a]?.point?.hold) {
-            const yf = rowY(rf) - 7, ya = rowY(ra) - 7, bk = ix - 18;
-            list += `<path d="M${ix - 4} ${yf}H${bk + 5}Q${bk} ${yf} ${bk} ${yf + 5}V${ya - 5}Q${bk} ${ya} ${bk + 5} ${ya}H${ix - 9}" fill="none" stroke="${MAG}" stroke-width="4"/>` +
-                `<path d="M${ix - 1} ${ya}l-10 -7v14z" fill="${MAG}"/>`;
+            const yf = rowY(rf) - 7, ya = rowY(ra) - 7;
+            list += `<path d="M${al + 15} ${yf}H${al + 8}Q${al + 3} ${yf} ${al + 3} ${yf + 5}M${al + 3} ${ya - 5}Q${al + 3} ${ya} ${al + 8} ${ya}H${al + 13}" fill="none" stroke="${MAG}" stroke-width="4"/>` +
+                `<rect x="${al}" y="${yf + 4}" width="6" height="${ya - yf - 8}" fill="${MAG}"/><path d="M${al + 13} ${ya - 7}L${al + 20} ${ya}L${al + 13} ${ya + 7}Z" fill="${MAG}"/>`;
+        }
+        else if (!multi && s.directFrom && v.legs.length && rowOf(0) >= top) {
+            const ya = rowY(rowOf(0)) - 7;
+            list += `<path d="M${al} ${ya - 2}H${al + 13}V${ya - 7}L${al + 20} ${ya}L${al + 13} ${ya + 7}V${ya + 2}H${al}Z" fill="${MAG}"/>`;
         }
         if (rows.length > FPL_ROWS)
-            list += scrollBar(1012, 152, 492, top / rows.length, (top + FPL_ROWS) / rows.length);
+            list += scrollBar(1012, LIST_Y, LIST_Y + FPL_ROWS * PITCH, top / rows.length, (top + FPL_ROWS) / rows.length);
         const hd = (x, s1, unit = "") => t(x, 127, s1, 14, NEAR_WHITE, "middle") + (unit ? t(x, 140, unit, 10, NEAR_WHITE, "middle") : "");
-        const heads = hd(col.dtk - 20, "DTK") + hd(col.dis - 18, "DIS", view.cum ? "(CUM)" : "(NM)") + hd(col.alt - 41, "ALT") +
-            (wide ? hd(wc.fuel - 30, "FUEL", "REM") + hd(wc.ete - 25, "ETE") + hd(wc.eta - 25, "ETA") + hd(wc.brg - 20, "BRG") : "");
-        const plan = groupBox({ x: bx, y: 73, w: bw, h: 425, title: "Active Flight Plan", body: t(bx + 16, 106, esc(planName(v.points)), 20, CYAN) + heads + `<path d="M${bx} 148H1019" stroke="${FRAME_GRAY}" stroke-width="1.5"/>` + list });
+        // Narrow: DTK, DIS and ALT 14 white, left edges 170, 250 and 320 from the content's left.
+        const heads = wide ? hd(col.dtk - 20, "DTK") + hd(col.dis - 18, "DIS", view.cum ? "(CUM)" : "") + hd(col.alt - 41, "ALT") +
+            hd(wc.fuel - 30, "FUEL", "REM") + hd(wc.ete - 25, "ETE") + hd(wc.eta - 25, "ETA") + hd(wc.brg - 20, "BRG")
+            : t(CL + 170, 140, "DTK", 14) + t(CL + 250, 140, view.cum ? "CUM" : "DIS", 14) + t(CL + 320, 140, "ALT", 14);
+        const plan = groupBox({ x: bx, y: 73, w: bw, h: LIST_Y + FPL_ROWS * PITCH + 8 - 73, title: "Active Flight Plan", body: t(CL + 42, 108, esc(planName(v.points)), 20, CYAN) + heads + `<path d="M${bx} 150H${bx + bw}" stroke="${EDGE_GRAY}" stroke-width="2"/>` + list });
         // Active VNV Profile: the active waypoint and its altitude; no vertical navigation here, so the rest stays dashed.
-        const act = multi ? v.points[a] : undefined, L = bx + 10, lab = (x, y, s1) => t(x, y, s1, 14, LGRAY);
-        const vnv = groupBox({ x: bx, y: 514, w: bw, h: 102, title: "Active VNV Profile", body: lab(L, 546, "WPT") + t(L + 50, 546, act ? esc(act.id) : blank(6), 16, NEAR_WHITE) + valUnit(L + 270, 546, act?.alt ? esc(act.alt) : blank(5), 16, "FT", 11, NEAR_WHITE) +
-                lab(L + 290, 546, "TOD") + t(1004, 546, "_ _:_ _", 16, NEAR_WHITE, "end") +
-                lab(L, 576, "VS TGT") + valUnit(L + 170, 576, blank(5), 16, "FPM", 11, NEAR_WHITE) + lab(L + 250, 576, "FPA") + t(1004, 576, `${blank(4)}°`, 16, NEAR_WHITE, "end") +
-                lab(L, 606, "VS REQ") + valUnit(L + 170, 606, blank(5), 16, "FPM", 11, NEAR_WHITE) + lab(L + 250, 606, "V DEV") + valUnit(1004, 606, blank(5), 16, "FT", 11, NEAR_WHITE) });
-        return (wide ? panel(AREA.x) : pageMap(c, page, FPL_MAP) + panel(590)) + plan + vnv + groupBox({ x: bx, y: 628, w: bw, h: 79, title: "Selected Waypoint Weather" }) +
-            t(bx + bw / 2, 726, 'Press the "FPL" key to view the previous page', 16, NEAR_WHITE, "middle");
+        const act = multi ? v.points[a] : undefined, lab = (x, y, s1) => t(x, y, s1, 16, TITLE_GRAY), vy = 496;
+        const vnv = groupBox({ x: bx, y: vy, w: bw, h: 100, title: "Active VNV Profile", body: lab(CL, vy + 28, "WPT") + t(CL + 190, vy + 28, act ? esc(act.id) : blank(6), 16, VAL_WHITE, "end") + valUnit(CL + 290, vy + 28, act?.alt ? esc(act.alt) : blank(5), 16, "FT", 11, VAL_WHITE) +
+                lab(CL + 296, vy + 28, "TOD") + t(CL + 340, vy + 28, "_ _:_ _", 16, VAL_WHITE) +
+                lab(CL, vy + 58, "VS TGT") + valUnit(CL + 200, vy + 58, blank(5), 16, "FPM", 11, CYAN) + lab(CL + 210, vy + 58, "FPA") + t(CL + 314, vy + 58, `${blank(4)}°`, 16, VAL_WHITE) +
+                lab(CL, vy + 88, "VS REQ") + valUnit(CL + 200, vy + 88, blank(5), 16, "FPM", 11, VAL_WHITE) + lab(CL + 210, vy + 88, "V DEV") + valUnit(CL + 314, vy + 88, blank(5), 16, "FT", 11, VAL_WHITE, "start") });
+        return (wide ? panel(AREA.x) : pageMap(c, page, FPL_MAP) + panel(590)) + plan + vnv + groupBox({ x: bx, y: 614, w: bw, h: 79, title: "Selected Waypoint Weather" }) +
+            t(bx + bw / 2, 725, 'Press the "FPL" key to view the previous page', 18, NEAR_WHITE, "middle");
     },
     // PROC - Approach, Arrival or Departure Loading (PDF 252, 255, 264): the procedure previewed on the map, the airport,
     // the procedure, its transition and runway (and an approach's minimums), the sequence with DTK and distance, and Load?

@@ -3,10 +3,12 @@
 import type { DirectToPage, PageMenuPage, ProceduresPage } from "../../mfd/windows.js";
 import type { MapSetupPage } from "../../mfd/map.js";
 import { SETUP_GROUPS } from "../../map-setup.js";
-import { CYAN, NEAR_WHITE, LGRAY, DIS_GRAY, W, t, hiText, button, mfdWindow, groupBox, deg3 } from "../kit.js";
+import type { MapGeometry, MapPoint } from "../../map.js";
+import { mapUp } from "../../map.js";
+import { CYAN, TITLE_GRAY, OFF_GRAY, VAL_WHITE, t, hiText, button, mfdWindow, groupBox, deg3, valUnit, mapBox, northArrow, boxTitle } from "../kit.js";
 import { pageMenu, mapSettings } from "../mfd-draw.js";
-import { esc, submenuBox, type PageDraw } from "./page.js";
-import { symbol } from "../map-draw.js";
+import { esc, submenuBox, wptEntry, type PageDraw } from "./page.js";
+import { boxMap } from "./fpl.js";
 
 const title = (s: string) => s.split(" ").map((w) => (/^(VOR|NDB|GPS|FPL)$/.test(w) ? w : w[0] + w.slice(1).toLowerCase())).join(" ");
 
@@ -20,31 +22,46 @@ export const WINDOWS: Record<string, PageDraw> = {
     const v = (p as MapSetupPage).view(), grp = SETUP_GROUPS[v.group];
     return mapSettings(grp.name, grp.rows.map((r) => ({ label: title(r.label), value: r.value?.(v.settings) })), v.at === -1 ? -2 : v.at);
   },
-  // Direct To (PDF 205): the identifier with its symbol and name, BRG, DIS, CRS, Activate?.
-  DirectTo(_c, p) {
-    const v = (p as DirectToPage).view();
-    const x = W - 324, L = x + 14, id = v.entry.editing ? v.entry.value : v.id ?? "_____";
-    const sym = v.point ? symbol(v.point, L + 92, 112) : "";
-    let body = groupBox({ x: x + 10, y: 76, w: 300, h: 110, title: "Waypoint",
-      body: (v.crsr && !v.onActivate ? hiText(L, 118, esc(id), 20) : t(L, 118, esc(id), 20, CYAN)) + sym +
-        t(L, 146, esc(v.airport?.city ?? v.point?.city ?? ""), 16, NEAR_WHITE) + t(L, 170, esc(v.airport?.name ?? v.point?.name ?? ""), 16, NEAR_WHITE) });
-    body += groupBox({ x: x + 10, y: 204, w: 300, h: 92, title: "Course",
-      body: t(L, 234, "BRG", 16, LGRAY) + t(L + 60, 234, v.crs === null ? "___°" : deg3(v.crs), 20, NEAR_WHITE) +
-        t(L + 150, 234, "DIS", 16, LGRAY) + t(x + 300, 234, v.dist === null ? "__._NM" : `${v.dist.toFixed(1)}NM`, 20, NEAR_WHITE, "end") +
-        t(L, 266, "CRS", 16, LGRAY) + t(L + 60, 266, v.crs === null ? "___°" : deg3(v.crs), 20, CYAN) });
-    body += button(x + 110, 316, 100, 30, "Activate?", { cursor: v.crsr && v.onActivate, size: 18 });
-    if (v.sub.open) body += submenuBox(x + 10, 370, 300, { ...v.sub, items: v.sub.items.map(String) });
-    return mfdWindow({ title: "Direct To", h: 400, body });
+  // Direct To (PDF 205), the full-height window at the right: the identifier with its symbol, city and name; VNV; a map
+  // on the waypoint; its bearing and distance; the course; Activate? and Hold?.
+  DirectTo(c, p) {
+    const v = (p as DirectToPage).view(), s = c.state, X = 700, BW = 310, L = X + 7, R = X + BW - 7;
+    const id = v.entry.editing ? v.entry.value : v.id ?? "_____", pt = v.point ?? undefined;
+    const idm = v.crsr && !v.onActivate ? hiText(L, 139, esc(id), 18) : t(L, 139, esc(id), 18, CYAN);
+    let body = groupBox({ x: X, y: 111, w: BW, h: 80, title: "Ident, Facility, City",
+      body: wptEntry(L, 118, R - L, idm, pt, v.airport?.city ?? pt?.city ?? "", v.airport?.name ?? pt?.name ?? "") });
+    body += groupBox({ x: X, y: 211, w: BW, h: 43, title: "VNV",
+      body: valUnit(L, 240, "_ _ _ _ _", 20, "FT", 12, VAL_WHITE, "start") + valUnit(R - 20, 240, "+0", 20, "NM", 12, VAL_WHITE) });
+    const m: MapGeometry = { x: X + 10, y: 275, w: 290, h: 250, cx: X + 155, cy: 400, px: 125 };
+    body += groupBox({ x: X + 9, y: 274, w: 292, h: 252, title: "Map" }) +
+      (pt ? boxMap(c, "dto-map", m, pt, undefined, 10) + mapBox(m.x + 2, m.y + 10, s.orientation, "", 14) + northArrow(m.x + 22, m.y + 50, 40, -mapUp(s)) + boxTitle(X + 9, 274, "Map") : "");
+    const lab = (x: number, s1: string) => t(x, 575, s1, 15, TITLE_GRAY);
+    body += groupBox({ x: X, y: 546, w: BW, h: 43, title: "Location",
+      body: lab(L, "BRG") + t(L + 35, 575, v.crs === null ? "___°" : deg3(v.crs), 20, VAL_WHITE) +
+        lab(L + 118, "DIS") + valUnit(L + 153, 575, v.dist === null ? "__._" : v.dist.toFixed(1), 20, "NM", 14, VAL_WHITE, "start") });
+    body += groupBox({ x: X, y: 609, w: BW / 2, h: 43, title: "Course", body: t(X + BW / 4, 638, v.crs === null ? "___°" : deg3(v.crs), 20, CYAN, "middle") });
+    body += button(X + BW / 3 - 48, 676, 96, 30, "Activate?", { cursor: v.crsr && v.onActivate, size: 20, ink: VAL_WHITE }) +
+      button(X + (2 * BW) / 3 - 34, 676, 68, 30, "Hold?", { size: 20, ink: VAL_WHITE });
+    if (v.sub.open) body += submenuBox(X, 274, BW, { ...v.sub, items: v.sub.items.map(String) });
+    return mfdWindow({ title: "Direct To", body });
   },
-  // The Procedures window (PDF 252): its options, unusable ones subdued; NOT APPROVED FOR GPS asks Yes or No.
-  Procedures(_c, p) {
+  // The Procedures window (PDF 252): its options (unusable ones subdued), what is loaded, and how to leave; NOT APPROVED
+  // FOR GPS asks Yes or No.
+  Procedures(c, p) {
     const v = (p as ProceduresPage).view();
-    const x = W - 324, L = x + 14;
+    const X = 700, BW = 310, L = X + 7;
     if (v.view === "ask") return mfdWindow({ title: "Not Approved for GPS", h: 200, body:
-      t(L, 110, "GPS guidance is for monitoring only.", 16, NEAR_WHITE) + t(L, 136, esc(v.question), 16, NEAR_WHITE) +
-      button(x + 50, 170, 80, 28, "Yes", { cursor: v.yes }) + button(x + 190, 170, 80, 28, "No", { cursor: !v.yes }) });
+      t(L, 122, "GPS guidance is for monitoring only.", 16, VAL_WHITE) + t(L, 148, esc(v.question), 16, VAL_WHITE) +
+      button(X + 40, 170, 80, 28, "Yes", { cursor: v.yes, ink: VAL_WHITE }) + button(X + 190, 170, 80, 28, "No", { cursor: !v.yes, ink: VAL_WHITE }) });
     const items = ["Activate Vector-to-Final", "Activate Approach", "Activate Missed Approach", "Select Approach", "Select Arrival", "Select Departure"];
-    return mfdWindow({ title: "Procedures", h: 210, body: groupBox({ x: x + 10, y: 90, w: 300, h: 26 + items.length * 26, title: "Options",
-      body: items.map((s, i) => i === v.item && v.crsr ? hiText(L, 118 + i * 26, s, 18) : t(L, 118 + i * 26, s, 18, v.enabled[i] ? NEAR_WHITE : DIS_GRAY)).join("") }) });
+    // The flight plan's loaded procedures, from the legs PROC put in it.
+    const pts = c.state.route.filter((r): r is MapPoint => typeof r !== "string");
+    const loaded = (k: "approach" | "arrival" | "departure") => esc(pts.find((q) => q[k])?.[k] ?? "_ _ _ _-");
+    const lines = ["Approach:", loaded("approach"), "Arrival:", loaded("arrival"), "Departure:", loaded("departure")];
+    return mfdWindow({ title: "Procedures", body:
+      groupBox({ x: X, y: 111, w: BW, h: 16 + items.length * 25, title: "Options",
+        body: items.map((s1, i) => i === v.item && v.crsr ? hiText(L, 136 + i * 25, s1, 18) : t(L, 136 + i * 25, s1, 18, v.enabled[i] ? CYAN : OFF_GRAY)).join("") }) +
+      groupBox({ x: X, y: 297, w: BW, h: 16 + lines.length * 31, title: "Loaded", body: lines.map((s1, i) => t(L, 324 + i * 31, s1, 18, "#ffffff")).join("") }) +
+      t(X - 5 + 45 + 112, 700, 'Press the "PROC" key to', 18, VAL_WHITE, "middle") + t(X - 5 + 45 + 112, 721, "view the previous page", 18, VAL_WHITE, "middle") });
   },
 };

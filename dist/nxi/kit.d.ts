@@ -1,6 +1,8 @@
 export declare const W = 1024, H = 768;
 export declare const WHITE = "#ffffff", CYAN = "#00ffff", MAG = "#ff00ff", GREEN = "#00ff00", YELLOW = "#ffff00", RED = "#ff0000", DK_YELLOW = "#a09000";
 export declare const LGRAY = "#b0b0b0", NEAR_WHITE = "#f0f0f0", FRAME_GRAY = "#909090", LINE_GRAY = "#808080", PANEL_GRAY = "#303030", DIS_GRAY = "#404040";
+/** The MFD's own grays: labels, unusable options, window fill, value white, window border, button and rule edge; amber. */
+export declare const TITLE_GRAY = "#b7b7b7", OFF_GRAY = "#464646", MFD_PANEL = "#323232", VAL_WHITE = "#f5f5f5", WIN_GRAY = "#969696", EDGE_GRAY = "#989fae", AMBER = "#ffdc24";
 type N = number | string;
 /** Every gradient, pattern and clip path the skin references, as one <defs>. */
 export declare const DEFS: string;
@@ -114,17 +116,23 @@ export interface PopupDraw {
 }
 /** PFD popup window: 310 x 220 by default, lower right, above the softkeys; 3-unit border, title strip with a rule. sub: the nested dark gray kind. */
 export declare const pfdPopup: ({ title, body, w, h, x, y, sub }: PopupDraw) => string;
-/** MFD side window: 320 wide at the right, under the top bar to just above the softkeys. */
+/**
+ * MFD side window, outer size given: a 4-unit gray border, panel gray inside, the title centered at the top. By default
+ * 338 wide at the right edge from y 56 to under the softkeys (320 of content), as Direct To and Procedures are.
+ */
 export declare const mfdWindow: ({ title, body, w, h, x, y }: PopupDraw) => string;
 /** Group box inside a window: rounded, black with a faint glow at the top, title on the border line. */
-export declare const groupBox: ({ x, y, w, h, title, body }: {
+export declare const groupBox: ({ x, y, w, h, title, body, size }: {
     x: number;
     y: number;
     w: number;
     h: number;
     title?: string;
     body?: string;
+    size?: number;
 }) => string;
+/** A group box's title on its top border, at the box's top left (x, y). */
+export declare const boxTitle: (x: number, y: number, title: string, size?: number) => string;
 export interface Cell {
     x: number;
     text: N;
@@ -157,7 +165,7 @@ export declare const arrowSel: (x: number, y: number, s: N, size: number, { left
     anchor?: string | undefined;
     w?: number | undefined;
 }) => string;
-/** Action button: black with a blue-gray border; under the cursor cyan with black text. */
+/** Action button: black with a blue-gray border, corners 9; under the cursor cyan with black text. */
 export declare const button: (x: number, y: number, w: number, h: number, label: string, { cursor, size, ink }?: {
     cursor?: boolean | undefined;
     size?: number | undefined;
@@ -180,13 +188,19 @@ export declare const mapVortac: (x: number, y: number, r?: number) => string;
 export declare const mapFix: (x: number, y: number) => string;
 /** Waypoint label not in the flight plan: white with a thick black halo, centered above. */
 export declare const mapLabel: (x: number, y: number, s: string, size?: number, up?: number) => string;
-/** Flight plan waypoint label, box bottom left at (x, y): black on white, or magenta on black for the active waypoint. */
+/** Flight plan waypoint label, box bottom left at (x, y), padding 1: black on white, or magenta on black for the active waypoint. */
 export declare const fplLabel: (x: number, y: number, s: string, active?: boolean, size?: number) => string;
-/** Aircraft symbol: white top-down light aircraft about 30 x 30, nose at (x, y - 15), turned by rot. */
-export declare const mapAircraft: (x: number, y: number, rot?: number) => string;
-/** Map indicator box (orientation, range): black, near-white border, cyan bold text, unit smaller. */
+/**
+ * Aircraft symbol: a white top-down light aircraft in a 30 square, turned by rot. nose: the nose is at (x, y) and the
+ * symbol hangs below it (the moving map); otherwise the nose is 15 above (x, y), as before.
+ */
+export declare const mapAircraft: (x: number, y: number, rot?: number, nose?: boolean) => string;
+/** Map indicator box (orientation, range), top left at (x, y): black, 1-unit near-white border, corners 5, cyan bold text, unit smaller. */
 export declare const mapBox: (x: number, y: number, s: N, unit?: string, size?: number) => string;
-/** North arrow: an arrowhead with a black N, s units tall, turned to north by rot. */
+/**
+ * North arrow (mini compass) in an s square centered on (x, y): a shaded arrowhead with a notched base, turned to north by
+ * rot; the black N stays upright in the middle.
+ */
 export declare const northArrow: (x: number, y: number, s?: number, rot?: number) => string;
 /** Failure flag: translucent red (or amber) fill over the failed field with an X corner to corner. */
 export declare const failX: (x: number, y: number, w: number, h: number, red?: boolean) => string;

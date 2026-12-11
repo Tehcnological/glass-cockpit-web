@@ -1,7 +1,8 @@
-import { TRAFFIC_RANGES, rangeLabel, profileView } from "../../map.js";
-import { panMarkup, panProject } from "../../pan.js";
-import { CYAN, NEAR_WHITE, LGRAY, t, mapAircraft, mapBox, textW } from "../kit.js";
-import { drawNxiMap, mapIndicators } from "../map-draw.js";
+import { TRAFFIC_RANGES, rangeLabel, profileView, mapUp } from "../../map.js";
+import { panProject } from "../../pan.js";
+import { latLon } from "../../nav.js";
+import { CYAN, NEAR_WHITE, LGRAY, VAL_WHITE, AMBER, t, mapBox, northArrow, pol, textW } from "../kit.js";
+import { drawNxiMap, mapIndicators, oriented } from "../map-draw.js";
 import { AREA } from "./page.js";
 /** The whole map, right of the engine strip; the range ring is half the distance to the top (Pilot's Guide p.157). */
 export const MAP_FULL = { x: AREA.x, y: AREA.y, w: AREA.w, h: AREA.h, cx: AREA.x + AREA.w / 2, cy: AREA.y + AREA.h / 2, px: AREA.h / 4 };
@@ -13,16 +14,42 @@ export function rangeParts(r) {
     const m = rangeLabel(r).match(/^([\d.]+)(\w+)$/);
     return m ? [m[1], m[2].toUpperCase()] : [rangeLabel(r), ""];
 }
+/** A box of bold text, top left at (x, y): black, 1-unit near-white border, corners 5 (traffic and pointer readouts). */
+const infoBox = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="#000000" stroke="${VAL_WHITE}"/>`;
+const bold = (x, y, s, size, fill, anchor = "start") => `<text x="${x}" y="${y}" font-size="${size}" font-weight="bold" text-anchor="${anchor}" style="fill:${fill}">${s}</text>`;
+/**
+ * Pan mode on the NXi map (Pilot's Guide p.161): the pointer, an arrow to the upper left with its tip on the point, white
+ * with a black outline and the colors swapped for the last tenth of each second; a crosshair on the map's center once
+ * the map has moved; and a small readout at the top: distance and bearing from the aircraft (or the measuring start)
+ * and the pointer's position.
+ */
+export function nxiPanMarkup(p, info, m, moved, start) {
+    const [x, y] = [m.cx + p.x, m.cy + p.y];
+    const line = start ? `<line x1="${m.cx + start[0]}" y1="${m.cy + start[1]}" x2="${x}" y2="${y}" stroke="#ffffff" stroke-width="2" stroke-dasharray="6 4"/>` : "";
+    const cross = moved ? `<path d="M${m.cx - 5} ${m.cy}H${m.cx + 5}M${m.cx} ${m.cy - 5}V${m.cy + 5}" stroke="#000000" stroke-width="4"/><path d="M${m.cx - 5} ${m.cy}H${m.cx + 5}M${m.cx} ${m.cy - 5}V${m.cy + 5}" stroke="#ffffff" stroke-width="2"/>` : "";
+    // No id, so display scoping leaves it alone; it starts with the document, so a redraw keeps the phase.
+    const swap = (attr, a, b) => `<animate attributeName="${attr}" values="${a};${b}" keyTimes="0;0.9" calcMode="discrete" dur="1s" repeatCount="indefinite"/>`;
+    const arrow = `<path transform="translate(${x - 1.1} ${y - 1.1})" d="M1.1 1.1L10.3 21.3L12.3 16.5L19.8 23.9L23.9 19.8L16.5 12.3L21.3 10.3Z" fill="#ffffff" stroke="#000000">` +
+        swap("fill", "#ffffff", "#000000") + swap("stroke", "#000000", "#ffffff") + `</path>`;
+    const [dv, du] = info.dis.match(/^([\d.]+)(\D*)$/)?.slice(1) ?? [info.dis, ""];
+    const bx = m.x + 89, by = m.y + 1, ll = bx + 2 + 90 + 4 + 75 + 6, mid = by + 27;
+    const box = infoBox(bx, by, ll - bx + Math.max(textW(latLon(info.lat, "N", "S"), 16), textW(latLon(info.lon, "E", "W"), 16)) + 8, 42) +
+        bold(bx + 3, mid, "DIS", 16, VAL_WHITE) + `<text x="${bx + 92}" y="${mid}" font-weight="bold" text-anchor="end" style="fill:${CYAN}"><tspan font-size="16">${dv}</tspan><tspan font-size="11">${du}</tspan></text>` +
+        bold(bx + 96, mid, "BRG", 16, VAL_WHITE) + bold(bx + 171, mid, info.brg, 16, CYAN, "end") +
+        bold(ll, by + 18, latLon(info.lat, "N", "S"), 16, CYAN) + bold(ll, by + 37, latLon(info.lon, "E", "W"), 16, CYAN);
+    return line + cross + arrow + box;
+}
 /** The navigation map for a page, full or beside its data: what `base.navMap` asks for, centered where the page says. */
-export function pageMap(c, page, m, extra = {}) {
+export function pageMap(c, page, m0, extra = {}) {
     const s = c.state, u = c.ui;
     // Pan mode moves the full map, or the page's own map on a page that pans (the flight plan page).
-    const pan = m === MAP_FULL || page.pans ? u.pan : null;
+    const pan = m0 === MAP_FULL || page.pans ? u.pan : null;
     const center = pan?.center ?? page.center() ?? undefined;
-    const md = { ...s, center, up: pan?.up, trackVector: m === MAP_FULL ? u.trackVector : 0, airways: c.airways(), nearestLine: page.nearestLine() ?? undefined, ...extra };
-    let out = clip(m === MAP_FULL ? "map-full" : "map-partial", m, drawNxiMap(md, m, u.dcltr)) + mapIndicators(md, m, rangeParts(s.range));
+    const md = { ...s, center, up: pan?.up, trackVector: m0 === MAP_FULL ? u.trackVector : 0, airways: c.airways(), nearestLine: page.nearestLine() ?? undefined, ...extra };
+    const m = oriented(m0, md);
+    let out = clip(m0 === MAP_FULL ? "map-full" : "map-partial", m, drawNxiMap(md, m, u.dcltr)) + mapIndicators(md, m, rangeParts(s.range));
     if (pan)
-        out += panMarkup(pan, c.panInfo(), m, 16, pan.from && panProject(pan, pan.from, c.panView()));
+        out += nxiPanMarkup(pan, c.panInfo(), m, pan.center.lat !== s.lat || pan.center.lon !== s.lon, pan.from && panProject(pan, pan.from, c.panView()));
     return out;
 }
 export const MAP_PAGES = {
@@ -51,16 +78,30 @@ export const MAP_PAGES = {
         }
         return out;
     },
-    // Traffic Map (PDF 359): rings at the range and half of it, the aircraft in the middle, the mode at the top left.
+    // Traffic Map (PDF 359), heading up: dashed rings at the range and half of it with marks every 30 degrees, the range
+    // boxes on them at the lower left, the active flight plan and the aircraft in the middle; the orientation and north
+    // arrow at the top left, the mode and altitude band at the top right, and STANDBY across the middle while standing by.
     // shortcut: no traffic source, so no targets are drawn.
-    TrafficMap(_c, page) {
-        const v = page.view(), m = MAP_FULL, outer = TRAFFIC_RANGES[v.ri], R = m.h * 0.45;
-        let out = `<rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" fill="#000000"/>`;
-        out += `<circle cx="${m.cx}" cy="${m.cy}" r="${R}" fill="none" stroke="${NEAR_WHITE}" stroke-width="1.5"/><circle cx="${m.cx}" cy="${m.cy}" r="${R / 2}" fill="none" stroke="${NEAR_WHITE}" stroke-width="1.5"/>`;
-        out += mapBox(+(m.cx + R * 0.7 - textW(outer, 16) / 2).toFixed(1), +(m.cy - R * 0.7 - 10).toFixed(1), outer, "NM") +
-            (v.ri > 0 ? mapBox(+(m.cx + R * 0.35 - textW(TRAFFIC_RANGES[v.ri - 1], 16) / 2).toFixed(1), +(m.cy - R * 0.35 - 10).toFixed(1), TRAFFIC_RANGES[v.ri - 1], "NM") : "");
-        out += mapAircraft(m.cx, m.cy);
-        out += t(m.x + 10, m.y + 24, v.op ? "OPERATING" : "STANDBY", 18, v.op ? CYAN : NEAR_WHITE) + t(m.x + 10, m.y + 48, v.alt, 18, NEAR_WHITE) + t(m.x + m.w - 10, m.y + 24, "No Data", 18, NEAR_WHITE, "end");
+    TrafficMap(c, page) {
+        const v = page.view(), m = MAP_FULL, outer = TRAFFIC_RANGES[v.ri], R = +(m.h * 0.45).toFixed(1), s = c.state;
+        const md = { ...s, orientation: "HDG UP", range: outer, points: s.points.filter((p) => s.route.includes(p.id)), airspaces: [], airways: [], trackVector: 0 };
+        let out = clip("traffic", m, drawNxiMap(md, { ...m, px: R }));
+        const ring = (r) => `<circle cx="${m.cx}" cy="${m.cy}" r="${r}" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="4 4"/>`;
+        const mark = (r, a, k) => { const [x, y] = pol(m.cx, m.cy, r, a).split(" ").map(Number); return `<rect x="${x - k / 2}" y="${y - k / 2}" width="${k}" height="${k}" fill="#ffffff"/>`; };
+        out += ring(R) + ring(R / 2);
+        for (let a = 0; a < 360; a += 30)
+            out += a % 90 ? mark(R, a, 5) : mark(R, a, 10) + mark(R / 2, a, 10);
+        const rangeBox = (r, n) => {
+            const [x, y] = pol(m.cx, m.cy, r, 225).split(" ").map(Number), w = textW(n, 16) + textW("NM", 11.2) + 6;
+            return mapBox(+(x - w / 2).toFixed(1), +(y - 10.5).toFixed(1), n, "NM");
+        };
+        out += rangeBox(R, outer) + (v.ri > 0 ? rangeBox(R / 2, TRAFFIC_RANGES[v.ri - 1]) : "");
+        out += mapBox(m.x - 1, m.y + 1, "HDG UP") + northArrow(m.x + 36, m.y + 57, 64, -mapUp(md));
+        // The top right column, 150 wide: operating mode, then altitude band.
+        const col = (i, s1) => infoBox(873, m.y + 1 + i * 27, 150, 24) + bold(948, m.y + 20 + i * 27, s1, 18, "#ffffff", "middle");
+        out += col(0, v.op ? "OPERATING" : "STANDBY") + col(1, v.alt === "UNREST" ? "UNRESTRICTED" : v.alt);
+        if (!v.op)
+            out += infoBox(m.cx - 62, m.cy - 60, 124, 36) + bold(m.cx, m.cy - 32, "STANDBY", 28, AMBER, "middle");
         return out;
     },
 };

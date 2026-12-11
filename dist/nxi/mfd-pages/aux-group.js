@@ -1,7 +1,7 @@
 import { TRIP_INPUTS } from "../../mfd/aux-group.js";
 import { SETUP_FIELDS, clockText, ete, hms, setupValue } from "../../aux-pages.js";
 import { latLon } from "../../nav.js";
-import { CYAN, GREEN, NEAR_WHITE, LGRAY, DIS_GRAY, PANEL_GRAY, FRAME_GRAY, t, groupBox, hiText, button, scrollBar, textW, deg3 } from "../kit.js";
+import { CYAN, GREEN, NEAR_WHITE, LGRAY, DIS_GRAY, PANEL_GRAY, FRAME_GRAY, TITLE_GRAY, t, groupBox, hiText, button, scrollBar, textW, deg3 } from "../kit.js";
 import { boxMap } from "./fpl.js";
 import { AREA, esc } from "./page.js";
 const bg = () => `<rect x="${AREA.x}" y="${AREA.y}" width="${AREA.w}" height="${AREA.h}" fill="${PANEL_GRAY}"/>`;
@@ -32,7 +32,7 @@ const clock = (ms, s, seconds = false) => {
 // Trip Planning's input labels, by TRIP_INPUTS key.
 const TRIP_LABELS = { gs: "Ground Speed", ff: "Fuel Flow", fuel: "Fuel on Board", cas: "Calibrated Airspeed", alt: "Ind Altitude", baro: "Barometric Pressure", tat: "Total Air Temp" };
 // System Setup's fields as the NXi labels them, by SETUP_FIELDS index.
-const SETUP_LABELS = ["Time Format", "Time Offset", "Field 1", "Field 2", "Field 3", "Field 4", "Change on 1st Click", "Timeout Seconds", "Selected", "Runway Surface", "Minimum Length"];
+const SETUP_LABELS = ["Time Format", "Time Offset", "Field 1", "Field 2", "Field 3", "Field 4", "Change on 1st Click", "Timeout Seconds", "Format Allowed", "Runway Surface", "Minimum Length"];
 // The LRUs System Status lists, as the classic page does; each reports in.
 const LRUS = ["GDC 1", "GEA 1", "GIA 1", "GIA 2", "GMA 1", "GMU 1", "GRS 1", "GTX 1", "MFD 1", "PFD 1"];
 export const AUX_PAGES = {
@@ -125,24 +125,39 @@ export const AUX_PAGES = {
                 lv(746, 1000, r(335), "ARV Date", "__-___-__", { ink: DIS_GRAY }) + button(795, 362, 159, 26, "Compute RAIM?", { size: 18, ink: DIS_GRAY }));
         return out + box(167, 431, 840, 253, "GPS Signal Strength", noData(167, 431, 840, 253));
     },
-    // System Setup (PDF 50): date and time, display units, the MFD data bar fields, page navigation, GPS CDI and the
-    // nearest airport criteria; the settings this package carries out cyan. shortcut: no Crew Profile, BARO transition,
-    // airspace or arrival alert, flight director or COM boxes (not carried out here).
-    SystemSetup(_c, page) {
-        const v = page.view(), u = v.setup, now = v.now;
-        const rows = (x0, x1, y0, list) => list.map((i, k) => lv(x0, x1, y0 + k * 29, SETUP_LABELS[i], setupValue(u, i), { ink: CYAN, cur: v.crsr && v.at === i })).join("");
-        const box3 = (col, y, title, n, body) => box([166, 451, 737][col], y, col === 2 ? 269 : 268, 26 + n * 29, title, body);
-        const cols = [[174, 426], [460, 711], [745, 999]];
+    // System Setup (PDF 50): three columns of group boxes, labels in title gray and values 20; the settings this package
+    // carries out cyan, the rest shown at their defaults. Page Navigation is ours (the controller's own setting).
+    SystemSetup(c, page) {
+        const v = page.view(), u = v.setup, now = v.now, mv = c.state.magVar;
+        const COLS = [[169, 265], [454, 266], [740, 265]];
+        const row = (col, y, label, value, { unit = "", ink = "#ffffff", cur = false } = {}) => {
+            const [x, w] = COLS[col], x1 = x + w - 7, val = blank(value), vw = textW(val, 20) + (unit ? textW(unit, 14) : 0);
+            return t(x + 7, y, label, 15, TITLE_GRAY) + (cur ? `<rect x="${+(x1 - vw - 3).toFixed(1)}" y="${y - 17}" width="${+(vw + 5).toFixed(1)}" height="22" fill="${CYAN}"/>` : "") +
+                `<text x="${x1}" y="${y}" text-anchor="end" style="fill:${cur ? "#000000" : ink}"><tspan font-size="20">${val}</tspan>${unit ? `<tspan font-size="14">${unit}</tspan>` : ""}</text>`;
+        };
+        const tops = [70, 70, 70];
+        const group = (col, title, rows) => {
+            const y = tops[col], h = 14 + rows.length * 29;
+            tops[col] += h + 20;
+            return groupBox({ x: COLS[col][0], y, w: COLS[col][1], h, title, size: 15, body: rows.map((r, k) => typeof r === "number"
+                    ? row(col, y + 31 + k * 29, SETUP_LABELS[r], setupValue(u, r), { ink: CYAN, cur: v.crsr && v.at === r })
+                    : row(col, y + 31 + k * 29, r[0], r[1], { unit: r[2] })).join("") });
+        };
         const idx = (b) => SETUP_FIELDS.flatMap((f, i) => (f.box === b ? [i] : []));
-        const [time, timeU] = clock(now, u, true);
-        const units = [["NAV Angle", "Magnetic", "(°)"], ["DIS, SPD", "Nautical", "(NM,KT)"], ["ALT, VS", "Feet", "(FT,FPM)"], ["Temperature", "Celsius", "(°C)"], ["Fuel", "Gallons", "(GL,GL/HR)"], ["Position", "HDDD°MM.MM'", ""]];
+        const [time, timeU] = clock(now, u, true), cdi = setupValue(u, idx("GPS CDI")[0]);
         return bg() +
-            box3(0, 76, "Date / Time", 4, lv(174, 426, 105, "Date", dateText(now, u)) + lv(174, 426, 134, "Time", time, { unit: timeU }) + rows(174, 426, 163, idx("DATE / TIME"))) +
-            box3(0, 238, "Display Units", units.length, units.map(([l, val, unit], k) => lv(174, 426, 267 + k * 29, l, val, { unit })).join("")) +
-            box3(1, 76, "MFD Data Bar Fields", 4, rows(cols[1][0], cols[1][1], 105, idx("MFD DATA BAR FIELDS"))) +
-            box3(1, 238, "Page Navigation", 2, rows(cols[1][0], cols[1][1], 267, idx("PAGE NAVIGATION"))) +
-            box3(2, 76, "GPS CDI", 1, rows(cols[2][0], cols[2][1], 105, idx("GPS CDI"))) +
-            box3(2, 238, "Nearest Airport", 2, rows(cols[2][0], cols[2][1], 267, idx("NEAREST AIRPORT")));
+            group(0, "Date / Time", [["Date", dateText(now, u)], ["Time", time, timeU], ...idx("DATE / TIME")]) +
+            group(0, "Display Units", [["NAV Angle", "Magnetic", "(°)"], ["MAG VAR", mv < 0 ? `${Math.round(-mv)}°W` : `${Math.round(mv)}°E`], ["DIS", "Nautical", "(NM)"], ["SPD", "Nautical", "(KT)"],
+                ["ALT", "Feet", "(FT)"], ["VS", "Feet/Min", "(FPM)"], ["Temperature", "Celsius", "(°C)"], ["Fuel", "Gallons", "(GL)"], ["Weight", "Pounds", "(LB)"], ["Position", "HDDD°MM.MM'"]]) +
+            group(0, "BARO Transition Alert", [["Altitude", "On 18000", "FT"], ["Level", "On FL180"]]) +
+            group(1, "Airspace Alerts", [["Altitude Buffer", "200", "FT"], ["CL B/TMA/AWY", "On"], ["CL C/CTA", "On"], ["CL A/D", "On"], ["Restricted", "On"], ["MOA (Military)", "On"], ["Other", "On"]]) +
+            group(1, "Arrival Alert", [["Distance", "On 1.0", "NM"]]) +
+            group(1, "Flight Director", [["Format Active", "Single Cue"]]) +
+            group(1, "Page Navigation", idx("PAGE NAVIGATION")) +
+            group(2, "MFD Data Bar Fields", idx("MFD DATA BAR FIELDS")) +
+            group(2, "GPS CDI", [...idx("GPS CDI"), ["System CDI", cdi === "AUTO" ? "2.0NM" : cdi]]) +
+            group(2, "COM Configuration", [["Channel Spacing", "25.0 kHz"]]) +
+            group(2, "Nearest Airport", idx("NEAREST AIRPORT"));
     },
     // System Status (PDF 32): every LRU reports in (green check); the airframe and the database boxes are grey, as there
     // are no serial numbers, versions or databases here.

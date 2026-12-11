@@ -8,31 +8,51 @@ const NM_PER_DEG = 60;
 const BLUE_APT = "#70a0f0", NDB_INK = "#d050d0", ORANGE = "#f08020", AIRSPACE_BLUE = "#3080f0", AIRSPACE_MAROON = "#500040";
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 /**
- * Heading or track up (Pilot's Guide p.157): a compass arc 120 degrees wide over the aircraft, a third again past the
- * range ring, ticks every 10 degrees, labels every 30, a lubber at the top. `up` is the magnetic bearing straight up.
+ * A map not north up puts the aircraft (the map's center) 67% of the way down and draws the range at 34% of the height,
+ * so the scale changes with the orientation.
  */
-function compassArc(m, up) {
-    const R = +(m.px * 4 / 3).toFixed(1), at = (r, a) => pol(m.cx, m.cy, r, a);
+export function oriented(m, s) {
+    return !s.orientation || s.orientation === "NORTH UP" ? m : { ...m, cy: +(m.y + m.h * 0.67).toFixed(1), px: +(m.h * 0.34).toFixed(1) };
+}
+const haloText = (x, y, s, size, bold = false, anchor = "middle") => `<text x="${x}" y="${y}" font-size="${size}"${bold ? ` font-weight="bold"` : ""} text-anchor="${anchor}" style="fill:#ffffff;stroke:#000000;stroke-width:6;paint-order:stroke">${s}</text>`;
+/**
+ * Heading or track up (Pilot's Guide p.157): a compass arc 120 degrees wide over the aircraft at the range, ticks inward
+ * every 10 degrees (longer every 30), the end ticks outward, three-digit bearings every 30 inside the arc, a lubber at
+ * the top and the selected heading's bug. `up` is the magnetic bearing straight up; `bug` the selected heading.
+ */
+export function compassArc(m, up, bug) {
+    const R = m.px, at = (r, a) => pol(m.cx, m.cy, r, a);
     let d = `M${at(R, -60)}A${R} ${R} 0 0 1 ${at(R, 60)}`, labels = "";
     for (let b = Math.ceil((up - 60) / 10) * 10; b <= up + 60; b += 10) {
         const a = b - up, n = ((b % 360) + 360) % 360, major = n % 30 === 0;
-        d += ray(m.cx, m.cy, R, R + (major ? 10 : 5), a);
-        if (major && Math.abs(a) < 55) {
-            const [x, y] = at(R + 26, a).split(" ");
-            labels += `<text x="${x}" y="${+y + 7}" font-size="20" font-weight="bold" text-anchor="middle" style="fill:#ffffff;stroke:#000000;stroke-width:6;paint-order:stroke">${{ 0: "N", 90: "E", 180: "S", 270: "W" }[n] ?? n / 10}</text>`;
+        d += ray(m.cx, m.cy, R - (major ? 10 : 5), R, a);
+        if (major) {
+            // The label's center sits its half diagonal plus 10 inside the arc.
+            const s = String(n || 360).padStart(3, "0"), half = Math.hypot(textW(s, 20), 15) / 2, [x, y] = at(R - half - 10, a).split(" ").map(Number);
+            labels += haloText(x, +(y + 7).toFixed(1), s, 20, true);
         }
     }
+    const rel = bug === undefined ? NaN : ((bug - up + 540) % 360) - 180;
     return `<path d="${d}${ray(m.cx, m.cy, R, R + 10, -60)}${ray(m.cx, m.cy, R, R + 10, 60)}" fill="none" stroke="#ffffff" stroke-width="2"/>` + labels +
-        `<path d="M${m.cx - 7.5} ${m.cy - R - 20}H${m.cx + 7.5}L${m.cx} ${m.cy - R}Z" fill="#ffffff" stroke="#000000"/>`;
+        (Math.abs(rel) <= 60 ? `<path transform="translate(${m.cx} ${m.cy}) rotate(${+rel.toFixed(1)})" d="M-10 ${-R}H-2.5L0 ${+(-R + 6.7).toFixed(1)}L2.5 ${-R}H10V${-R + 10}H-10Z" fill="${CYAN}" stroke="#000000" stroke-width="2" paint-order="stroke"/>` : "") +
+        `<path d="M${m.cx - 7.5} ${+(m.cy - R - 13.3).toFixed(1)}H${m.cx + 7.5}L${m.cx} ${+(m.cy - R + 6.7).toFixed(1)}Z" fill="#ffffff"/>`;
 }
-/** White label with a black halo. */
-const halo = (x, y, s, size, anchor) => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" style="fill:#ffffff;stroke:#000000;stroke-width:4;paint-order:stroke">${esc(s)}</text>`;
-/** One map symbol by point type, centered on (x, y). */
-export function symbol(p, x, y) {
+/** How far above a waypoint its flight plan label box sits, and its other label's bottom, by type. */
+const BOX_UP = { APT: 15, VOR: 11, NDB: 11, WPT: 12, FIX: 8 };
+const LABEL_UP = { APT: 12, VOR: 8, NDB: 8, WPT: 8, FIX: 5 };
+/** An airport's longest runway's heading, degrees magnetic, from its number; undefined with no runways. */
+export function runwayHeading(a) {
+    const r = a?.runways.reduce((b, x) => (!b || x.length > b.length ? x : b), undefined);
+    const n = r && parseInt(r.id, 10);
+    return n ? n * 10 : undefined;
+}
+/** One map symbol by point type, centered on (x, y); an airport with `rwy` (screen degrees) carries its runway line, in 22.5 degree steps. */
+export function symbol(p, x, y, rwy) {
     switch (p.type) {
         case "APT":
-            return `<path d="M${x - 2.5} ${y - 11}h5v22h-5zM${x - 11} ${y - 2.5}v5h22v-5z" fill="${BLUE_APT}" stroke="#000000" stroke-width=".8"/>` +
-                `<circle cx="${x}" cy="${y}" r="7.5" fill="${BLUE_APT}" stroke="#000000"/>`;
+            return `<path d="M${x - 2} ${y - 10}h4v20h-4zM${x - 10} ${y - 2}v4h20v-4z" fill="${BLUE_APT}" stroke="#000000" stroke-width=".8"/>` +
+                `<circle cx="${x}" cy="${y}" r="7" fill="${BLUE_APT}" stroke="#000000"/>` +
+                (rwy === undefined ? "" : `<path d="${ray(x, y, -6, 6, Math.round(rwy / 22.5) * 22.5)}" stroke="#ffffff" stroke-width="2"/>`);
         case "VOR": {
             const hex = [0, 60, 120, 180, 240, 300].map((a) => pol(x, y, 7, a + 30)).join("L");
             const kind = (p.kind ?? "").toUpperCase();
@@ -107,22 +127,24 @@ export function drawNxiMap(s, m, declutter = 0) {
     const placed = [];
     for (const { p, at: [x, y] } of shown)
         if (inPlan.has(p.id))
-            placed.push([x + 6, y - 24, x + 12 + textW(p.id, 16), y - 6]);
-    const hit = (b) => shown.some(({ at: [x, y] }) => x > b[0] - 9 && x < b[2] + 9 && y > b[1] - 9 && y < b[3] + 9) ||
+            placed.push([x, y - BOX_UP[p.type] - 20, x + 4 + textW(p.id, 16), y - BOX_UP[p.type]]);
+    const hit = (b, me) => shown.some(({ p, at: [x, y] }) => p !== me && x > b[0] - 9 && x < b[2] + 9 && y > b[1] - 9 && y < b[3] + 9) ||
         placed.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+    const airports = s.airports ?? [], declination = s.magVar ?? 0;
     let labels = "";
     for (const { p, at: [x, y] } of shown) {
-        out += symbol(p, x, y);
+        const rwy = p.type === "APT" ? runwayHeading(airports.find((a) => a.id === p.id)) : undefined;
+        out += symbol(p, x, y, rwy === undefined ? undefined : rwy + declination - up);
         if (inPlan.has(p.id)) {
-            labels += fplLabel(x + 6, y - 6, p.id, route[s.activeLeg]?.id === p.id);
+            labels += fplLabel(x, y - BOX_UP[p.type], p.id, route[s.activeLeg]?.id === p.id);
             continue;
         }
-        const size = p.type === "FIX" ? 14 : 16, w = textW(p.id, size), by = y - (p.type === "FIX" ? 10 : 14);
+        const size = 16, w = textW(p.id, size), by = y - LABEL_UP[p.type];
         for (const [lx, anchor] of [[x, "middle"], [x + 6, "end"], [x - 6, "start"]]) {
             const x0 = anchor === "middle" ? lx - w / 2 : anchor === "end" ? lx - w : lx, b = [x0, by - size * 0.75, x0 + w, by];
-            if (!hit(b)) {
+            if (!hit(b, p)) {
                 placed.push(b);
-                labels += halo(lx, by, p.id, size, anchor);
+                labels += haloText(lx, by, esc(p.id), size, false, anchor);
                 break;
             }
         }
@@ -134,16 +156,17 @@ export function drawNxiMap(s, m, declutter = 0) {
         const [tx, ty] = xy(trackVectorEnd({ lat: s.lat, lon: s.lon, track: s.track, groundspeed: s.groundspeed, magVar: s.magVar }, s.trackVector));
         out += `<path d="M${ax} ${ay}L${tx} ${ty}" stroke="#505050" stroke-width="4"/><path d="M${ax} ${ay}L${tx} ${ty}" stroke="${CYAN}" stroke-width="2"/>`;
     }
-    out += mapAircraft(ax, ay, +(s.heading + (s.magVar ?? 0) - up).toFixed(1));
+    out += mapAircraft(ax, ay, +(s.heading + (s.magVar ?? 0) - up).toFixed(1), true);
     return out;
 }
 /**
- * The map's corner indicators: the orientation box at the top left with the north arrow under it, and a range ring
- * through the aircraft's range with its range box. `label` is the range as shown, e.g. ["10", "NM"].
+ * The map's corner indicators: the orientation box at the top left with the north arrow (mini compass) under it, and a
+ * range ring (north up) or compass arc at the range, its range box on it up and to the left. `label` is the range as
+ * shown, e.g. ["10", "NM"]; `headingBug`, magnetic, puts the selected heading's bug on the compass arc.
  */
 export function mapIndicators(s, m, label, ring = true) {
-    const up = mapUp(s), [rx, ry] = pol(m.cx, m.cy, m.px, -45).split(" ").map(Number);
-    return (ring ? (s.orientation === "NORTH UP" || !s.orientation ? `<circle cx="${m.cx}" cy="${m.cy}" r="${m.px}" fill="none" stroke="#ffffff" stroke-width="2"/>` : compassArc(m, up - (s.magVar ?? 0))) : "") +
-        mapBox(+(rx - textW(label[0], 16) / 2).toFixed(1), ry - 10, label[0], label[1]) +
-        mapBox(m.x + 1, m.y + 1, s.orientation, "", 14) + northArrow(m.x + 18, m.y + 42, 26, -up);
+    const up = mapUp(s), [rx, ry] = pol(m.cx, m.cy, m.px, -45).split(" ").map(Number), big = m.w >= 400, mv = s.magVar ?? 0;
+    return (ring ? (s.orientation === "NORTH UP" || !s.orientation ? `<circle cx="${m.cx}" cy="${m.cy}" r="${m.px}" fill="none" stroke="#ffffff" stroke-width="2"/>` : compassArc(m, up - mv, s.headingBug)) : "") +
+        mapBox(+(rx - (textW(label[0], 16) + textW(label[1], 11.2) + 6) / 2).toFixed(1), ry - 10, label[0], label[1]) +
+        (big ? mapBox(m.x - 1, m.y + 1, s.orientation) + northArrow(m.x + 36, m.y + 57, 64, -up) : mapBox(m.x + 1, m.y + 1, s.orientation, "", 14) + northArrow(m.x + 18, m.y + 44, 32, -up));
 }
