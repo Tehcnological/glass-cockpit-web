@@ -57,7 +57,8 @@ export class NxiPfd {
     this.layer = screen.lastElementChild as SVGGElement;
     this.c = new PfdController({
       draw: () => this.draw(), onChange: (p: PfdChange) => this.options.onChange?.(p), onInput: (i) => this.options.onInput?.(i),
-      startup: options.startup, inset: { w: 236, h: 195, px: 97.5, bar: 32 },
+      // The inset as drawn (244 x 232, range at half its height). shortcut: reversionary's wider inset pans at this width too.
+      startup: options.startup, inset: { w: 244, h: 232, px: 116, bar: 32 },
     }, NXI);
     this.clock = setInterval(() => this.c.tick() || this.draw(), 1000);
     if (options.bezel) this.unbezel = bezelInput(svg, (i) => this.input(i), options.afcsKeys ?? false);
