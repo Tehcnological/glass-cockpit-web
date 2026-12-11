@@ -26,11 +26,13 @@ export declare class NxiMfd {
             ident: string[];
             cdi: number;
             tune: 2 | 1;
+            failed: boolean[];
         };
         com: {
             act: string[];
             stby: string[];
             tune: 2 | 1;
+            failed: boolean[];
         };
         fields: [string, string, (string | undefined)?][];
         title: string;

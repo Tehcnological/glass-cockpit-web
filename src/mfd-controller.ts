@@ -4,7 +4,7 @@
 // (Aircraft/Instruments-3d/FG1000/Nasal/MFDPages, Copyright 2018 Stuart Buchanan), GPL-2.0-or-later. The pages are in
 // src/mfd/; FG1000's drawing of all of it is glass-mfd.ts and src/mfd/fg1000/, which read the view this exposes, so
 // another skin can draw the same behavior.
-import { RADIOS } from "./surround.js";
+import { RADIOS, type RadioFailure } from "./surround.js";
 import { adjust, type Input, type Knobs } from "./bezel.js";
 import { AIRWAY_RANGE, DEFAULT_RANGE, mapUp, shownAirways, stepRange, type Airspace, type Airway, type LatLon, type MapPoint, type Orientation } from "./map.js";
 import { PAN_WPT_PAGES, PanIdle, panInfo, panMeasureFrom, panMove, panStart, panTarget, panUnder, type PanView } from "./pan.js";
@@ -47,6 +47,7 @@ export interface Engine {
 
 /** The knob values (`Knobs`) are not drawn on the MFD; its knobs change them, so a host can share them with a PFD. */
 export interface MfdState extends Knobs {
+  /** NAV and COM radios that have failed: the NXi MFD crosses them out (FG1000's MFD art has no mark for it). */ failed: Partial<Record<RadioFailure, boolean>>;
   /** Ground track, degrees. */ track: number;
   /** Knots. */ groundspeed: number;
   /** Desired track, degrees; null shows dashes. */ dtk: number | null;
@@ -83,7 +84,7 @@ export const DEFAULTS: MfdState = {
   lat: 0, lon: 0, magVar: 0, range: DEFAULT_RANGE, orientation: "NORTH UP",
   points: [], airspaces: [], airways: [], airports: [], stations: [], procedures: [], route: [], activeLeg: 1, directFrom: null, vtf: false, susp: false, gpsCdi: 0, minimums: null,
   engine: { rpm: 0, fuelFlow: 0, oilPressure: 0, oilTemp: 0, egt: 0, vacuum: 0, fuelLeft: 0, fuelRight: 0, volts: 0, engineHours: 0 },
-  radios: RADIOS, navVolume: 0.5, comVolume: 0.5, navIdent: false, cdiSource: "NAV1", bearings: {}, checklists: [],
+  radios: RADIOS, navVolume: 0.5, comVolume: 0.5, navIdent: false, cdiSource: "NAV1", bearings: {}, checklists: [], failed: {},
 };
 
 /** Display settings the menus change, as FG1000 keeps them in the pages and their controllers. */

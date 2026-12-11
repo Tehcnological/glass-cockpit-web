@@ -123,3 +123,24 @@ test("the Engine level's fuel keys: Tabs, DEC Fuel, INC Fuel, RST Fuel", () => {
   press("RST Fuel");
   assert.equal(f.remaining, 53);
 });
+
+test("Wide view: pan mode ends and stays off, the page redraws with the clock; a direct-to's single waypoint has its ETE", async () => {
+  const { fplView } = await import("../dist/nxi/mfd-profile.js");
+  const c = make({ ...DATA, route: ["KBBB"], activeLeg: 0, groundspeed: 120 });
+  c.go("FPLPageGroup", "ActiveFlightPlanNarrow");
+  const page = c.page("ActiveFlightPlanNarrow");
+  c.input({ control: "JOYSTICK_PRESS", value: 1 });
+  assert.ok(c.ui.pan);
+  const press = (label) => c.softkeys().find((k) => k.label === label).act();
+  press("View");
+  press("Wide");
+  assert.equal(c.ui.pan, null);
+  assert.ok(page.live && !page.pans);
+  c.input({ control: "JOYSTICK_PRESS", value: 1 });
+  assert.equal(c.ui.pan, null);
+  assert.ok(fplView(c).wide && !fplView(c).cum);
+  // KBBB is about 20 NM away: at 120 kt, about ten minutes, not 0:00.
+  assert.doesNotMatch(FPL_PAGES.ActiveFlightPlanNarrow(c, page), />0:00</);
+  press("Narrow");
+  assert.ok(!page.live && page.pans);
+});

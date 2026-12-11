@@ -137,3 +137,21 @@ test("AFCS flashes: a flashing mode and MAXSPD carry the flash class; the meters
   assert.match(drawPfd(PFD), /<tspan font-size="25">34<\/tspan>/);
   assert.doesNotMatch(drawPfd({ ...PFD, meters: { alt: 1067, sel: 1128 } }), /<tspan font-size="25">34<\/tspan>/);
 });
+
+test("the MFD crosses out failed radios; the MFD state carries them", async () => {
+  const { drawMfd } = await import("../dist/nxi/mfd-draw.js");
+  const { MfdController } = await import("../dist/mfd-controller.js");
+  const frame = (failed) => drawMfd({
+    nav: { stby: ["114.80", "116.60"], act: ["113.30", "110.60"], failed: [false, failed] }, com: { act: ["120.700", "121.500"], stby: ["118.400", "126.025"], failed: [failed, false] },
+    fields: [], title: "", engine: { rpm: 0, egt: 1100, fuelFlow: 0, oilPsi: 0, oilF: 0, volts: 0, fuel: [0, 0] }, eis: "normal", page: "", popups: [], softkeys: keyRow(),
+  });
+  assert.match(frame(false), />110\.60</);
+  const x = frame(true);
+  assert.ok(balanced(x));
+  assert.doesNotMatch(x, />110\.60<|>120\.700</);
+  assert.match(x, />113\.30</); // NAV1 stays
+  const c = new MfdController({ now: () => 0, later: () => () => {} });
+  assert.deepEqual(c.state.failed, {});
+  c.set({ failed: { nav2: true } });
+  assert.equal(c.state.failed.nav2, true);
+});

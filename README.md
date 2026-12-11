@@ -92,6 +92,8 @@ The NXi PFD also reads `track` (magnetic) and `groundspeed` from the PFD state, 
 
 `radios.adf` (optional, `{ active, standby }` in kHz) gives the PFD an ADF: in the ADF/DME window the outer FMS knob moves between ADF and DME, the inner knob steps the ADF standby 1 kHz (190 to 1799, wrapping; the real unit enters it digit by digit) and ENT swaps active and standby. The NXi window shows it; the classic PFD draws no ADF, but its knobs reach the field the same way when the host supplies one. Autopilot modes and MAXSPD flash on the NXi PFD as the shared AFCS asks.
 
+The MFD state takes `failed` (`{ nav1, nav2, com1, com2 }`, as the PFD's radio failures): the NXi MFD crosses out those radios. The classic MFD ignores it, as FG1000's MFD art has no mark for it.
+
 `NxiMfd` does the same for the MFD on `MfdController`, with the NXi page groups in the guide's order (Map, WPT, Aux, FPL, NRST, CHKLST), its softkeys (`src/nxi/mfd-profile.ts`) and its pages (`src/nxi/mfd-pages/`). Pages the classic MFD has no model for (Nearest Glide, Nearest VRP, VRP Information, Weight and Balance, Maintenance Logs, ADS-B Status, Databases, Taxi Route, the charts, weather and terrain pages) are listed and show No Data. The Active Flight Plan page has the guide's View level (Wide adds Fuel REM, ETE, ETA and BRG columns and drops the map; CUM shows distance along the plan, Leg-Leg each leg's) and a header over each procedure's legs. The Engine level carries the guide's fuel keys (Tabs, DEC Fuel, INC Fuel, RST Fuel) beside the 172S strip's Lean and System. The navigation maps draw the range ring at half the distance to the top (north up) or a compass arc (heading or track up). Not drawn yet: synthetic vision (no terrain data, and its look needs a design pass), and the boxes with no data source (approach channel, weather, flight data logger, GPS satellites).
 
 Not yet: synthetic vision, the ADF and DME tuning fields beyond the DME source, reversionary mode's engine strip, the flight plan's wide view and section headers, and the boxes the guide shows with data this package does not have (approach channel, weather, the flight data logger).
@@ -382,9 +384,10 @@ EOF
 - MFD pages that need data this package has no source for: weather, terrain, XM, stored flight plans, nearest airspaces.
 - AUX - UTILITY's flight data logger and typed scheduler times, the AUX - SYSTEM SETUP settings shown grey, Trip Planning's WPTS mode and ESA, GPS Status's sky view, signal bars, accuracy, RAIM and SBAS, and System Status's airframe, databases and ANN TEST.
 - DIRECT TO's VNAV fields; a hold's expect further clearance time and entry procedures, procedure holding legs (CIFP HF, HM, HA: the navdata has no hold course, turn or leg length), and Hold At Waypoint on the PFD.
-- The flight plan's procedure header rows (departure, arrival and approach fixes are listed as waypoints); SID and STAR legs without a fix (heading, altitude and vector legs), as with approaches.
+- The classic flight plan's procedure header rows (the NXi page has them; departure, arrival and approach fixes are listed as waypoints); SID and STAR legs without a fix (heading, altitude and vector legs), as with approaches.
 - The AIRWAY waypoint list; user waypoints' reference waypoint entry, comments and temporary waypoints (Waypoint Setup).
 - Synthetic vision, the arc HSI, DME HOLD and the GPS course-to-intercept diamond.
+- Planned for the NXi skin: synthetic vision (needs terrain data and a design pass first), and data for the boxes that show No Data now (approach channel, weather, flight data logger, GPS satellites).
 - Map terrain (and Profile View's terrain and winds) and airway labels.
 - The audio panel (the demo has its DISPLAY BACKUP button only), and typing the scheduler's messages on the keyboard.
 - PAGE MENU on pages other than the navigation map, flight plan, DIRECT TO, nearest airports, nearest VOR, airport information, trip planning, utility, GPS status and user waypoint information, and most of its options; display brightness; the trainer's DEMO MODE page (MENU twice).

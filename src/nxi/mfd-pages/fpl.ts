@@ -92,8 +92,9 @@ export const FPL_PAGES: Record<string, PageDraw> = {
       else {
         id = esc(p ? p.id : String(leg.entry));
         const flown = multi && i < v.activeLeg;
-        const d = view.cum ? along[i] : active && p ? bearingDistance(s.lat, s.lon, p.lat, p.lon).dist : leg.leg?.dist;
-        if (leg.leg || (view.cum && !flown)) [dtk, dis] = flown ? [`${blank(3)}°`, blank(4)] : [leg.leg ? deg3(leg.leg.brg - s.magVar) : "", d!.toFixed(1)];
+        // The active waypoint's distance is from the aircraft (a direct-to's single waypoint has no leg of its own).
+        const d = view.cum ? along[i] : i === v.activeLeg && p ? bearingDistance(s.lat, s.lon, p.lat, p.lon).dist : leg.leg?.dist;
+        if (leg.leg || (!flown && d !== undefined)) [dtk, dis] = flown ? [`${blank(3)}°`, blank(4)] : [leg.leg ? deg3(leg.leg.brg - s.magVar) : "", d!.toFixed(1)];
         alt = p?.alt ? valUnit(col.alt, y, esc(p.alt), 20, "FT", 14, ink) : valUnit(col.alt, y, blank(5), 20, "FT", 14, NEAR_WHITE);
         if (wide) {
           const sec = !flown && gs && !isNaN(along[i]) ? (along[i] / gs) * 3600 : null, legSec = sec === null ? null : view.cum ? sec : ((d ?? 0) / gs) * 3600;

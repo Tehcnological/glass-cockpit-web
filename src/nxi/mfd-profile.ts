@@ -110,7 +110,9 @@ export const NXI_MFD: MfdProfile = {
     // cursor. Keys for what is not modeled (user waypoints, VNV, along-track offsets, charts) are subdued.
     ActiveFlightPlanNarrow(p, c) {
       const v = fplView(c);
-      if (v.menu) return [blank, blank, blank, blank, on("Wide", () => (v.wide = true), v.wide), on("Narrow", () => (v.wide = false), !v.wide), blank,
+      // Wide has no map: pan mode ends and the joystick cannot start it; its ETA and fuel columns follow the clock.
+      const wide = (w: boolean) => () => { v.wide = w; p.pans = !w; p.live = w; if (w) c.ui.pan = null; };
+      if (v.menu) return [blank, blank, blank, blank, on("Wide", wide(true), v.wide), on("Narrow", wide(false), !v.wide), blank,
         on("Leg-Leg", () => (v.cum = false), !v.cum), on("CUM", () => (v.cum = true), v.cum), blank, k("Back", () => (v.menu = false)), blank];
       return top(c, { 3: dimKey("New WPT"), 4: k("View", () => (v.menu = true)), 5: dimKey("VNV Prof"), 6: dimKey("CNCL VNV"), 7: dimKey("VNV D"),
         8: dimKey("ATK OFS"), 9: p.view().crsr ? k("ACT Leg", () => p.ent()) : dimKey("ACT Leg"), 10: dimKey("Charts") });
