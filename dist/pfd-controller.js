@@ -74,6 +74,7 @@ export function pfdUi() {
         timer: { up: true, running: false, base: 0, since: 0 }, /** TIMER EXPIRD is posted. */ timerExpired: false,
         /** The messages the ALERTS window has shown. */ alertsSeen: [],
         /** PFD > DME shows the DME window; DME TUNING picks its NAV radio. */ dme: false, dmeSource: "NAV1",
+        /** The ADF/DME window's field under the cursor; ADF only with an ADF radio. */ dmeField: "dme",
         /** The window the PAGE MENU belongs to. */ menuOf: "FPL",
         /** DIRECT TO: the waypoint, and whether the cursor is on ACTIVATE? (else on the identifier). */ dto: { id: null, act: false },
         /** Pan mode on the inset map (joystick push), or null. */ pan: null,
@@ -119,6 +120,10 @@ export class PfdController {
     /** The instruments to flag: the host's failures and those still starting up. */
     failed() {
         return { ...this.state.failed, ...this.startup.failed };
+    }
+    /** The ADF radio, when the host supplies one and the skin draws its field. */
+    adf() {
+        return this.profile.adf ? this.state.radios.adf : undefined;
     }
     /** Stops the timers. */
     destroy() {
@@ -220,6 +225,11 @@ export class PfdController {
                     u.window = null;
                 return this.set({});
             case "ENT":
+                // ADF/DME window: ENT on the ADF swaps its active and standby.
+                if (u.window === "DME" && u.dmeField === "adf" && this.adf()) {
+                    const { active, standby } = this.adf();
+                    return this.change({ radios: { ...this.state.radios, adf: { active: standby, standby: active } } });
+                }
                 if (u.window === "TOOL") {
                     const r = this.tool.ent(this.state);
                     if (r.close)
@@ -414,7 +424,14 @@ export class PfdController {
         if (u.window === "NRST" && !u.nrstInfo)
             u.cursor = clamp(u.cursor + d, 0, Math.max(0, this.nearest().length - 1));
         // shortcut: no HOLD mode; add it when a scenario needs DME hold.
-        if (u.window === "DME" && !outer)
+        // With an ADF radio the outer knob moves between ADF and DME; the inner knob steps the ADF standby 1 kHz, 190 to 1799.
+        // shortcut: no digit-by-digit entry; add it if 1 kHz steps prove too slow.
+        const adf = this.adf();
+        if (u.window === "DME" && outer && adf)
+            u.dmeField = u.dmeField === "adf" ? "dme" : "adf";
+        else if (u.window === "DME" && !outer && adf && u.dmeField === "adf")
+            this.change({ radios: { ...this.state.radios, adf: { ...adf, standby: 190 + mod(adf.standby + d - 190, 1610) } } });
+        else if (u.window === "DME" && !outer)
             u.dmeSource = u.dmeSource === "NAV1" ? "NAV2" : "NAV1";
         if (u.window === "PROC")
             this.proc.fms(outer, d);
@@ -596,7 +613,7 @@ export class PfdController {
         switch (w) {
             case "NRST": return { kind: w, list: this.nearest(), cursor: u.cursor, info: u.nrstInfo };
             case "TMR/REF": return { kind: w, time: this.timerValue(), up: u.timer.up, action: this.timerLabel(), field: TMR_FIELDS[u.cursor] };
-            case "DME": return { kind: w, source: u.dmeSource };
+            case "DME": return { kind: w, source: u.dmeSource, field: u.dmeField };
             case "SETUP": return { kind: w };
             case "DTO": {
                 const p = this.dtoPoint();

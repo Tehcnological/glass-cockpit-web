@@ -63,3 +63,33 @@ test("the engine softkeys read in mixed case in reversionary mode", () => {
   S(2);
   assert.deepEqual(labels().slice(4, 6), ["Cyl Slct", "Assist"]);
 });
+
+test("ADF/DME window: with an ADF radio the outer knob moves to ADF, the inner tunes its standby, ENT swaps", () => {
+  const changes = [];
+  const pfd = new PfdController({ startup: 0, now: () => 0, later: () => () => {}, onChange: (p) => changes.push(p) }, NXI);
+  pfd.set({ radios: { ...pfd.state.radios, adf: { active: 362, standby: 1799 } } });
+  pfd.ui.window = "DME";
+  const fms = (control, value) => pfd.input({ control, value });
+  fms("FMS_INNER", 1);
+  assert.equal(pfd.ui.dmeSource, "NAV2"); // the cursor starts on DME
+  fms("FMS_OUTER", 1);
+  assert.equal(pfd.windowView().field, "adf");
+  fms("FMS_INNER", 1);
+  assert.equal(pfd.state.radios.adf.standby, 190); // wraps past 1799
+  pfd.input({ control: "ENT", value: 1 });
+  assert.deepEqual(pfd.state.radios.adf, { active: 190, standby: 362 });
+  assert.ok(changes.some((p) => p.radios?.adf));
+});
+
+test("the classic profile leaves a supplied ADF alone: the DME window's knobs pick the NAV source only", async () => {
+  const { CLASSIC } = await import("../dist/profiles/classic.js");
+  const pfd = new PfdController({ startup: 0, now: () => 0, later: () => () => {} }, CLASSIC);
+  pfd.set({ radios: { ...pfd.state.radios, adf: { active: 362, standby: 400 } } });
+  pfd.ui.window = "DME";
+  pfd.input({ control: "FMS_OUTER", value: 1 });
+  assert.equal(pfd.windowView().field, "dme");
+  pfd.input({ control: "FMS_INNER", value: 1 });
+  pfd.input({ control: "ENT", value: 1 });
+  assert.deepEqual(pfd.state.radios.adf, { active: 362, standby: 400 });
+  assert.equal(pfd.ui.dmeSource, "NAV2");
+});

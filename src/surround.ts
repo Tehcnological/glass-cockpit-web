@@ -10,6 +10,7 @@ export interface Radios {
   nav2: Radio & { id: string };
   com1: Radio;
   com2: Radio;
+  /** ADF, kHz: tuned in the PFD's ADF/DME window when the host supplies one. */ adf?: Radio;
 }
 
 export const RADIOS: Radios = {

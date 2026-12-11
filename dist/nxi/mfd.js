@@ -6,7 +6,7 @@ import { bezelInput } from "../bezel.js";
 import { MfdController } from "../mfd-controller.js";
 import { dataBar as dataField } from "../aux-pages.js";
 import { eisView, leanMarkup, systemMarkup } from "../eis.js";
-import { DEFS, t, NEAR_WHITE } from "./kit.js";
+import { DEFS, SCREEN_STYLE, t, NEAR_WHITE } from "./kit.js";
 import { MFD_DEFS, drawMfd, engineDraw, pageGroupWindow } from "./mfd-draw.js";
 import { NXI_MFD, NXI_TITLES, NXI_PAGE_NAMES, NXI_OPTIONAL } from "./mfd-profile.js";
 import { MAP_PAGES, MAP_FULL } from "./mfd-pages/map.js";
@@ -36,7 +36,7 @@ export class NxiMfd {
         this.svg = svg;
         this.tag = `nxi-m${++units}-`;
         screen.classList.add("nxi-screen");
-        screen.insertAdjacentHTML("beforeend", `<style>.nxi-screen text:not([fill]){fill:#ffffff}.nxi-screen text.dg{font-weight:600}</style><defs>${this.scope(DEFS + MFD_DEFS)}</defs><g></g>`);
+        screen.insertAdjacentHTML("beforeend", `${SCREEN_STYLE}<defs>${this.scope(DEFS + MFD_DEFS)}</defs><g></g>`);
         this.layer = screen.lastElementChild;
         this.c = new MfdController({
             draw: () => this.draw(), onChange: (p) => this.options.onChange?.(p), onInput: (i) => this.options.onInput?.(i),
@@ -91,8 +91,8 @@ export class NxiMfd {
         }
         return {
             nav: { stby: [r.nav1.standby.toFixed(2), r.nav2.standby.toFixed(2)], act: [r.nav1.active.toFixed(2), r.nav2.active.toFixed(2)], ident: [esc(r.nav1.id), esc(r.nav2.id)],
-                cdi: s.cdiSource === "NAV1" ? 1 : s.cdiSource === "NAV2" ? 2 : 0, tune: u.sel.nav },
-            com: { act: [r.com1.active.toFixed(3), r.com2.active.toFixed(3)], stby: [r.com1.standby.toFixed(3), r.com2.standby.toFixed(3)], tune: u.sel.com },
+                cdi: s.cdiSource === "NAV1" ? 1 : s.cdiSource === "NAV2" ? 2 : 0, tune: u.sel.nav, failed: [!!s.failed.nav1, !!s.failed.nav2] },
+            com: { act: [r.com1.active.toFixed(3), r.com2.active.toFixed(3)], stby: [r.com1.standby.toFixed(3), r.com2.standby.toFixed(3)], tune: u.sel.com, failed: [!!s.failed.com1, !!s.failed.com2] },
             fields, title: nxiTitle(page) ?? nxiTitle(base) ?? page.title,
             // Engine > Lean and System (and its GAL REM level) show their pages in the strip, worked out by the shared engine calculator.
             engine, eis: "normal", eisBand: eisView(u.menu) === "lean" ? leanMarkup(e, c.engine.lean) : eisView(u.menu) === "system" ? systemMarkup(e, c.engine.fuel, u.menu === "galrem") : undefined,

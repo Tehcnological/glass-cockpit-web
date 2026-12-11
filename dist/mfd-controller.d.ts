@@ -1,3 +1,4 @@
+import { type RadioFailure } from "./surround.js";
 import { type Input, type Knobs } from "./bezel.js";
 import { type Airspace, type Airway, type LatLon, type MapPoint, type Orientation } from "./map.js";
 import { type PanView } from "./pan.js";
@@ -35,6 +36,7 @@ export interface Engine {
 }
 /** The knob values (`Knobs`) are not drawn on the MFD; its knobs change them, so a host can share them with a PFD. */
 export interface MfdState extends Knobs {
+    /** NAV and COM radios that have failed: the NXi MFD crosses them out (FG1000's MFD art has no mark for it). */ failed: Partial<Record<RadioFailure, boolean>>;
     /** Ground track, degrees. */ track: number;
     /** Knots. */ groundspeed: number;
     /** Desired track, degrees; null shows dashes. */ dtk: number | null;

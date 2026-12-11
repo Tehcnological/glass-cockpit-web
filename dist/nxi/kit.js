@@ -104,18 +104,28 @@ export const comBar = ({ act, stby, tune = 1, w = 249, failed = [] }) => g("com-
         return t(871, y, act[i], 24, "#ffffff", "end") + (tune === i + 1 ? swap(884, 15 + i * 25) + tuneBox(897, 3 + i * 25, 90) : "") +
             t(985, y, stby[i], 24, "#ffffff", "end");
     }).join(""));
+/** Class for markup that flashes once a second; the display keeps every flash in step with the clock. */
+export const FLASH = "nxi-flash";
+/** The style every NXi screen carries: text white unless filled, digits semibold, the flash. */
+export const SCREEN_STYLE = `<style>.nxi-screen text:not([fill]){fill:#ffffff}.nxi-screen text.dg{font-weight:600}.nxi-screen .${FLASH}{animation:nxi-flash 1s steps(1) infinite}@keyframes nxi-flash{50%{visibility:hidden}}</style>`;
+/** Restart every flash on the document clock, so a redraw does not reset its phase. */
+export function syncFlash(root) {
+    for (const el of root.querySelectorAll(`.${FLASH}`))
+        for (const a of el.getAnimations?.() ?? [])
+            a.startTime = 0;
+}
 /** PFD center status bar. Top row: the leg's DTK, DIS, BRG, then TRK and GS. Bottom row: lateral armed and active, AP, vertical active with its reference, vertical armed (PDF 393). */
-export const statusBar = ({ dtk, dis, brg, trk, gs, lat, latArm, ap, vert, vertRef, vertArm, posInk = MAG, inks = {} }) => g("status-bar", `<path d="M259 0V45A10 10 0 0 0 269 55H754A10 10 0 0 0 764 45V0Z" fill="url(#nxi-bar)" stroke="#808080"/>` +
+export const statusBar = ({ dtk, dis, brg, trk, gs, lat, latArm, ap, vert, vertRef, vertArm, posInk = MAG, inks = {}, flash = {} }) => g("status-bar", `<path d="M259 0V45A10 10 0 0 0 269 55H754A10 10 0 0 0 764 45V0Z" fill="url(#nxi-bar)" stroke="#808080"/>` +
     `<path d="M259 27H764" stroke="#808080" stroke-width="2"/>` + vline(544, 0, 27, 2) +
     t(266, 21, "DTK", 14, LGRAY) + t(340, 22, dtk, 20, MAG, "end") +
     t(352, 21, "DIS", 14, LGRAY) + t(446, 22, dis, 20, posInk, "end") +
     t(456, 21, "BRG", 14, LGRAY) + t(536, 22, brg, 20, posInk, "end") +
     t(554, 21, "TRK", 14, LGRAY) + t(640, 22, trk, 20, LGRAY, "end") +
     t(656, 21, "GS", 14, LGRAY) + t(756, 22, gs, 20, LGRAY, "end") +
-    t(266, 50, latArm, 20, inks.latArm ?? NEAR_WHITE) + t(324, 51, lat, 24, inks.lat ?? GREEN) + vline(399, 30, 53) +
-    t(434, 51, ap, 24, inks.ap ?? GREEN, "middle") + vline(469, 30, 53) +
-    t(478, 51, vert, 24, inks.vert ?? GREEN) + (vertRef ? valUnit(590, 50, vertRef[0], 20, vertRef[1], 14, inks.vert ?? GREEN) : "") +
-    vline(600, 30, 53) + t(612, 50, vertArm, 20, inks.vertArm ?? NEAR_WHITE));
+    t(266, 50, latArm, 20, inks.latArm ?? NEAR_WHITE, "start", flash.latArm ? FLASH : "") + t(324, 51, lat, 24, inks.lat ?? GREEN, "start", flash.lat ? FLASH : "") + vline(399, 30, 53) +
+    t(434, 51, ap, 24, inks.ap ?? GREEN, "middle", flash.ap ? FLASH : "") + vline(469, 30, 53) +
+    t(478, 51, vert, 24, inks.vert ?? GREEN, "start", flash.vert ? FLASH : "") + (vertRef ? valUnit(590, 50, vertRef[0], 20, vertRef[1], 14, inks.vert ?? GREEN) : "") +
+    vline(600, 30, 53) + t(612, 50, vertArm, 20, inks.vertArm ?? NEAR_WHITE, "start", flash.vertArm ? FLASH : ""));
 /** HDG/CRS style data field: 85 x 25 box, black at 50%, label 14 white, value 18 right aligned. */
 export const dataBox = (x, y, label, value, fill = CYAN) => `<rect x="${x}" y="${y}" width="85" height="25" rx="5" fill="#000000" fill-opacity=".5"/>` + t(x + 6, y + 17, label, 14) + t(x + 79, y + 18, value, 18, fill, "end");
 /** Bottom strip background: y 680 to 735, notched about (461, 573) around the compass rose. */

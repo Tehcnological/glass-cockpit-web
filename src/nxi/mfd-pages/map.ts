@@ -10,10 +10,10 @@ import { AREA, type PageDraw } from "./page.js";
 import type { MfdController } from "../../mfd-controller.js";
 import type { MfdPage } from "../../mfd/page.js";
 
-/** The whole map, right of the engine strip; its range is half the area's height. */
-export const MAP_FULL: MapGeometry = { x: AREA.x, y: AREA.y, w: AREA.w, h: AREA.h, cx: AREA.x + AREA.w / 2, cy: AREA.y + AREA.h / 2, px: AREA.h / 2 };
+/** The whole map, right of the engine strip; the range ring is half the distance to the top (Pilot's Guide p.157). */
+export const MAP_FULL: MapGeometry = { x: AREA.x, y: AREA.y, w: AREA.w, h: AREA.h, cx: AREA.x + AREA.w / 2, cy: AREA.y + AREA.h / 2, px: AREA.h / 4 };
 /** The map beside a page's data panel (WPT and NRST pages): the left part of the area. */
-export const MAP_PARTIAL: MapGeometry = { x: AREA.x, y: AREA.y, w: 575, h: AREA.h, cx: AREA.x + 575 / 2, cy: AREA.y + AREA.h / 2, px: AREA.h / 2 };
+export const MAP_PARTIAL: MapGeometry = { x: AREA.x, y: AREA.y, w: 575, h: AREA.h, cx: AREA.x + 575 / 2, cy: AREA.y + AREA.h / 2, px: AREA.h / 4 };
 
 const clip = (id: string, m: MapGeometry, body: string) =>
   `<clipPath id="nxi-${id}"><rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}"/></clipPath><g clip-path="url(#nxi-${id})"><rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" fill="#000000"/>${body}</g>`;
@@ -31,7 +31,7 @@ export function pageMap(c: MfdController, page: MfdPage, m: MapGeometry, extra: 
   const pan = m === MAP_FULL || page.pans ? u.pan : null;
   const center = pan?.center ?? page.center() ?? undefined;
   const md = { ...s, center, up: pan?.up, trackVector: m === MAP_FULL ? u.trackVector : 0, airways: c.airways(), nearestLine: page.nearestLine() ?? undefined, ...extra };
-  let out = clip(m === MAP_FULL ? "map-full" : "map-partial", m, drawNxiMap(md, m, u.dcltr)) + mapIndicators(md, m, rangeParts(s.range), false);
+  let out = clip(m === MAP_FULL ? "map-full" : "map-partial", m, drawNxiMap(md, m, u.dcltr)) + mapIndicators(md, m, rangeParts(s.range));
   if (pan) out += panMarkup(pan, c.panInfo(), m, 16, pan.from && panProject(pan, pan.from, c.panView()));
   return out;
 }
@@ -58,7 +58,7 @@ export const MAP_PAGES: Record<string, PageDraw> = {
   // Traffic Map (PDF 359): rings at the range and half of it, the aircraft in the middle, the mode at the top left.
   // shortcut: no traffic source, so no targets are drawn.
   TrafficMap(_c, page) {
-    const v = (page as TrafficPage).view(), m = MAP_FULL, outer = TRAFFIC_RANGES[v.ri], R = m.px * 0.9;
+    const v = (page as TrafficPage).view(), m = MAP_FULL, outer = TRAFFIC_RANGES[v.ri], R = m.h * 0.45;
     let out = `<rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" fill="#000000"/>`;
     out += `<circle cx="${m.cx}" cy="${m.cy}" r="${R}" fill="none" stroke="${NEAR_WHITE}" stroke-width="1.5"/><circle cx="${m.cx}" cy="${m.cy}" r="${R / 2}" fill="none" stroke="${NEAR_WHITE}" stroke-width="1.5"/>`;
     out += mapBox(+(m.cx + R * 0.7 - textW(outer, 16) / 2).toFixed(1), +(m.cy - R * 0.7 - 10).toFixed(1), outer, "NM") +

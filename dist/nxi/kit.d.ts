@@ -78,9 +78,16 @@ export interface StatusDraw {
     posInk?: string;
     /** Colors of the autopilot fields when not the usual (a disconnect's yellow or red AP, an amber mode). */
     inks?: Partial<Record<"lat" | "latArm" | "ap" | "vert" | "vertArm", string>>;
+    /** Fields that flash (a mode change, a disconnect). */ flash?: Partial<Record<"lat" | "latArm" | "ap" | "vert" | "vertArm", boolean>>;
 }
+/** Class for markup that flashes once a second; the display keeps every flash in step with the clock. */
+export declare const FLASH = "nxi-flash";
+/** The style every NXi screen carries: text white unless filled, digits semibold, the flash. */
+export declare const SCREEN_STYLE = "<style>.nxi-screen text:not([fill]){fill:#ffffff}.nxi-screen text.dg{font-weight:600}.nxi-screen .nxi-flash{animation:nxi-flash 1s steps(1) infinite}@keyframes nxi-flash{50%{visibility:hidden}}</style>";
+/** Restart every flash on the document clock, so a redraw does not reset its phase. */
+export declare function syncFlash(root: Element): void;
 /** PFD center status bar. Top row: the leg's DTK, DIS, BRG, then TRK and GS. Bottom row: lateral armed and active, AP, vertical active with its reference, vertical armed (PDF 393). */
-export declare const statusBar: ({ dtk, dis, brg, trk, gs, lat, latArm, ap, vert, vertRef, vertArm, posInk, inks }: StatusDraw) => string;
+export declare const statusBar: ({ dtk, dis, brg, trk, gs, lat, latArm, ap, vert, vertRef, vertArm, posInk, inks, flash }: StatusDraw) => string;
 /** HDG/CRS style data field: 85 x 25 box, black at 50%, label 14 white, value 18 right aligned. */
 export declare const dataBox: (x: number, y: number, label: string, value: string, fill?: string) => string;
 /** Bottom strip background: y 680 to 735, notched about (461, 573) around the compass rose. */

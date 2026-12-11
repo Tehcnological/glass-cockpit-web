@@ -3,10 +3,28 @@
 // them (190-03296-00, section 5). This package's own art. Returns markup in screen coordinates; DOM-free.
 import { mapUp, symbolPoints, trackVectorEnd } from "../map.js";
 import { holdTrack } from "../nav.js";
-import { CYAN, MAG, pol, mapAircraft, mapBox, northArrow, fplLabel, textW } from "./kit.js";
+import { CYAN, MAG, pol, ray, mapAircraft, mapBox, northArrow, fplLabel, textW } from "./kit.js";
 const NM_PER_DEG = 60;
 const BLUE_APT = "#70a0f0", NDB_INK = "#d050d0", ORANGE = "#f08020", AIRSPACE_BLUE = "#3080f0", AIRSPACE_MAROON = "#500040";
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+/**
+ * Heading or track up (Pilot's Guide p.157): a compass arc 120 degrees wide over the aircraft, a third again past the
+ * range ring, ticks every 10 degrees, labels every 30, a lubber at the top. `up` is the magnetic bearing straight up.
+ */
+function compassArc(m, up) {
+    const R = +(m.px * 4 / 3).toFixed(1), at = (r, a) => pol(m.cx, m.cy, r, a);
+    let d = `M${at(R, -60)}A${R} ${R} 0 0 1 ${at(R, 60)}`, labels = "";
+    for (let b = Math.ceil((up - 60) / 10) * 10; b <= up + 60; b += 10) {
+        const a = b - up, n = ((b % 360) + 360) % 360, major = n % 30 === 0;
+        d += ray(m.cx, m.cy, R, R + (major ? 10 : 5), a);
+        if (major && Math.abs(a) < 55) {
+            const [x, y] = at(R + 26, a).split(" ");
+            labels += `<text x="${x}" y="${+y + 7}" font-size="20" font-weight="bold" text-anchor="middle" style="fill:#ffffff;stroke:#000000;stroke-width:6;paint-order:stroke">${{ 0: "N", 90: "E", 180: "S", 270: "W" }[n] ?? n / 10}</text>`;
+        }
+    }
+    return `<path d="${d}${ray(m.cx, m.cy, R, R + 10, -60)}${ray(m.cx, m.cy, R, R + 10, 60)}" fill="none" stroke="#ffffff" stroke-width="2"/>` + labels +
+        `<path d="M${m.cx - 7.5} ${m.cy - R - 20}H${m.cx + 7.5}L${m.cx} ${m.cy - R}Z" fill="#ffffff" stroke="#000000"/>`;
+}
 /** White label with a black halo. */
 const halo = (x, y, s, size, anchor) => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" style="fill:#ffffff;stroke:#000000;stroke-width:4;paint-order:stroke">${esc(s)}</text>`;
 /** One map symbol by point type, centered on (x, y). */
@@ -125,7 +143,7 @@ export function drawNxiMap(s, m, declutter = 0) {
  */
 export function mapIndicators(s, m, label, ring = true) {
     const up = mapUp(s), [rx, ry] = pol(m.cx, m.cy, m.px, -45).split(" ").map(Number);
-    return (ring ? `<circle cx="${m.cx}" cy="${m.cy}" r="${m.px}" fill="none" stroke="#ffffff" stroke-width="2"/>` : "") +
+    return (ring ? (s.orientation === "NORTH UP" || !s.orientation ? `<circle cx="${m.cx}" cy="${m.cy}" r="${m.px}" fill="none" stroke="#ffffff" stroke-width="2"/>` : compassArc(m, up - (s.magVar ?? 0))) : "") +
         mapBox(+(rx - textW(label[0], 16) / 2).toFixed(1), ry - 10, label[0], label[1]) +
         mapBox(m.x + 1, m.y + 1, s.orientation, "", 14) + northArrow(m.x + 18, m.y + 42, 26, -up);
 }

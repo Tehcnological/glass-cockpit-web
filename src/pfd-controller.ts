@@ -172,6 +172,7 @@ export function pfdUi() {
     timer: { up: true, running: false, base: 0, since: 0 }, /** TIMER EXPIRD is posted. */ timerExpired: false,
     /** The messages the ALERTS window has shown. */ alertsSeen: [] as string[],
     /** PFD > DME shows the DME window; DME TUNING picks its NAV radio. */ dme: false, dmeSource: "NAV1" as "NAV1" | "NAV2",
+    /** The ADF/DME window's field under the cursor; ADF only with an ADF radio. */ dmeField: "dme" as "adf" | "dme",
     /** The window the PAGE MENU belongs to. */ menuOf: "FPL" as "FPL" | "DTO",
     /** DIRECT TO: the waypoint, and whether the cursor is on ACTIVATE? (else on the identifier). */ dto: { id: null as string | null, act: false },
     /** Pan mode on the inset map (joystick push), or null. */ pan: null as Pan | null,
@@ -185,7 +186,7 @@ export interface NrstRow { a: Airport; brg: number; dist: number }
 export type WindowView =
   | { kind: "NRST"; list: NrstRow[]; cursor: number; info: boolean }
   | { kind: "TMR/REF"; /** Seconds. */ time: number; up: boolean; action: "START?" | "STOP?" | "RESET?"; field: TmrField }
-  | { kind: "DME"; source: "NAV1" | "NAV2" }
+  | { kind: "DME"; source: "NAV1" | "NAV2"; field: "adf" | "dme" }
   | { kind: "SETUP" }
   /** `id` null: none yet; while spelled, the characters with blanks as "_". `crs` magnetic, `dis` nm, from the aircraft. */
   | { kind: "DTO"; id: string | null; act: boolean; name: string; city: string; crs: number | null; dis: number | null }
@@ -211,6 +212,7 @@ export interface PfdProfile {
   menus: Record<string, (c: PfdController) => Key[]>;
   /** The windows the skin has; the controller opens no other. */
   windows: readonly PfdWindow[];
+  /** The skin draws the ADF/DME window's ADF field, so the knobs tune `radios.adf` there. */ adf?: boolean;
 }
 
 /** What the controller needs from its host. All optional: without them it runs headless on the real clock. */
@@ -263,6 +265,11 @@ export class PfdController {
   /** The instruments to flag: the host's failures and those still starting up. */
   failed(): Partial<Record<Failure, boolean>> {
     return { ...this.state.failed, ...this.startup.failed };
+  }
+
+  /** The ADF radio, when the host supplies one and the skin draws its field. */
+  private adf() {
+    return this.profile.adf ? this.state.radios.adf : undefined;
   }
 
   /** Stops the timers. */
@@ -353,6 +360,11 @@ export class PfdController {
         if (u.window === "SETUP" || u.window === "MENU" || u.window === "TOOL") u.window = null;
         return this.set({});
       case "ENT":
+        // ADF/DME window: ENT on the ADF swaps its active and standby.
+        if (u.window === "DME" && u.dmeField === "adf" && this.adf()) {
+          const { active, standby } = this.adf()!;
+          return this.change({ radios: { ...this.state.radios, adf: { active: standby, standby: active } } });
+        }
         if (u.window === "TOOL") {
           const r = this.tool.ent(this.state);
           if (r.close) u.window = null;
@@ -538,7 +550,12 @@ export class PfdController {
     if (u.window === "TOOL") this.tool.fms(this.state, outer, d);
     if (u.window === "NRST" && !u.nrstInfo) u.cursor = clamp(u.cursor + d, 0, Math.max(0, this.nearest().length - 1));
     // shortcut: no HOLD mode; add it when a scenario needs DME hold.
-    if (u.window === "DME" && !outer) u.dmeSource = u.dmeSource === "NAV1" ? "NAV2" : "NAV1";
+    // With an ADF radio the outer knob moves between ADF and DME; the inner knob steps the ADF standby 1 kHz, 190 to 1799.
+    // shortcut: no digit-by-digit entry; add it if 1 kHz steps prove too slow.
+    const adf = this.adf();
+    if (u.window === "DME" && outer && adf) u.dmeField = u.dmeField === "adf" ? "dme" : "adf";
+    else if (u.window === "DME" && !outer && adf && u.dmeField === "adf") this.change({ radios: { ...this.state.radios, adf: { ...adf, standby: 190 + mod(adf.standby + d - 190, 1610) } } });
+    else if (u.window === "DME" && !outer) u.dmeSource = u.dmeSource === "NAV1" ? "NAV2" : "NAV1";
     if (u.window === "PROC") this.proc.fms(outer, d);
     if (u.window === "DTO") {
       // As the MFD's DIRECT TO: the inner knob spells the identifier, the outer moves to ACTIVATE?.
@@ -706,7 +723,7 @@ export class PfdController {
     switch (w) {
       case "NRST": return { kind: w, list: this.nearest(), cursor: u.cursor, info: u.nrstInfo };
       case "TMR/REF": return { kind: w, time: this.timerValue(), up: u.timer.up, action: this.timerLabel(), field: TMR_FIELDS[u.cursor] };
-      case "DME": return { kind: w, source: u.dmeSource };
+      case "DME": return { kind: w, source: u.dmeSource, field: u.dmeField };
       case "SETUP": return { kind: w };
       case "DTO": {
         const p = this.dtoPoint();

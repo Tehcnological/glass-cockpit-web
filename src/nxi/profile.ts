@@ -2,7 +2,8 @@
 // case labels; on/off keys carry a bar. Where the guide lists a level's keys without positions, they are placed left to
 // right with Back on key 11 and Alerts on key 12. Not FG1000's: this skin's own.
 import { alertsKey } from "../alerts.js";
-import { engineBack, engineKeys, type EngineMenu } from "../eis.js";
+import { engineBack, engineKeys, type EngineCalc, type EngineMenu } from "../eis.js";
+import { TABS_GAL } from "../lean.js";
 import { resumePatch } from "../nav.js";
 import { nextBrg } from "../radio.js";
 import { BLANK as blank, dimKey, key as k, type Key } from "../ui-model.js";
@@ -16,6 +17,16 @@ const val = (label: string, value: string, act?: () => void): NxiKey => ({ ...k(
 /** The shared engine softkeys in the NXi's mixed case (Engine, Lean, System, Cyl Slct, Assist, RST Fuel, GAL REM keep their capitals). */
 export const nxiCase = (key: Key): Key => ({ ...key, label: /^(ENGINE|LEAN|SYSTEM|ASSIST)$/.test(key.label) ? key.label[0] + key.label.slice(1).toLowerCase()
   : key.label === "CYL SLCT" ? "Cyl Slct" : key.label === "RST FUEL" ? "RST Fuel" : key.label });
+
+/**
+ * The engine softkeys, in the NXi's case. The Engine level adds the guide's fuel keys (Pilot's Guide p.115): Tabs (fuel
+ * remaining to the tabs, fuel used to zero), DEC Fuel and INC Fuel (one gallon), RST Fuel (full, used to zero).
+ */
+export function nxiEngineKeys(m: EngineMenu, to: (m: EngineMenu) => () => void, calc: EngineCalc): Key[] {
+  const keys = engineKeys(m, to, calc).map(nxiCase), f = calc.fuel;
+  if (m === "engine") keys.splice(3, 4, k("Tabs", () => { f.used = 0; f.remaining = TABS_GAL; }), k("DEC Fuel", () => f.adjust(-1)), k("INC Fuel", () => f.adjust(1)), k("RST Fuel", () => f.reset()));
+  return keys;
+}
 
 /** Settings only this skin has, kept per controller. */
 export interface NxiUi {
@@ -47,7 +58,7 @@ const level = (c: PfdController, menu: string, keys: Key[]) => [...keys, ...Arra
 
 function engine(c: PfdController): Key[] {
   const m = c.ui.menu as EngineMenu;
-  return [...engineKeys(m, (to) => () => c.go(to), c.engine).map(nxiCase), back(c, engineBack(m)), alerts(c)];
+  return [...nxiEngineKeys(m, (to) => () => c.go(to), c.engine), back(c, engineBack(m)), alerts(c)];
 }
 
 function setLayout(c: PfdController, layout: NxiUi["layout"]) {
@@ -57,6 +68,7 @@ function setLayout(c: PfdController, layout: NxiUi["layout"]) {
 }
 
 export const NXI: PfdProfile = {
+  adf: true,
   windows: ["TMR/REF", "NRST", "ALERTS", "DME", "SETUP", "MENU", "DTO", "PROC", "TOOL"],
   menus: {
     // PDF 40 figure: CAS (subdued), Map/HSI, TFC Map, PFD Opt, OBS, CDI, ADF/DME, XPDR, Ident, TMR/REF, Nearest, Alerts.

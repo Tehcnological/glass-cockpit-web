@@ -2,7 +2,7 @@ import type { MapData, MapGeometry } from "../../map.js";
 import { type PageDraw } from "./page.js";
 import type { MfdController } from "../../mfd-controller.js";
 import type { MfdPage } from "../../mfd/page.js";
-/** The whole map, right of the engine strip; its range is half the area's height. */
+/** The whole map, right of the engine strip; the range ring is half the distance to the top (Pilot's Guide p.157). */
 export declare const MAP_FULL: MapGeometry;
 /** The map beside a page's data panel (WPT and NRST pages): the left part of the area. */
 export declare const MAP_PARTIAL: MapGeometry;

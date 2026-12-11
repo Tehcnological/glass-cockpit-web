@@ -3,6 +3,7 @@
 // right with Back on key 11 and Alerts on key 12. Not FG1000's: this skin's own.
 import { alertsKey } from "../alerts.js";
 import { engineBack, engineKeys } from "../eis.js";
+import { TABS_GAL } from "../lean.js";
 import { resumePatch } from "../nav.js";
 import { nextBrg } from "../radio.js";
 import { BLANK as blank, dimKey, key as k } from "../ui-model.js";
@@ -11,6 +12,16 @@ const val = (label, value, act) => ({ ...k(label, act), value });
 /** The shared engine softkeys in the NXi's mixed case (Engine, Lean, System, Cyl Slct, Assist, RST Fuel, GAL REM keep their capitals). */
 export const nxiCase = (key) => ({ ...key, label: /^(ENGINE|LEAN|SYSTEM|ASSIST)$/.test(key.label) ? key.label[0] + key.label.slice(1).toLowerCase()
         : key.label === "CYL SLCT" ? "Cyl Slct" : key.label === "RST FUEL" ? "RST Fuel" : key.label });
+/**
+ * The engine softkeys, in the NXi's case. The Engine level adds the guide's fuel keys (Pilot's Guide p.115): Tabs (fuel
+ * remaining to the tabs, fuel used to zero), DEC Fuel and INC Fuel (one gallon), RST Fuel (full, used to zero).
+ */
+export function nxiEngineKeys(m, to, calc) {
+    const keys = engineKeys(m, to, calc).map(nxiCase), f = calc.fuel;
+    if (m === "engine")
+        keys.splice(3, 4, k("Tabs", () => { f.used = 0; f.remaining = TABS_GAL; }), k("DEC Fuel", () => f.adjust(-1)), k("INC Fuel", () => f.adjust(1)), k("RST Fuel", () => f.reset()));
+    return keys;
+}
 const nxiUis = new WeakMap();
 export function nxiUi(c) {
     let u = nxiUis.get(c);
@@ -32,7 +43,7 @@ const back = (c, menu) => k("Back", () => c.go(PARENTS[menu] ?? "top"));
 const level = (c, menu, keys) => [...keys, ...Array(10 - keys.length).fill(blank), back(c, menu), alerts(c)];
 function engine(c) {
     const m = c.ui.menu;
-    return [...engineKeys(m, (to) => () => c.go(to), c.engine).map(nxiCase), back(c, engineBack(m)), alerts(c)];
+    return [...nxiEngineKeys(m, (to) => () => c.go(to), c.engine), back(c, engineBack(m)), alerts(c)];
 }
 function setLayout(c, layout) {
     nxiUi(c).layout = layout;
@@ -41,6 +52,7 @@ function setLayout(c, layout) {
         c.ui.pan = null;
 }
 export const NXI = {
+    adf: true,
     windows: ["TMR/REF", "NRST", "ALERTS", "DME", "SETUP", "MENU", "DTO", "PROC", "TOOL"],
     menus: {
         // PDF 40 figure: CAS (subdued), Map/HSI, TFC Map, PFD Opt, OBS, CDI, ADF/DME, XPDR, Ident, TMR/REF, Nearest, Alerts.

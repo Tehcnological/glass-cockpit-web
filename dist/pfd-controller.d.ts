@@ -175,6 +175,7 @@ export declare function pfdUi(): {
     /** The messages the ALERTS window has shown. */ alertsSeen: string[];
     /** PFD > DME shows the DME window; DME TUNING picks its NAV radio. */ dme: boolean;
     dmeSource: "NAV1" | "NAV2";
+    /** The ADF/DME window's field under the cursor; ADF only with an ADF radio. */ dmeField: "adf" | "dme";
     /** The window the PAGE MENU belongs to. */ menuOf: "FPL" | "DTO";
     /** DIRECT TO: the waypoint, and whether the cursor is on ACTIVATE? (else on the identifier). */ dto: {
         id: string | null;
@@ -204,6 +205,7 @@ export type WindowView = {
 } | {
     kind: "DME";
     source: "NAV1" | "NAV2";
+    field: "adf" | "dme";
 } | {
     kind: "SETUP";
 }
@@ -266,6 +268,7 @@ export interface PfdProfile {
     menus: Record<string, (c: PfdController) => Key[]>;
     /** The windows the skin has; the controller opens no other. */
     windows: readonly PfdWindow[];
+    /** The skin draws the ADF/DME window's ADF field, so the knobs tune `radios.adf` there. */ adf?: boolean;
 }
 /** What the controller needs from its host. All optional: without them it runs headless on the real clock. */
 export interface PfdHost {
@@ -305,6 +308,8 @@ export declare class PfdController {
     get aligning(): boolean;
     /** The instruments to flag: the host's failures and those still starting up. */
     failed(): Partial<Record<Failure, boolean>>;
+    /** The ADF radio, when the host supplies one and the skin draws its field. */
+    private adf;
     /** Stops the timers. */
     destroy(): void;
     /** Merge new values into the state and redraw. */

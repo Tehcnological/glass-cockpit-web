@@ -14,6 +14,7 @@ export interface Radios {
     };
     com1: Radio;
     com2: Radio;
+    /** ADF, kHz: tuned in the PFD's ADF/DME window when the host supplies one. */ adf?: Radio;
 }
 export declare const RADIOS: Radios;
 export declare class Surround {
