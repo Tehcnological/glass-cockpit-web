@@ -17,9 +17,9 @@ export const DEFS = [
   `<linearGradient id="nxi-key-pressed" x2="0" y2="1"><stop offset="0" stop-color="#305070"/><stop offset=".2" stop-color="#203040"/><stop offset=".4" stop-color="#101030"/></linearGradient>`,
   `<linearGradient id="nxi-key-warn" x2="0" y2="1"><stop offset=".4" stop-color="#f03020"/><stop offset="1" stop-color="#901010"/></linearGradient>`,
   `<linearGradient id="nxi-key-caut" x2="0" y2="1"><stop offset=".4" stop-color="#e0f000"/><stop offset="1" stop-color="#809000"/></linearGradient>`,
-  `<linearGradient id="nxi-pill-off"><stop offset="0" stop-color="#202020"/><stop offset=".5" stop-color="#606060"/><stop offset="1" stop-color="#202020"/></linearGradient>`,
-  `<linearGradient id="nxi-pill-on"><stop offset="0" stop-color="#002000"/><stop offset=".5" stop-color="#00ff00"/><stop offset="1" stop-color="#002000"/></linearGradient>`,
-  `<linearGradient id="nxi-pill-dim"><stop offset="0" stop-color="#002000"/><stop offset=".5" stop-color="#003000"/><stop offset="1" stop-color="#002000"/></linearGradient>`,
+  `<linearGradient id="nxi-pill-off"><stop offset="0" stop-color="#1c1c1c"/><stop offset=".5" stop-color="#646464"/><stop offset="1" stop-color="#1c1c1c"/></linearGradient>`,
+  `<linearGradient id="nxi-pill-on"><stop offset="0" stop-color="#001c00"/><stop offset=".5" stop-color="#00ff00"/><stop offset="1" stop-color="#001c00"/></linearGradient>`,
+  `<linearGradient id="nxi-pill-dim"><stop offset="0" stop-color="#001c00"/><stop offset=".5" stop-color="#003700"/><stop offset="1" stop-color="#001c00"/></linearGradient>`,
   `<linearGradient id="nxi-popup" x2="0" y2="1"><stop offset="0" stop-color="#000000" stop-opacity=".75"/><stop offset="1" stop-color="#000000"/></linearGradient>`,
   `<linearGradient id="nxi-popup-sub" x2="0" y2="1"><stop offset="0" stop-color="#202020"/><stop offset="1" stop-color="#101010"/></linearGradient>`,
   `<linearGradient id="nxi-group-glow" x2="0" y2="1"><stop offset="0" stop-color="#90a0b0" stop-opacity=".1"/><stop offset="1" stop-color="#90a0b0" stop-opacity="0"/></linearGradient>`,
@@ -31,8 +31,8 @@ export const DEFS = [
   `<linearGradient id="nxi-digit" x2="0" y2="1"><stop offset="0" stop-color="#000000"/><stop offset=".5" stop-color="#202020"/><stop offset="1" stop-color="#000000"/></linearGradient>`,
   `<linearGradient id="nxi-roll" x2="0" y2="1"><stop offset=".05"/><stop offset=".2" stop-opacity="0"/><stop offset=".8" stop-opacity="0"/><stop offset=".95"/></linearGradient>`,
   `<pattern id="nxi-barber" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#ffffff"/><rect width="6" height="12" fill="#ff0000"/></pattern>`,
-  `<clipPath id="nxi-clip-ias-ones"><rect x="206" y="246" width="23" height="68"/></clipPath>`,
-  `<clipPath id="nxi-clip-alt-roll"><rect x="776" y="246" width="28" height="68"/></clipPath>`,
+  `<clipPath id="nxi-clip-ias-ones"><rect x="205.5" y="248.5" width="20" height="59"/></clipPath>`,
+  `<clipPath id="nxi-clip-alt-roll"><rect x="770" y="245" width="29" height="66"/></clipPath>`,
   `<clipPath id="nxi-clip-ladder"><rect x="280" y="135" width="355" height="250"/></clipPath>`,
   `<clipPath id="nxi-clip-ias-tape"><rect x="155" y="115" width="85" height="330"/></clipPath>`,
   `<clipPath id="nxi-clip-alt-tape"><rect x="700" y="115" width="110" height="330"/></clipPath>`,
@@ -84,14 +84,13 @@ export const softkeyBar = (keys: SoftkeyDraw[]) => {
   const FILL: Record<string, string> = { lit: "#a0a0a0", adv: "#a0a0a0", pressed: "url(#nxi-key-pressed)", warn: "url(#nxi-key-warn)", caut: "url(#nxi-key-caut)" };
   const INK: Record<string, string> = { lit: "#000000", adv: "#000000", caut: "#000000", disabled: "#404040" };
   const softkey = (k: SoftkeyDraw, i: number) => {
-    const w = W / 12, x = i * w, y = 733, h = 35, r = 5, base = k.pill ? y + 20 : y + 24, ink = (k.state && INK[k.state]) ?? "#ffffff";
+    // Every label at the same height; the on/off bar 3 below it; a value on the label's line, label left and value right.
+    const w = W / 12, x = i * w, y = 733, h = 35, r = 5, base = y + 23, ink = (k.state && INK[k.state]) ?? "#ffffff";
     const d = `M${x} ${y + h}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h}`;
+    const vSize = k.value && textW(k.label, 17) + textW(k.value, 17) > w - 12 ? 14 : 17, vInk = k.state === "disabled" ? "#125f5f" : CYAN;
     return `<path d="${d}" fill="${(k.state && FILL[k.state]) ?? "url(#nxi-key)"}" stroke="url(#nxi-key-edge)"/>` +
-      // A value too wide to sit beside its label goes under it.
-      (k.value && textW(k.label, 17) + textW(k.value, 17) > w - 16 ? t(x + w / 2, y + 15, k.label, 15, ink, "middle") + t(x + w / 2, y + 31, k.value, 15, k.state === "disabled" ? "#106060" : CYAN, "middle")
-        : k.value ? t(x + 6, base, k.label, 17, ink) + t(x + w - 6, base, k.value, 17, k.state === "disabled" ? "#106060" : CYAN, "end")
-        : t(x + w / 2, base, k.label, 17, ink, "middle")) +
-      (k.pill ? `<rect x="${x + w / 2 - 15}" y="${y + 25}" width="30" height="4" rx="2" fill="url(#nxi-pill-${k.pill})"/>` : "");
+      (k.value ? t(x + 4, base, k.label, vSize, ink) + t(x + w - 4, base, k.value, vSize, vInk, "end") : t(x + w / 2, base, k.label, 17, ink, "middle")) +
+      (k.pill ? `<rect x="${x + w / 2 - 15}" y="${y + 30}" width="30" height="4" rx="2" fill="url(#nxi-pill-${k.pill})"/>` : "");
   };
   return g("softkeys", `<rect y="733" width="${W}" height="35" fill="#000000"/>` + keys.map(softkey).join(""));
 };
@@ -130,8 +129,10 @@ export const comBar = ({ act, stby, tune = 1, w = 249, failed = [] }: ComBarDraw
     }).join(""));
 
 export interface StatusDraw {
-  dtk: string; dis: string; brg: string; trk: string; gs: string;
-  lat: string; latArm: string; ap: string; vert: string; vertRef?: [string, string] | null; vertArm: string; posInk?: string;
+  /** The active leg's waypoints: `from` null for a direct-to; `to` null with no active leg. */ from: string | null; to: string | null;
+  /** Distance and bearing to the active waypoint, as shown ("32.1", "168°"); dashes with none. */ dis: string; brg: string;
+  lat: string; latArm: string; ap: string; vert: string; vertRef?: [string, string] | null; /** VS reference arrow: 1 up, -1 down. */ vertDir?: number;
+  vertArm: string; posInk?: string;
   /** Colors of the autopilot fields when not the usual (a disconnect's yellow or red AP, an amber mode). */
   inks?: Partial<Record<"lat" | "latArm" | "ap" | "vert" | "vertArm", string>>;
   /** Fields that flash (a mode change, a disconnect). */ flash?: Partial<Record<"lat" | "latArm" | "ap" | "vert" | "vertArm", boolean>>;
@@ -139,29 +140,52 @@ export interface StatusDraw {
 /** Class for markup that flashes once a second; the display keeps every flash in step with the clock. */
 export const FLASH = "nxi-flash";
 /** The style every NXi screen carries: text white unless filled, digits semibold, the flash. */
-export const SCREEN_STYLE = `<style>.nxi-screen text:not([fill]){fill:#ffffff}.nxi-screen text.dg{font-weight:600}.nxi-screen .${FLASH}{animation:nxi-flash 1s steps(1) infinite}@keyframes nxi-flash{50%{visibility:hidden}}</style>`;
-/** Restart every flash on the document clock, so a redraw does not reset its phase. */
+// Marker beacons: the box and letter swap colors, outer 0.8 s (lit 60%), middle 0.35 s (70%), inner 0.25 s (50%).
+const MARKERS: [string, string, number, number][] = [["O", "#00ffff", 0.8, 60], ["M", "#ffff00", 0.35, 70], ["I", "#ffffff", 0.25, 50]];
+const markerStyle = MARKERS.map(([k, c, p, lit]) => `.nxi-screen .nxi-mk${k}b{animation:nxi-mk${k}b ${p}s steps(1) infinite}@keyframes nxi-mk${k}b{${lit}%{fill:#000000}}` +
+  `.nxi-screen .nxi-mk${k}t{animation:nxi-mk${k}t ${p}s steps(1) infinite}@keyframes nxi-mk${k}t{${lit}%{fill:${c}}}`).join("");
+export const SCREEN_STYLE = `<style>.nxi-screen text:not([fill]){fill:#ffffff}.nxi-screen text.dg{font-weight:600}.nxi-screen .${FLASH}{animation:nxi-flash 1s steps(1) infinite}@keyframes nxi-flash{50%{visibility:hidden}}${markerStyle}</style>`;
+/** Restart every flash and marker blink on the document clock, so a redraw does not reset its phase. */
 export function syncFlash(root: Element): void {
-  for (const el of root.querySelectorAll(`.${FLASH}`)) for (const a of el.getAnimations?.() ?? []) a.startTime = 0;
+  for (const el of root.querySelectorAll(`.${FLASH}, [class^="nxi-mk"]`)) for (const a of el.getAnimations?.() ?? []) a.startTime = 0;
 }
-/** PFD center status bar. Top row: the leg's DTK, DIS, BRG, then TRK and GS. Bottom row: lateral armed and active, AP, vertical active with its reference, vertical armed (PDF 393). */
-export const statusBar = ({ dtk, dis, brg, trk, gs, lat, latArm, ap, vert, vertRef, vertArm, posInk = MAG, inks = {}, flash = {} }: StatusDraw) =>
-  g("status-bar",
+const STATUS_GRAY = "#858585", LABEL_GRAY = "#AAAAAA";
+/** The leg symbol in its 40 x 24 cell, top left at (x, y): an arrow pointing right, with a D over it for a direct-to. */
+const legArrow = (x: number, y: number, direct: boolean) =>
+  `<path d="M${x + 7} ${y + 11.85}H${x + 26}V${y + 6.8}L${x + 33} ${y + 14}L${x + 26} ${y + 21.2}V${y + 16.15}H${x + 7}Z" fill="${MAG}"/>` + (direct ? t(x + 10, y + 21, "D", 20, MAG) : "");
+/** A drawn VS arrow in a 12 x 22 cell, top left at (x, y), pointing up (dir 1) or down. */
+const vsArrow = (x: number, y: number, dir: number) =>
+  `<path transform="rotate(${dir < 0 ? 180 : 0} ${x + 6} ${y + 11})" d="M${x + 5} ${y + 18}V${y + 6}H${x + 0.65}L${x + 6} ${y + 0.3}L${x + 11.35} ${y + 6}H${x + 7}V${y + 18}Z" fill="${GREEN}"/>`;
+/**
+ * PFD center status bar (Pilot's Guide p.139). Top row: the active leg (from, the leg symbol, to) centered on the left
+ * part, DIS and BRG to the active waypoint on the right. Bottom row: lateral armed and active, AP, vertical active with
+ * its reference, vertical armed (a second armed mode, GS or GP, at the far right).
+ */
+export const statusBar = ({ from, to, dis, brg, lat, latArm, ap, vert, vertRef, vertDir = 0, vertArm, posInk = MAG, inks = {}, flash = {} }: StatusDraw) => {
+  // The leg, as one group centered on x 402: each ident padded 3 each side, the symbol's cell 40 wide.
+  let leg = "";
+  if (to) {
+    const wf = from ? textW(from, 20) + 6 : 0, wt = textW(to, 20) + 6, x0 = 402 - (wf + 40 + wt) / 2;
+    leg = (from ? t(x0 + 3, 21, from, 20, posInk) : "") + legArrow(x0 + wf, 1, !from) + t(x0 + wf + 43, 21, to, 20, posInk);
+  }
+  const [arm1, arm2 = ""] = vertArm.split(" ");
+  return g("status-bar",
     `<path d="M259 0V45A10 10 0 0 0 269 55H754A10 10 0 0 0 764 45V0Z" fill="url(#nxi-bar)" stroke="#808080"/>` +
-    `<path d="M259 27H764" stroke="#808080" stroke-width="2"/>` + vline(544, 0, 27, 2) +
-    t(266, 21, "DTK", 14, LGRAY) + t(340, 22, dtk, 20, MAG, "end") +
-    t(352, 21, "DIS", 14, LGRAY) + t(446, 22, dis, 20, posInk, "end") +
-    t(456, 21, "BRG", 14, LGRAY) + t(536, 22, brg, 20, posInk, "end") +
-    t(554, 21, "TRK", 14, LGRAY) + t(640, 22, trk, 20, LGRAY, "end") +
-    t(656, 21, "GS", 14, LGRAY) + t(756, 22, gs, 20, LGRAY, "end") +
-    t(266, 50, latArm, 20, inks.latArm ?? NEAR_WHITE, "start", flash.latArm ? FLASH : "") + t(324, 51, lat, 24, inks.lat ?? GREEN, "start", flash.lat ? FLASH : "") + vline(399, 30, 53) +
-    t(434, 51, ap, 24, inks.ap ?? GREEN, "middle", flash.ap ? FLASH : "") + vline(469, 30, 53) +
-    t(478, 51, vert, 24, inks.vert ?? GREEN, "start", flash.vert ? FLASH : "") + (vertRef ? valUnit(590, 50, vertRef[0], 20, vertRef[1], 14, inks.vert ?? GREEN) : "") +
-    vline(600, 30, 53) + t(612, 50, vertArm, 20, inks.vertArm ?? NEAR_WHITE, "start", flash.vertArm ? FLASH : ""));
+    `<path d="M259 28H764" stroke="${STATUS_GRAY}" stroke-width="2"/>` + `<path d="M544 0V28" stroke="${STATUS_GRAY}" stroke-width="1.5"/>` + leg +
+    t(547, 21, "DIS", 14, LABEL_GRAY) + valUnit(574, 22, dis, 20, "NM", 14, posInk, "start") +
+    t(674, 21, "BRG", 14, LABEL_GRAY) + t(709, 22, brg, 20, posInk) +
+    t(270, 51, latArm, 20, inks.latArm ?? NEAR_WHITE, "start", flash.latArm ? FLASH : "") + t(320, 52, lat, 24, inks.lat ?? GREEN, "start", flash.lat ? FLASH : "") +
+    `<path d="M394 30V55M498 30V55" stroke="${STATUS_GRAY}" stroke-width="1.5"/>` +
+    t(441, 52, ap, 24, inks.ap ?? GREEN, "middle", flash.ap ? FLASH : "") +
+    t(502, 52, vert, 24, inks.vert ?? GREEN, "start", flash.vert ? FLASH : "") + (vertRef && vertDir ? vsArrow(567, 30, vertDir) : "") +
+    (vertRef ? t(631, 51, vertRef[0], 20, inks.vert ?? GREEN, "end") + t(633, 51, vertRef[1], 14, inks.vert ?? GREEN) : "") +
+    t(713, 51, arm1, 18, inks.vertArm ?? NEAR_WHITE, "end", flash.vertArm ? FLASH : "") + (arm2 ? t(760, 51, arm2, 18, inks.vertArm ?? NEAR_WHITE, "end") : ""));
+};
 
-/** HDG/CRS style data field: 85 x 25 box, black at 50%, label 14 white, value 18 right aligned. */
+/** HDG/CRS style data field: 84 x 26 box, black at 50%; label 14 white, a space, value 20, centered together as one run. */
 export const dataBox = (x: number, y: number, label: string, value: string, fill = CYAN) =>
-  `<rect x="${x}" y="${y}" width="85" height="25" rx="5" fill="#000000" fill-opacity=".5"/>` + t(x + 6, y + 17, label, 14) + t(x + 79, y + 18, value, 18, fill, "end");
+  `<rect x="${x}" y="${y}" width="84" height="26" rx="5" fill="#000000" fill-opacity=".5"/>` +
+  `<text x="${x + 42}" y="${y + 20}" text-anchor="middle"><tspan font-size="14" style="fill:#ffffff">${label} </tspan><tspan font-size="20" style="fill:${fill}">${value}</tspan></text>`;
 
 /** Bottom strip background: y 680 to 735, notched about (461, 573) around the compass rose. */
 export const strip = () => {
@@ -192,7 +216,7 @@ export interface PopupDraw { title: string; body?: string; w?: number; h?: numbe
 export const pfdPopup = ({ title, body = "", w = 310, h = 220, x = W - 5 - w, y = 708 - h, sub = false }: PopupDraw) =>
   g("popup",
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="url(#nxi-popup${sub ? "-sub" : ""})" stroke="${FRAME_GRAY}" stroke-width="3"/>` +
-    t(x + w / 2, y + 20, title, 16, CYAN, "middle") + `<path d="M${x} ${y + 28}h${w}" stroke="${FRAME_GRAY}"/>` + body);
+    (title ? t(x + w / 2, y + 20, title, 16, CYAN, "middle") + `<path d="M${x} ${y + 28}h${w}" stroke="${FRAME_GRAY}"/>` : "") + body);
 /** MFD side window: 320 wide at the right, under the top bar to just above the softkeys. */
 export const mfdWindow = ({ title, body = "", w = 320, h = 668, x = W - 4 - w, y = 60 }: PopupDraw) =>
   g("window",
