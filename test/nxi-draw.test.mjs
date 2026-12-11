@@ -99,7 +99,8 @@ test("review round 2: bearings, trend, unusual attitude, AFCS reference, radio f
   // A selected bearing source with no data: dashes and no needle.
   const b = drawPfd({ ...PFD, brg1: { src: "NAV1", ident: "----", brg: null, dis: "--.-" } });
   assert.ok(balanced(b));
-  assert.match(b, />___°</);
+  // Blanks spaced apart so they read as separate digits, not one line.
+  assert.match(b, /<tspan letter-spacing="3">___<\/tspan>°</);
   // The host's altitude trend draws the vector, not the VSI.
   assert.notEqual(drawPfd({ ...PFD, vs: 0, altTrend: 100 }), drawPfd({ ...PFD, vs: 0, altTrend: -100 }));
   // Unusual attitude leaves off the selected altitude box, OAT and clock.

@@ -73,6 +73,8 @@ export const valUnit = (x: N, y: N, v: N, vs: N, u: N, us: N, fill = "#ffffff", 
   `<text x="${x}" y="${y}" text-anchor="${anchor}"${cls ? ` class="${cls}"` : ""}${fill === "#ffffff" ? "" : ` style="fill:${fill}"`}><tspan font-size="${vs}">${v}</tspan><tspan font-size="${us}">${u}</tspan></text>`;
 /** Zero-padded three-digit heading or course with a degree sign (360 for north). */
 export const deg3 = (a: number) => `${String((Math.round(a) % 360 + 360) % 360 || 360).padStart(3, "0")}°`;
+/** Blank placeholders: each run of underscores spaced out, so "_____" reads as five blanks, not one line. */
+export const blanks = (s: N) => String(s).replace(/_+/g, (m) => `<tspan letter-spacing="3">${m}</tspan>`);
 /** Rough text width for Saira Semi Condensed. shortcut: no font metrics; widen boxes by hand where a label clips. */
 export const textW = (s: N, size: number) => [...String(s).replace(/<[^>]*>/g, "")].reduce((w, c) => w + (/[A-Z0-9]/.test(c) ? 0.56 : c === " " ? 0.25 : 0.47), 0) * size;
 
@@ -181,8 +183,8 @@ export const statusBar = ({ from, to, dis, brg, lat, latArm, ap, vert, vertRef, 
   return g("status-bar",
     `<path d="M259 0V45A10 10 0 0 0 269 55H754A10 10 0 0 0 764 45V0Z" fill="url(#nxi-bar)" stroke="#808080"/>` +
     `<path d="M259 28H764" stroke="${STATUS_GRAY}" stroke-width="2"/>` + `<path d="M544 0V28" stroke="${STATUS_GRAY}" stroke-width="1.5"/>` + leg +
-    t(547, 21, "DIS", 14, LABEL_GRAY) + valUnit(574, 22, dis, 20, "NM", 14, posInk, "start") +
-    t(674, 21, "BRG", 14, LABEL_GRAY) + t(709, 22, brg, 20, posInk) +
+    t(545, 21, "DIS", 14, LABEL_GRAY) + valUnit(574, 21, blanks(dis), 20, "NM", 14, posInk, "start") +
+    t(674, 21, "BRG", 14, LABEL_GRAY) + t(709, 21, blanks(brg), 20, posInk) +
     t(270, 51, latArm, 20, inks.latArm ?? NEAR_WHITE, "start", flash.latArm ? FLASH : "") + t(320, 52, lat, 24, inks.lat ?? GREEN, "start", flash.lat ? FLASH : "") +
     `<path d="M394 30V55M498 30V55" stroke="${STATUS_GRAY}" stroke-width="1.5"/>` +
     t(441, 52, ap, 24, inks.ap ?? GREEN, "middle", flash.ap ? FLASH : "") +
