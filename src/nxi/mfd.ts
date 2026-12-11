@@ -7,9 +7,9 @@ import { MfdController, type MfdState } from "../mfd-controller.js";
 import type { MfdOptions } from "../glass-mfd.js";
 import type { MfdPage } from "../mfd/page.js";
 import { dataBar as dataField } from "../aux-pages.js";
-import { eisView, leanMarkup, systemMarkup } from "../eis.js";
+import { eisView } from "../eis.js";
 import { DEFS, SCREEN_STYLE, t, NEAR_WHITE, type SoftkeyDraw } from "./kit.js";
-import { MFD_DEFS, drawMfd, engineDraw, pageGroupWindow } from "./mfd-draw.js";
+import { MFD_DEFS, drawMfd, engineDraw, pageGroupWindow, leanStrip, systemStrip } from "./mfd-draw.js";
 import { NXI_MFD, NXI_TITLES, NXI_PAGE_NAMES, NXI_OPTIONAL } from "./mfd-profile.js";
 import type { NxiKey } from "./profile.js";
 import { MAP_PAGES, MAP_FULL } from "./mfd-pages/map.js";
@@ -18,6 +18,7 @@ import { NRST_PAGES } from "./mfd-pages/nrst.js";
 import { AUX_PAGES } from "./mfd-pages/aux-group.js";
 import { FPL_PAGES, FPL_WINDOWS, FPL_MAP } from "./mfd-pages/fpl.js";
 import { WINDOWS } from "./mfd-pages/windows.js";
+import { oriented } from "./map-draw.js";
 import type { PageDraw } from "./mfd-pages/page.js";
 
 let units = 0;
@@ -46,7 +47,11 @@ export class NxiMfd {
     this.c = new MfdController({
       draw: () => this.draw(), onChange: (p) => this.options.onChange?.(p), onInput: (i) => this.options.onInput?.(i),
       onScheduler: (m) => this.options.onScheduler?.(m),
-      panWindow: (p) => { const m = p.pans ? FPL_MAP : MAP_FULL; return { w: m.w, h: m.h, px: m.px, bar: 40 }; },
+      // A heading-up map's center sits low: the pan limits are worked out about it, as a window twice its lower part.
+      panWindow: (p) => {
+        const m = oriented(p.pans ? FPL_MAP : MAP_FULL, this.c.state), h = 2 * (m.y + m.h - m.cy);
+        return { w: m.w, h, px: m.px, bar: 40 + h / 2 - (m.cy - m.y) };
+      },
     }, NXI_MFD);
     this.clock = setInterval(() => this.c.tick(), 1000);
     if (options.bezel) this.unbezel = bezelInput(svg, (i) => this.input(i), options.afcsKeys ?? true);
@@ -87,7 +92,8 @@ export class NxiMfd {
     const engine = engineDraw(e);
     const fields = u.setup.dataBar.map((f) => {
       const v = dataField(f, s, c.now(), u.setup), m = v.match(/^(.*?)([a-zA-Z]+)$/);
-      return (m && /\d/.test(m[1]) ? [f, m[1], m[2].toUpperCase()] : [f, v]) as [string, string, string?];
+      // Units as the NXi writes them: knots are KT.
+      return (m && /\d/.test(m[1]) ? [f, m[1], m[2].toUpperCase().replace(/^KTS$/, "KT")] : [f, v]) as [string, string, string?];
     });
     const draw = PAGES[base.name];
     const popups: string[] = [];
@@ -101,9 +107,10 @@ export class NxiMfd {
       nav: { stby: [r.nav1.standby.toFixed(2), r.nav2.standby.toFixed(2)], act: [r.nav1.active.toFixed(2), r.nav2.active.toFixed(2)], ident: [esc(r.nav1.id), esc(r.nav2.id)],
         cdi: s.cdiSource === "NAV1" ? 1 : s.cdiSource === "NAV2" ? 2 : 0, tune: u.sel.nav, failed: [!!s.failed.nav1, !!s.failed.nav2] },
       com: { act: [r.com1.active.toFixed(3), r.com2.active.toFixed(3)], stby: [r.com1.standby.toFixed(3), r.com2.standby.toFixed(3)], tune: u.sel.com, failed: [!!s.failed.com1, !!s.failed.com2] },
-      fields, title: nxiTitle(page) ?? nxiTitle(base) ?? page.title,
+      // The title names the page underneath: a window over it (Direct To, Procedures, a menu) leaves it.
+      fields, title: nxiTitle(base) ?? base.title,
       // Engine > Lean and System (and its GAL REM level) show their pages in the strip, worked out by the shared engine calculator.
-      engine, eis: "normal" as const, eisBand: eisView(u.menu) === "lean" ? leanMarkup(e, c.engine.lean) : eisView(u.menu) === "system" ? systemMarkup(e, c.engine.fuel, u.menu === "galrem") : undefined,
+      engine, eis: "normal" as const, eisBand: eisView(u.menu) === "lean" ? leanStrip(e, c.engine.lean) : eisView(u.menu) === "system" ? systemStrip(e, c.engine.fuel, u.menu === "galrem") : undefined,
       page: draw ? draw(c, base) : noData(),
       popups,
       softkeys: c.softkeys().map((k): SoftkeyDraw => {
@@ -119,7 +126,7 @@ function nxiTitle(p: MfdPage): string | undefined {
   const t2 = NXI_TITLES[p.name];
   const view = p.title.match(/^(WPT|PROC) - (DEPARTURE|ARRIVAL|APPROACH) (INFORMATION|LOADING)$/);
   const cap = (w: string) => w[0] + w.slice(1).toLowerCase();
-  return t2 && view ? `${view[1]} - ${cap(view[2])} ${cap(view[3])}` : t2;
+  return t2 && view ? `${view[1]} – ${cap(view[2])} ${cap(view[3])}` : t2;
 }
 
 /** A page this package has no data for. */

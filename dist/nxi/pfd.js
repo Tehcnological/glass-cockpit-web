@@ -189,7 +189,7 @@ export class NxiPfd {
             draw.inset = { ...slot, body: this.map(s, v.range, v.dcltr, geo, "NORTH UP", v.pan?.center) + (v.pan && v.info ? panMarkup(v.pan, v.info, geo, 12) : "") };
         }
         if (n.layout === "hsi" && !ua)
-            draw.hsiMap = { body: this.map({ ...s, heading: draw.hdg }, v.range, v.dcltr, { x: 284, y: 458, w: 350, h: 350, cx: 459, cy: 635, px: 175 }, "HDG UP"), range: rangeParts(v.range) };
+            draw.hsiMap = { body: this.map({ ...s, heading: draw.hdg }, v.range, v.dcltr, { x: 284, y: 458, w: 350, h: 350, cx: 459, cy: 633, px: 175 }, "HDG UP"), range: rangeParts(v.range) };
         const w = c.windowView(), f = c.fplView();
         const popup = w ? this.windowPopup(w) : f ? this.fplPopup(f) : null;
         if (popup)

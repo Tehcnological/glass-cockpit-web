@@ -192,7 +192,7 @@ export class NxiPfd {
       const geo = { ...slot, cx: slot.x + slot.w / 2, cy: slot.y + slot.h / 2, px: slot.h / 2 };
       draw.inset = { ...slot, body: this.map(s, v.range, v.dcltr, geo, "NORTH UP", v.pan?.center) + (v.pan && v.info ? panMarkup(v.pan, v.info, geo, 12) : "") };
     }
-    if (n.layout === "hsi" && !ua) draw.hsiMap = { body: this.map({ ...s, heading: draw.hdg }, v.range, v.dcltr, { x: 284, y: 458, w: 350, h: 350, cx: 459, cy: 635, px: 175 }, "HDG UP"), range: rangeParts(v.range) };
+    if (n.layout === "hsi" && !ua) draw.hsiMap = { body: this.map({ ...s, heading: draw.hdg }, v.range, v.dcltr, { x: 284, y: 458, w: 350, h: 350, cx: 459, cy: 633, px: 175 }, "HDG UP"), range: rangeParts(v.range) };
     const w = c.windowView(), f = c.fplView();
     const popup = w ? this.windowPopup(w) : f ? this.fplPopup(f) : null;
     if (popup) draw.popups.push(popup);

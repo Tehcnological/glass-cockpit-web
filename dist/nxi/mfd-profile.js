@@ -8,21 +8,21 @@ import { CLASSIC_MFD } from "../profiles/classic.js";
 import { nxiEngineKeys } from "./profile.js";
 const on = (label, act, lit) => ({ ...k(label, act, lit), pill: true });
 const val = (label, value, act) => ({ ...k(label, act), value });
-/** The page titles as the NXi shows them, "Group - Page". */
+/** The page titles as the NXi shows them, "Group – Page" with an en dash; the NRST group's keep a hyphen. */
 export const NXI_TITLES = {
-    NavigationMap: "Map - Navigation Map", ChartsVFR: "Map - IFR/VFR Charts", TrafficMap: "Map - Traffic Map", WeatherDataLink: "Map - Weather Data Link", TAWSB: "Map - TAWS-B",
-    AirportInfo: "WPT - Airport Information", IntersectionInfo: "WPT - Intersection Information", NDBInfo: "WPT - NDB Information", VORInfo: "WPT - VOR Information",
-    VRPInfo: "WPT - VRP Information", UserWPTInfo: "WPT - User WPT Information",
-    WeightBalance: "Aux - Weight and Balance", TripPlanning: "Aux - Trip Planning", Utility: "Aux - Utility", GPSStatus: "Aux - GPS Status", SystemSetup: "Aux - System Setup",
-    MaintenanceLogs: "Aux - Maintenance Logs", SystemStatus: "Aux - System Status", ADSBStatus: "Aux - ADS-B Status", Databases: "Aux - Databases",
-    ActiveFlightPlanNarrow: "FPL - Active Flight Plan", FlightPlanCatalog: "FPL - Flight Plan Catalog", TaxiRoute: "FPL - Taxi Route",
-    Checklist: "CHKLST - Checklist",
+    NavigationMap: "Map – Navigation Map", ChartsVFR: "Map – IFR/VFR Charts", TrafficMap: "Map – Traffic Map", WeatherDataLink: "Map – Weather Data Link", TAWSB: "Map – TAWS-B",
+    AirportInfo: "WPT – Airport Information", IntersectionInfo: "WPT – Intersection Information", NDBInfo: "WPT – NDB Information", VORInfo: "WPT – VOR Information",
+    VRPInfo: "WPT – VRP Information", UserWPTInfo: "WPT – User WPT Information",
+    WeightBalance: "Aux – Weight and Balance", TripPlanning: "Aux – Trip Planning", Utility: "Aux – Utility", GPSStatus: "Aux – GPS Status", SystemSetup: "Aux – System Setup 1",
+    MaintenanceLogs: "Aux – Maintenance Logs", SystemStatus: "Aux – System Status", ADSBStatus: "Aux – ADS-B Status", Databases: "Aux – Databases",
+    ActiveFlightPlanNarrow: "FPL – Active Flight Plan", FlightPlanCatalog: "FPL – Flight Plan Catalog", TaxiRoute: "FPL – Taxi Route",
+    Checklist: "CHKLST – Checklist",
     NearestAirports: "NRST - Nearest Airports", NearestGlide: "NRST - Nearest Glide", NearestIntersections: "NRST - Nearest Intersections", NearestNDB: "NRST - Nearest NDB",
     NearestVOR: "NRST - Nearest VOR", NearestVRP: "NRST - Nearest VRP", NearestUserWaypoints: "NRST - Nearest User WPTS", NearestFrequencies: "NRST - Nearest Frequencies",
-    NearestAirspaces: "NRST - Nearest Airspaces", DirectTo: "Direct To", Procedures: "PROC - Procedures",
+    NearestAirspaces: "NRST - Nearest Airspaces", DirectTo: "Direct To", Procedures: "PROC – Procedures",
 };
 /** Page names to show in the page group window. */
-export const NXI_PAGE_NAMES = Object.fromEntries(Object.entries(NXI_TITLES).map(([k2, v]) => [k2, v.replace(/^[^-]+- /, "")]));
+export const NXI_PAGE_NAMES = Object.fromEntries(Object.entries(NXI_TITLES).map(([k2, v]) => [k2, v.replace(/^[^-–]+[-–] /, "").replace(/ 1$/, "")]));
 /** Optional equipment a 172S lacks: listed subdued in the page group window. */
 export const NXI_OPTIONAL = new Set(["ChartsVFR"]);
 /** FPL's View level (PDF 209): Wide or Narrow, CUM (distance along the plan) or Leg-Leg; one per MFD. */
@@ -46,7 +46,9 @@ function engine(c) {
     const u = c.ui;
     const to = (m) => () => (u.menu = m);
     const m = u.menu;
-    return [...nxiEngineKeys(m, to, c.engine), k("Back", to(engineBack(m)))];
+    // Engine, Lean and System are indicator keys: the view shown has its pill on.
+    const keys = nxiEngineKeys(m, to, c.engine).map((key, i) => (i < 3 ? { ...key, pill: true } : key));
+    return [...keys, k("Back", to(engineBack(m)))];
 }
 export const NXI_MFD = {
     groups: [

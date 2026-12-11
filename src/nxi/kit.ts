@@ -5,6 +5,8 @@
 export const W = 1024, H = 768;
 export const WHITE = "#ffffff", CYAN = "#00ffff", MAG = "#ff00ff", GREEN = "#00ff00", YELLOW = "#ffff00", RED = "#ff0000", DK_YELLOW = "#a09000";
 export const LGRAY = "#b0b0b0", NEAR_WHITE = "#f0f0f0", FRAME_GRAY = "#909090", LINE_GRAY = "#808080", PANEL_GRAY = "#303030", DIS_GRAY = "#404040";
+/** The MFD's own grays: labels, unusable options, window fill, value white, window border, button and rule edge; amber. */
+export const TITLE_GRAY = "#b7b7b7", OFF_GRAY = "#464646", MFD_PANEL = "#323232", VAL_WHITE = "#f5f5f5", WIN_GRAY = "#969696", EDGE_GRAY = "#989fae", AMBER = "#ffdc24";
 
 type N = number | string;
 
@@ -31,6 +33,8 @@ export const DEFS = [
   `<linearGradient id="nxi-digit" x2="0" y2="1"><stop offset="0" stop-color="#000000"/><stop offset=".5" stop-color="#202020"/><stop offset="1" stop-color="#000000"/></linearGradient>`,
   `<linearGradient id="nxi-roll" x2="0" y2="1"><stop offset=".05"/><stop offset=".2" stop-opacity="0"/><stop offset=".8" stop-opacity="0"/><stop offset=".95"/></linearGradient>`,
   `<pattern id="nxi-barber" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#ffffff"/><rect width="6" height="12" fill="#ff0000"/></pattern>`,
+  `<linearGradient id="nxi-north-l" x2="0" y2="1"><stop offset="0" stop-color="#f9fafb"/><stop offset="1" stop-color="#dce3e6"/></linearGradient>`,
+  `<linearGradient id="nxi-north-r" x2="0" y2="1"><stop offset="0" stop-color="#eef1f3"/><stop offset="1" stop-color="#ccd4d8"/></linearGradient>`,
   `<clipPath id="nxi-clip-ias-ones"><rect x="205.5" y="248.5" width="20" height="59"/></clipPath>`,
   `<clipPath id="nxi-clip-alt-roll"><rect x="770" y="245" width="29" height="66"/></clipPath>`,
   `<clipPath id="nxi-clip-ladder"><rect x="280" y="135" width="355" height="250"/></clipPath>`,
@@ -222,16 +226,22 @@ export const pfdPopup = ({ title, body = "", w = 310, h = 220, x = W - 5 - w, y 
   g("popup",
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="url(#nxi-popup${sub ? "-sub" : ""})" stroke="${FRAME_GRAY}" stroke-width="3"/>` +
     (title ? t(x + w / 2, y + 20, title, 16, CYAN, "middle") + `<path d="M${x} ${y + 28}h${w}" stroke="${FRAME_GRAY}"/>` : "") + body);
-/** MFD side window: 320 wide at the right, under the top bar to just above the softkeys. */
-export const mfdWindow = ({ title, body = "", w = 320, h = 668, x = W - 4 - w, y = 60 }: PopupDraw) =>
+/**
+ * MFD side window, outer size given: a 4-unit gray border, panel gray inside, the title centered at the top. By default
+ * 338 wide at the right edge from y 56 to under the softkeys (320 of content), as Direct To and Procedures are.
+ */
+export const mfdWindow = ({ title, body = "", w = 338, h = 690, x = W - w, y = 56 }: PopupDraw) =>
   g("window",
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${PANEL_GRAY}" stroke="${FRAME_GRAY}" stroke-width="4"/>` +
-    t(x + w / 2, y + 22, title, 16, "#ffffff", "middle") + body);
+    `<rect x="${x + 2}" y="${y + 2}" width="${w - 4}" height="${h - 4}" rx="10" fill="${MFD_PANEL}" stroke="${WIN_GRAY}" stroke-width="4"/>` +
+    t(x + w / 2, y + 31, title, 16, "#ffffff", "middle") + body);
 /** Group box inside a window: rounded, black with a faint glow at the top, title on the border line. */
-export const groupBox = ({ x, y, w, h, title = "", body = "" }: { x: number; y: number; w: number; h: number; title?: string; body?: string }) =>
+export const groupBox = ({ x, y, w, h, title = "", body = "", size = 14 }: { x: number; y: number; w: number; h: number; title?: string; body?: string; size?: number }) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="#000000" stroke="${LINE_GRAY}"/>` +
   `<path d="M${x} ${y + 10}A10 10 0 0 1 ${x + 10} ${y}H${x + w - 10}A10 10 0 0 1 ${x + w} ${y + 10}Z" fill="url(#nxi-group-glow)"/>` +
-  (title ? `<text x="${x + 15}" y="${y + 5}" font-size="14" style="fill:#ffffff;stroke:${PANEL_GRAY};stroke-width:8;paint-order:stroke">${title}</text>` : "") + body;
+  (title ? boxTitle(x, y, title, size) : "") + body;
+/** A group box's title on its top border, at the box's top left (x, y). */
+export const boxTitle = (x: number, y: number, title: string, size = 14) =>
+  `<text x="${x + 15}" y="${y + 5}" font-size="${size}" style="fill:#ffffff;stroke:${PANEL_GRAY};stroke-width:8;paint-order:stroke">${title}</text>`;
 
 export interface Cell { x: number; text: N; size?: number; fill?: string; anchor?: string; w?: number }
 /**
@@ -261,9 +271,9 @@ export const arrowSel = (x: number, y: number, s: N, size: number, { left = true
   const tri = (tx: number, dir: number, on: boolean) => `<path d="M${+(tx + dir * tw).toFixed(1)} ${+cy.toFixed(1)}l${-dir * tw} ${-th / 2}v${th}Z" fill="${on ? GREEN : PANEL_GRAY}"/>`;
   return tri(x0 - 4, -1, left) + (cursor ? hiText(x0, y, s, size, "start", w) : t(x0, y, s, size, CYAN)) + tri(x0 + w + 4, 1, right);
 };
-/** Action button: black with a blue-gray border; under the cursor cyan with black text. */
+/** Action button: black with a blue-gray border, corners 9; under the cursor cyan with black text. */
 export const button = (x: number, y: number, w: number, h: number, label: string, { cursor = false, size = 16, ink = CYAN } = {}) =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${+(h * 0.4).toFixed(1)}" fill="${cursor ? CYAN : "#000000"}" stroke="#90a0b0"/>` +
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(9, h / 2)}" fill="${cursor ? CYAN : "#000000"}" stroke="${EDGE_GRAY}"/>` +
   t(x + w / 2, +(y + h / 2 + size * 0.35).toFixed(1), label, size, cursor ? "#000000" : ink, "middle");
 /** Scroll bar: a track with end triangles and a thumb from frac0 to frac1 of it. */
 export const scrollBar = (x: number, y1: number, y2: number, frac0: number, frac1: number) => {
@@ -293,26 +303,35 @@ export const mapFix = (x: number, y: number) => `<path d="M${x} ${y - 6}L${x + 5
 /** Waypoint label not in the flight plan: white with a thick black halo, centered above. */
 export const mapLabel = (x: number, y: number, s: string, size = 16, up = 12) =>
   `<text x="${x}" y="${y - up}" font-size="${size}" text-anchor="middle" style="fill:#ffffff;stroke:#000000;stroke-width:6;paint-order:stroke">${s}</text>`;
-/** Flight plan waypoint label, box bottom left at (x, y): black on white, or magenta on black for the active waypoint. */
+/** Flight plan waypoint label, box bottom left at (x, y), padding 1: black on white, or magenta on black for the active waypoint. */
 export const fplLabel = (x: number, y: number, s: string, active = false, size = 16) => {
-  const w = textW(s, size) + 5;
-  return `<rect x="${x}" y="${y - size - 2}" width="${+w.toFixed(1)}" height="${size + 2}" fill="${active ? "#000000" : "#ffffff"}" stroke="${active ? MAG : "#000000"}"/>` +
-    t(x + 4, y - 3, s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), size, active ? MAG : "#000000");
+  const w = textW(s, size) + 4, h = Math.round(size * 1.25);
+  return `<rect x="${x}" y="${y - h}" width="${+w.toFixed(1)}" height="${h}" fill="${active ? "#000000" : "#ffffff"}" stroke="${active ? MAG : "#000000"}"/>` +
+    t(x + 2, y - Math.round(size * 0.27), s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), size, active ? MAG : "#000000");
 };
-/** Aircraft symbol: white top-down light aircraft about 30 x 30, nose at (x, y - 15), turned by rot. */
-export const mapAircraft = (x: number, y: number, rot = 0) =>
-  `<g transform="translate(${x} ${y})${rot ? ` rotate(${rot})` : ""}"><path d="M-1.5 -15H1.5L2.5 -11V-6H14L15 -3V0H2.5L1.5 8H6L7 10V12H-7V10L-6 8H-1.5L-2.5 0H-15V-3L-14 -6H-2.5V-11Z" fill="#ffffff" stroke="#000000" stroke-width=".75"/>` +
-  `<rect x="-1" y="-15" width="2" height="2" fill="#000000"/></g>`;
-/** Map indicator box (orientation, range): black, near-white border, cyan bold text, unit smaller. */
+/**
+ * Aircraft symbol: a white top-down light aircraft in a 30 square, turned by rot. nose: the nose is at (x, y) and the
+ * symbol hangs below it (the moving map); otherwise the nose is 15 above (x, y), as before.
+ */
+export const mapAircraft = (x: number, y: number, rot = 0, nose = false) =>
+  `<g transform="translate(${x} ${y})${rot ? ` rotate(${rot})` : ""}${nose ? "" : " translate(0 -15)"}">` +
+  `<path d="M0 0C1.5 0 1.5 1 1.5 2.5V5.1H13.5Q15 5.1 15 6.6V8.6Q15 9.8 13.6 9.9Q8 10.4 1.5 10.4V17.4H4.3Q5.1 17.4 5.1 18.4V19.6Q5.1 21 3.7 21H-3.7Q-5.1 21 -5.1 19.6V18.4Q-5.1 17.4 -4.3 17.4H-1.5V10.4Q-8 10.4 -13.6 9.9Q-15 9.8 -15 8.6V6.6Q-15 5.1 -13.5 5.1H-1.5V2.5C-1.5 1 -1.5 0 0 0Z" fill="#ffffff" stroke="#000000"/>` +
+  `<path d="M-1.2 2Q0 -.6 1.2 2Z" fill="#000000"/></g>`;
+/** Map indicator box (orientation, range), top left at (x, y): black, 1-unit near-white border, corners 5, cyan bold text, unit smaller. */
 export const mapBox = (x: number, y: number, s: N, unit = "", size = 16) => {
-  const w = textW(s, size) + (unit ? textW(unit, size * 0.7) : 0) + 6;
-  return `<rect x="${x}" y="${y}" width="${+w.toFixed(1)}" height="${size + 4}" rx="4" fill="#000000" stroke="${NEAR_WHITE}"/>` +
-    `<text x="${x + 3}" y="${y + size}" font-weight="bold" style="fill:${CYAN}"><tspan font-size="${size}">${s}</tspan>${unit ? `<tspan font-size="${+(size * 0.7).toFixed(1)}">${unit}</tspan>` : ""}</text>`;
+  const w = textW(s, size) + (unit ? textW(unit, size * 0.7) : 0) + 6, h = Math.round(size * 1.3);
+  return `<rect x="${x}" y="${y}" width="${+w.toFixed(1)}" height="${h}" rx="5" fill="#000000" stroke="${VAL_WHITE}"/>` +
+    `<text x="${x + 3}" y="${y + h - Math.round(size * 0.3)}" font-weight="bold" style="fill:${CYAN}"><tspan font-size="${size}">${s}</tspan>${unit ? `<tspan font-size="${+(size * 0.7).toFixed(1)}">${unit}</tspan>` : ""}</text>`;
 };
-/** North arrow: an arrowhead with a black N, s units tall, turned to north by rot. */
+/**
+ * North arrow (mini compass) in an s square centered on (x, y): a shaded arrowhead with a notched base, turned to north by
+ * rot; the black N stays upright in the middle.
+ */
 export const northArrow = (x: number, y: number, s = 26, rot = 0) =>
-  `<g transform="translate(${x} ${y})${rot ? ` rotate(${rot})` : ""} scale(${s / 64})"><path d="M0 -32L22 30L0 18L-22 30Z" fill="${NEAR_WHITE}" stroke="#404040" stroke-width="3"/>` +
-  `<text y="12" font-size="22" font-weight="bold" text-anchor="middle" style="fill:#000000">N</text></g>`;
+  `<g transform="translate(${x} ${y}) scale(${+(s / 64).toFixed(4)})"><g${rot ? ` transform="rotate(${rot})"` : ""}>` +
+  `<path d="M0 -25L-20 24L0 16Z" fill="url(#nxi-north-l)"/><path d="M0 -25L19 24L0 16Z" fill="url(#nxi-north-r)"/>` +
+  `<path d="M0 -25L19 24L0 16L-20 24Z" fill="none" stroke="#3d3e3f" stroke-width="2" stroke-linejoin="round"/></g>` +
+  `<text y="6" font-size="16" font-weight="bold" text-anchor="middle" style="fill:#000000">N</text></g>`;
 /** Failure flag: translucent red (or amber) fill over the failed field with an X corner to corner. */
 export const failX = (x: number, y: number, w: number, h: number, red = true) => {
   const c = red ? RED : YELLOW;

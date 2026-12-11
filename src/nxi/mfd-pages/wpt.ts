@@ -12,7 +12,7 @@ import { firstRow } from "../../ui-model.js";
 import { CYAN, NEAR_WHITE, LGRAY, LINE_GRAY, t, arrowSel, scrollBar, deg3, valUnit, textW } from "../kit.js";
 import { symbol } from "../map-draw.js";
 import { MAP_PARTIAL, pageMap } from "./map.js";
-import { PX, PW, R, pbox, curText, fit, nm, freqPill, aptPoint, runwaysBox, freqsBox, esc, type PageDraw } from "./page.js";
+import { PX, PW, R, pbox, curText, fit, nm, freqPill, aptPoint, runwaysBox, freqsBox, wptEntry, esc, type PageDraw } from "./page.js";
 
 const L = PX + 8;
 const magVar = (v: number | undefined) => (v == null ? "" : v < 0 ? `${Math.round(-v)}°W` : `${Math.round(v)}°E`);
@@ -49,16 +49,13 @@ const navInfo: PageDraw = (c, page) => {
 };
 
 // Airport Information: Airport, Runways and Frequencies boxes; the FMS knob's groups are the identifier, the runway and
-// the frequency list.
+// the frequency list. The Airport box: the entry (identifier, symbol, city, name), then the position with the elevation.
 function airportInfo(v: Extract<ReturnType<AirportInfoPage["view"]>, { info: "INFO" }>) {
-  const a = v.apt, on = (g: string) => v.crsr && v.grp === g;
+  const a = v.apt, on = (g: string) => v.crsr && v.grp === g, X = PX + 7;
   const id = v.entry.editing ? v.entry.value : a?.id ?? v.id ?? "____";
-  let box = curText(L, 106, id, 20, on("ID") || v.entry.editing);
-  if (a) box += symbol(aptPoint(a), PX + 124, 99) + t(PX + 150, 106, esc(a.use ?? ""), 20, NEAR_WHITE) +
-    t(L, 136, esc(fit(a.name.toUpperCase(), 20, PW - 16)), 20, CYAN) + t(L, 165, esc((a.city ?? "").toUpperCase()), 20, CYAN) +
-    t(L, 195, esc(a.region ?? ""), 20, NEAR_WHITE) + valUnit(R, 195, Math.round(a.elev), 20, "FT", 14, NEAR_WHITE) + latLonRows(222, a) +
-    (a.fuel ? t(L, 275, "Fuel", 15, LGRAY) + t(R, 275, esc(a.fuel), 20, NEAR_WHITE, "end") : "");
-  return pbox(77, 212, "Airport", box) + runwaysBox(311, a, v.rwy, on("RWY")) + freqsBox(468, 259, 8, v.freqs, v.freqSel, on("FREQ"));
+  let box = wptEntry(X, 75, PW - 14, curText(X, 96, id, 18, on("ID") || v.entry.editing), a && aptPoint(a), a?.city ?? "", a?.name ?? "");
+  if (a) box += t(X, 157, latLon(a.lat, "N", "S"), 20, "#ffffff") + t(X, 185, latLon(a.lon, "E", "W"), 20, "#ffffff") + valUnit(R, 185, Math.round(a.elev), 20, "FT", 14, "#ffffff");
+  return pbox(68, 127, "Airport", box) + runwaysBox(215, a, v.rwy, on("RWY")) + freqsBox(331, 300, 10, v.freqs, v.freqSel, on("FREQ"));
 }
 
 // The departure, arrival and approach views (DP, STAR, APR): the short Airport box, the procedures, the selected runway and

@@ -421,7 +421,7 @@ function hsiMapLayout(s: PfdDraw) {
   m += g("course-needle", `<g ${rot(CRS)}>` +
     needle(`M${RX} ${MY - 159}L${RX + 11.5} ${MY - 147}H${RX + 2}V${MY - 127}H${RX - 2}V${MY - 147}H${RX - 11.5}Z`, ink, hollow, 1.5) +
     needle(`M${RX - 2} ${MY + 133}H${RX + 2}V${MY + 157}A2 2 0 0 1 ${RX - 2} ${MY + 157}Z`, ink, hollow, 1.5) + `</g>`);
-  m += g("map-aircraft", mapAircraft(RX, MY + 2));
+  m += g("map-aircraft", mapAircraft(RX, MY + 4));
   if (!hdgFail) m += g("track-bug",
     `<path ${rot(s.trk)} d="M${RX} ${MY - MR - 9}L${RX + 4} ${MY - MR}V${MY - MR + 2}L${RX} ${MY - MR + 11}L${RX - 4} ${MY - MR + 2}V${MY - MR}Z" fill="${MAG}" stroke="#000000"/>`);
   // Heading bug: 24 wide, posts 8 wide, outer edge 169 from center, notch point 160, inner edge 157.

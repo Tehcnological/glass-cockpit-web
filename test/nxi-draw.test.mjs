@@ -70,8 +70,9 @@ test("the MFD frame draws balanced markup with the engine strip and page group w
   });
   assert.ok(balanced(m));
   assert.match(m, />Map - Navigation Map</);
-  assert.match(m, />38</); // fuel total
-  assert.match(m, /fill:#404040" text-anchor="start">IFR\/VFR Charts</); // an option the aircraft lacks
+  assert.match(m, />FUEL QTY GAL</);
+  assert.doesNotMatch(m, />38</); // no fuel total
+  assert.match(m, /fill:#464646" text-anchor="start">IFR\/VFR Charts</); // an option the aircraft lacks
 });
 
 test("review fixes: AFCS colors, HSI map heading failure, wind options, meters", async () => {
@@ -125,8 +126,31 @@ test("the map's range ring: a circle north up, a compass arc heading up", () => 
   const arc = mapIndicators({ ...s, orientation: "HDG UP" }, geo, ["10", "NM"]);
   assert.ok(balanced(arc));
   assert.doesNotMatch(arc, /<circle/);
-  assert.match(arc, />E<\/text>/); // east straight up
-  assert.match(arc, />12<\/text>/);
+  // Three-digit bearings every 30 degrees across the 120-degree arc, east straight up.
+  for (const b of ["030", "060", "090", "120", "150"]) assert.match(arc, new RegExp(`>${b}</text>`));
+  assert.doesNotMatch(arc, />E<|>180</);
+  // North reads 360; the selected heading's bug shows only within the arc.
+  assert.match(mapIndicators({ ...s, heading: 10, orientation: "HDG UP" }, geo, ["10", "NM"]), />360</);
+  assert.match(mapIndicators({ ...s, orientation: "HDG UP", headingBug: 120 }, geo, ["10", "NM"]), /fill="#00ffff" stroke="#000000"/);
+  assert.doesNotMatch(mapIndicators({ ...s, orientation: "HDG UP", headingBug: 200 }, geo, ["10", "NM"]), /fill="#00ffff" stroke="#000000"/);
+});
+
+test("heading up puts the aircraft 67% down and the range at 34% of the height; pan limits agree", async () => {
+  const { oriented } = await import("../dist/nxi/map-draw.js");
+  const m = { x: 150, y: 55, w: 874, h: 678, cx: 587, cy: 394, px: 169.5 };
+  assert.equal(oriented(m, { orientation: "NORTH UP" }), m);
+  const h = oriented(m, { orientation: "HDG UP" });
+  assert.equal(h.cy, 509.3);
+  assert.equal(h.px, 230.5);
+  assert.equal(h.cx, 587);
+  // The pointer reaches the map's bottom edge less 10, and the top under the 40-unit bar less 10.
+  const { panMove, panStart } = await import("../dist/pan.js");
+  const view = { w: h.w, h: 2 * (h.y + h.h - h.cy), scale: h.px / 10, up: 0, lat: 33, bar: 40 + (h.y + h.h - h.cy) - (h.cy - h.y) };
+  let p = panStart({ lat: 33, lon: -112 });
+  for (let i = 0; i < 80; i++) p = panMove(p, 0, 1, view);
+  assert.equal(+(h.cy + p.y).toFixed(1), +(h.y + h.h - 10).toFixed(1));
+  for (let i = 0; i < 80; i++) p = panMove(p, 0, -1, view);
+  assert.equal(+(h.cy + p.y).toFixed(1), h.y + 40 + 10);
 });
 
 test("AFCS flashes: a flashing mode and MAXSPD carry the flash class; the meters boxes clear the tape labels", () => {
