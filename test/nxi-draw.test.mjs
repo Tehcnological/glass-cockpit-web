@@ -215,3 +215,14 @@ test("review: armed modes all shown, odd selected altitudes kept, wide softkey v
   const keys = softkeyBar(keyRow({ label: "Bearing 2", value: "NAV2" }));
   assert.match(keys, /text-anchor="middle"[^>]*>Bearing 2</); // stacked: label centered over the value
 });
+
+test("selected altitude runs keep the sign and padding", async () => {
+  const { selAltRuns } = await import("../dist/nxi/pfd-draw.js");
+  const r = (ft) => selAltRuns(ft, (a, b) => a + "|" + b);
+  assert.equal(r(4037), "40|37");
+  assert.equal(r(5500), "55|00");
+  assert.equal(r(50), "|50");
+  assert.equal(r(-50), "-|50");
+  assert.equal(r(-100), "-1|00");
+  assert.equal(r(-1205), "-12|05");
+});

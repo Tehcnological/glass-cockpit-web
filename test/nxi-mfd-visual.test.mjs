@@ -85,3 +85,11 @@ test("the VSD: a third of the range in feet, labels every fifth of it, quarters 
   assert.ok(!c.ui.layers.PROFILE);
   assert.doesNotMatch(MAP_PAGES.NavigationMap(c, c.page("NavigationMap")), />TRK</);
 });
+
+test("the page menu scrolls past 17 options to keep the cursor's option shown", async () => {
+  const { pageMenu } = await import("../dist/nxi/mfd-draw.js");
+  const items = Array.from({ length: 19 }, (_, i) => ({ text: `Option ${i + 1}` }));
+  const m = pageMenu(items, 18);
+  assert.match(m, />Option 19</);
+  assert.doesNotMatch(m, />Option 1</);
+});
