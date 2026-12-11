@@ -212,6 +212,7 @@ export interface PfdProfile {
   menus: Record<string, (c: PfdController) => Key[]>;
   /** The windows the skin has; the controller opens no other. */
   windows: readonly PfdWindow[];
+  /** The skin draws the ADF/DME window's ADF field, so the knobs tune `radios.adf` there. */ adf?: boolean;
 }
 
 /** What the controller needs from its host. All optional: without them it runs headless on the real clock. */
@@ -264,6 +265,11 @@ export class PfdController {
   /** The instruments to flag: the host's failures and those still starting up. */
   failed(): Partial<Record<Failure, boolean>> {
     return { ...this.state.failed, ...this.startup.failed };
+  }
+
+  /** The ADF radio, when the host supplies one and the skin draws its field. */
+  private adf() {
+    return this.profile.adf ? this.state.radios.adf : undefined;
   }
 
   /** Stops the timers. */
@@ -355,9 +361,9 @@ export class PfdController {
         return this.set({});
       case "ENT":
         // ADF/DME window: ENT on the ADF swaps its active and standby.
-        if (u.window === "DME" && u.dmeField === "adf" && this.state.radios.adf) {
-          const a = this.state.radios.adf;
-          return this.change({ radios: { ...this.state.radios, adf: { active: a.standby, standby: a.active } } });
+        if (u.window === "DME" && u.dmeField === "adf" && this.adf()) {
+          const { active, standby } = this.adf()!;
+          return this.change({ radios: { ...this.state.radios, adf: { active: standby, standby: active } } });
         }
         if (u.window === "TOOL") {
           const r = this.tool.ent(this.state);
@@ -546,7 +552,7 @@ export class PfdController {
     // shortcut: no HOLD mode; add it when a scenario needs DME hold.
     // With an ADF radio the outer knob moves between ADF and DME; the inner knob steps the ADF standby 1 kHz, 190 to 1799.
     // shortcut: no digit-by-digit entry; add it if 1 kHz steps prove too slow.
-    const adf = this.state.radios.adf;
+    const adf = this.adf();
     if (u.window === "DME" && outer && adf) u.dmeField = u.dmeField === "adf" ? "dme" : "adf";
     else if (u.window === "DME" && !outer && adf && u.dmeField === "adf") this.change({ radios: { ...this.state.radios, adf: { ...adf, standby: 190 + mod(adf.standby + d - 190, 1610) } } });
     else if (u.window === "DME" && !outer) u.dmeSource = u.dmeSource === "NAV1" ? "NAV2" : "NAV1";

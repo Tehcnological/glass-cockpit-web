@@ -68,6 +68,7 @@ function setLayout(c: PfdController, layout: NxiUi["layout"]) {
 }
 
 export const NXI: PfdProfile = {
+  adf: true,
   windows: ["TMR/REF", "NRST", "ALERTS", "DME", "SETUP", "MENU", "DTO", "PROC", "TOOL"],
   menus: {
     // PDF 40 figure: CAS (subdued), Map/HSI, TFC Map, PFD Opt, OBS, CDI, ADF/DME, XPDR, Ident, TMR/REF, Nearest, Alerts.

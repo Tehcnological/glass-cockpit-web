@@ -268,6 +268,7 @@ export interface PfdProfile {
     menus: Record<string, (c: PfdController) => Key[]>;
     /** The windows the skin has; the controller opens no other. */
     windows: readonly PfdWindow[];
+    /** The skin draws the ADF/DME window's ADF field, so the knobs tune `radios.adf` there. */ adf?: boolean;
 }
 /** What the controller needs from its host. All optional: without them it runs headless on the real clock. */
 export interface PfdHost {
@@ -307,6 +308,8 @@ export declare class PfdController {
     get aligning(): boolean;
     /** The instruments to flag: the host's failures and those still starting up. */
     failed(): Partial<Record<Failure, boolean>>;
+    /** The ADF radio, when the host supplies one and the skin draws its field. */
+    private adf;
     /** Stops the timers. */
     destroy(): void;
     /** Merge new values into the state and redraw. */

@@ -80,3 +80,16 @@ test("ADF/DME window: with an ADF radio the outer knob moves to ADF, the inner t
   assert.deepEqual(pfd.state.radios.adf, { active: 190, standby: 362 });
   assert.ok(changes.some((p) => p.radios?.adf));
 });
+
+test("the classic profile leaves a supplied ADF alone: the DME window's knobs pick the NAV source only", async () => {
+  const { CLASSIC } = await import("../dist/profiles/classic.js");
+  const pfd = new PfdController({ startup: 0, now: () => 0, later: () => () => {} }, CLASSIC);
+  pfd.set({ radios: { ...pfd.state.radios, adf: { active: 362, standby: 400 } } });
+  pfd.ui.window = "DME";
+  pfd.input({ control: "FMS_OUTER", value: 1 });
+  assert.equal(pfd.windowView().field, "dme");
+  pfd.input({ control: "FMS_INNER", value: 1 });
+  pfd.input({ control: "ENT", value: 1 });
+  assert.deepEqual(pfd.state.radios.adf, { active: 362, standby: 400 });
+  assert.equal(pfd.ui.dmeSource, "NAV2");
+});

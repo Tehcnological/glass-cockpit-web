@@ -121,6 +121,10 @@ export class PfdController {
     failed() {
         return { ...this.state.failed, ...this.startup.failed };
     }
+    /** The ADF radio, when the host supplies one and the skin draws its field. */
+    adf() {
+        return this.profile.adf ? this.state.radios.adf : undefined;
+    }
     /** Stops the timers. */
     destroy() {
         this.startup.stop();
@@ -222,9 +226,9 @@ export class PfdController {
                 return this.set({});
             case "ENT":
                 // ADF/DME window: ENT on the ADF swaps its active and standby.
-                if (u.window === "DME" && u.dmeField === "adf" && this.state.radios.adf) {
-                    const a = this.state.radios.adf;
-                    return this.change({ radios: { ...this.state.radios, adf: { active: a.standby, standby: a.active } } });
+                if (u.window === "DME" && u.dmeField === "adf" && this.adf()) {
+                    const { active, standby } = this.adf();
+                    return this.change({ radios: { ...this.state.radios, adf: { active: standby, standby: active } } });
                 }
                 if (u.window === "TOOL") {
                     const r = this.tool.ent(this.state);
@@ -422,7 +426,7 @@ export class PfdController {
         // shortcut: no HOLD mode; add it when a scenario needs DME hold.
         // With an ADF radio the outer knob moves between ADF and DME; the inner knob steps the ADF standby 1 kHz, 190 to 1799.
         // shortcut: no digit-by-digit entry; add it if 1 kHz steps prove too slow.
-        const adf = this.state.radios.adf;
+        const adf = this.adf();
         if (u.window === "DME" && outer && adf)
             u.dmeField = u.dmeField === "adf" ? "dme" : "adf";
         else if (u.window === "DME" && !outer && adf && u.dmeField === "adf")

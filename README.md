@@ -90,7 +90,7 @@ const pfd = new NxiPfd(document.getElementById("pfd"), { bezel: true, vspeeds: {
 
 The NXi PFD also reads `track` (magnetic) and `groundspeed` from the PFD state, as the MFD does, for its TRK and GS fields, the track bug and Layout > HSI Track; without them TRK and GS show dashes. In reversionary mode it draws the engine strip down the left, OAT beside it and the inset map in the lower right (PDF 29, 119).
 
-`radios.adf` (optional, `{ active, standby }` in kHz) gives the PFD an ADF: in the ADF/DME window the outer FMS knob moves between ADF and DME, the inner knob steps the ADF standby 1 kHz (190 to 1799, wrapping; the real unit enters it digit by digit) and ENT swaps active and standby. The NXi window shows it; the classic PFD draws no ADF, but its knobs reach the field the same way when the host supplies one. Autopilot modes and MAXSPD flash on the NXi PFD as the shared AFCS asks.
+`radios.adf` (optional, `{ active, standby }` in kHz) gives the PFD an ADF: in the ADF/DME window the outer FMS knob moves between ADF and DME, the inner knob steps the ADF standby 1 kHz (190 to 1799, wrapping; the real unit enters it digit by digit) and ENT swaps active and standby. The NXi window shows it (its profile sets `adf: true`); the classic PFD draws no ADF field and leaves `radios.adf` alone. Autopilot modes and MAXSPD flash on the NXi PFD as the shared AFCS asks.
 
 The MFD state takes `failed` (`{ nav1, nav2, com1, com2 }`, as the PFD's radio failures): the NXi MFD crosses out those radios. The classic MFD ignores it, as FG1000's MFD art has no mark for it.
 

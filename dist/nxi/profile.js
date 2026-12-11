@@ -52,6 +52,7 @@ function setLayout(c, layout) {
         c.ui.pan = null;
 }
 export const NXI = {
+    adf: true,
     windows: ["TMR/REF", "NRST", "ALERTS", "DME", "SETUP", "MENU", "DTO", "PROC", "TOOL"],
     menus: {
         // PDF 40 figure: CAS (subdued), Map/HSI, TFC Map, PFD Opt, OBS, CDI, ADF/DME, XPDR, Ident, TMR/REF, Nearest, Alerts.
