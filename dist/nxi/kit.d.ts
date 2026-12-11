@@ -64,16 +64,16 @@ export interface ComBarDraw {
 /** COM bar, top right, mirrored: active toward the center, standby toward the edge. */
 export declare const comBar: ({ act, stby, tune, w, failed }: ComBarDraw) => string;
 export interface StatusDraw {
-    dtk: string;
-    dis: string;
+    /** The active leg's waypoints: `from` null for a direct-to; `to` null with no active leg. */ from: string | null;
+    to: string | null;
+    /** Distance and bearing to the active waypoint, as shown ("32.1", "168°"); dashes with none. */ dis: string;
     brg: string;
-    trk: string;
-    gs: string;
     lat: string;
     latArm: string;
     ap: string;
     vert: string;
-    vertRef?: [string, string] | null;
+    vertRef?: [string, string] | null; /** VS reference arrow: 1 up, -1 down. */
+    vertDir?: number;
     vertArm: string;
     posInk?: string;
     /** Colors of the autopilot fields when not the usual (a disconnect's yellow or red AP, an amber mode). */
@@ -82,13 +82,16 @@ export interface StatusDraw {
 }
 /** Class for markup that flashes once a second; the display keeps every flash in step with the clock. */
 export declare const FLASH = "nxi-flash";
-/** The style every NXi screen carries: text white unless filled, digits semibold, the flash. */
-export declare const SCREEN_STYLE = "<style>.nxi-screen text:not([fill]){fill:#ffffff}.nxi-screen text.dg{font-weight:600}.nxi-screen .nxi-flash{animation:nxi-flash 1s steps(1) infinite}@keyframes nxi-flash{50%{visibility:hidden}}</style>";
-/** Restart every flash on the document clock, so a redraw does not reset its phase. */
+export declare const SCREEN_STYLE: string;
+/** Restart every flash and marker blink on the document clock, so a redraw does not reset its phase. */
 export declare function syncFlash(root: Element): void;
-/** PFD center status bar. Top row: the leg's DTK, DIS, BRG, then TRK and GS. Bottom row: lateral armed and active, AP, vertical active with its reference, vertical armed (PDF 393). */
-export declare const statusBar: ({ dtk, dis, brg, trk, gs, lat, latArm, ap, vert, vertRef, vertArm, posInk, inks, flash }: StatusDraw) => string;
-/** HDG/CRS style data field: 85 x 25 box, black at 50%, label 14 white, value 18 right aligned. */
+/**
+ * PFD center status bar (Pilot's Guide p.139). Top row: the active leg (from, the leg symbol, to) centered on the left
+ * part, DIS and BRG to the active waypoint on the right. Bottom row: lateral armed and active, AP, vertical active with
+ * its reference, vertical armed (a second armed mode, GS or GP, at the far right).
+ */
+export declare const statusBar: ({ from, to, dis, brg, lat, latArm, ap, vert, vertRef, vertDir, vertArm, posInk, inks, flash }: StatusDraw) => string;
+/** HDG/CRS style data field: 84 x 26 box, black at 50%; label 14 white, a space, value 20, centered together as one run. */
 export declare const dataBox: (x: number, y: number, label: string, value: string, fill?: string) => string;
 /** Bottom strip background: y 680 to 735, notched about (461, 573) around the compass rose. */
 export declare const strip: () => string;

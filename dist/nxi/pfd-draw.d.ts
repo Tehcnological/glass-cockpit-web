@@ -66,10 +66,8 @@ export interface PfdDraw {
     brg1: BearingDraw | null;
     brg2: BearingDraw | null;
     nav: NavBarDraw;
-    com: ComBarDraw; /** `trk` replaces the track readout (dashes with no track). */
-    status: Omit<StatusDraw, "trk"> & {
-        trk?: string;
-    };
+    com: ComBarDraw;
+    status: StatusDraw;
     oat: number;
     oatX?: number;
     xpdr: {
@@ -129,6 +127,8 @@ export interface PfdDraw {
     /** Markup over the top bars (failure flags, flashing mode boxes). */ top?: string;
 }
 type N = number | string;
+/** An altitude as hundreds (with its sign) and the last two digits, padded when hundreds lead: 4037 "40" "37", -50 "-" "50". */
+export declare const selAltRuns: <T>(ft: number, f: (big: string, small: string) => T) => T;
 /** The PFD's screen markup (the caller supplies the <svg> and DEFS). */
 export declare function drawPfd(s: PfdDraw): string;
 export {};

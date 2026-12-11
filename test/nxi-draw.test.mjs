@@ -88,7 +88,7 @@ test("review fixes: AFCS colors, HSI map heading failure, wind options, meters",
   assert.ok(Math.abs(w.cross - 10) < 1e-9 && Math.abs(w.head) < 1e-9);
   for (const opt of [1, 2, 3]) assert.ok(balanced(drawPfd({ ...PFD, wind: windDraw(opt, { direction: 330, speed: 12 }, 0) })));
   const m = drawPfd({ ...PFD, meters: { alt: 1067, sel: 1128 } });
-  assert.match(m, />1128<\/tspan><tspan font-size="13">M</);
+  assert.match(m, />1128<\/tspan><tspan font-size="14">M</);
 });
 
 test("review round 2: bearings, trend, unusual attitude, AFCS reference, radio failures, CDI flag, plan labels", async () => {
@@ -133,9 +133,9 @@ test("AFCS flashes: a flashing mode and MAXSPD carry the flash class; the meters
   const m = drawPfd({ ...PFD, maxspd: true, status: { ...PFD.status, ap: "AP", flash: { ap: true } } });
   assert.match(m, /class="nxi-flash">AP</);
   assert.match(m, /class="nxi-flash">MAXSPD</);
-  // 3400 sits 56 below the 3500 readout, under the meters box: left off with meters on.
-  assert.match(drawPfd(PFD), /<tspan font-size="25">34<\/tspan>/);
-  assert.doesNotMatch(drawPfd({ ...PFD, meters: { alt: 1067, sel: 1128 } }), /<tspan font-size="25">34<\/tspan>/);
+  // 3600 sits 56 above the 3500 readout, under the metric altitude box: left off with meters on.
+  assert.match(drawPfd(PFD), /font-size="24\.5"[^>]*>36</);
+  assert.doesNotMatch(drawPfd({ ...PFD, meters: { alt: 1067, sel: 1128 } }), /font-size="24\.5"[^>]*>36</);
 });
 
 test("the MFD crosses out failed radios; the MFD state carries them", async () => {
@@ -154,4 +154,51 @@ test("the MFD crosses out failed radios; the MFD state carries them", async () =
   assert.deepEqual(c.state.failed, {});
   c.set({ failed: { nav2: true } });
   assert.equal(c.state.failed.nav2, true);
+});
+
+test("PFD visual pass: leg in the status bar, reference box only with a reference, short HSI map needle, hollow NAV2", async () => {
+  const { statusBar } = await import("../dist/nxi/kit.js");
+  const st = { from: "PXR", to: "TFD", dis: "32.1", brg: "168°", lat: "", latArm: "", ap: "", vert: "", vertArm: "" };
+  const bar = statusBar(st);
+  assert.match(bar, />PXR</);
+  assert.match(bar, />TFD</);
+  assert.doesNotMatch(bar, />DTK</);
+  assert.match(statusBar({ ...st, from: null }), />D</); // a direct-to's D over the arrow
+  // No reference speed: no reference box; with one (or MAXSPD) it is there.
+  assert.doesNotMatch(drawPfd({ ...PFD, refIas: null }), /data-nxi="ref-speed"/);
+  assert.match(drawPfd({ ...PFD, refIas: 90 }), /data-nxi="ref-speed"/);
+  // The HSI map's needle: a head near the rim and a tail, nothing through the middle.
+  const hsi = drawPfd({ ...PFD, hsiMap: { body: "" } });
+  assert.ok(balanced(hsi));
+  const needle = hsi.match(/data-nxi="course-needle">(.*?)<\/g><\/g>/)[1];
+  assert.doesNotMatch(needle, /V\d+(\.\d+)?H\S+V\S+H\S+V634/); // no stroke reaching the center (y 633)
+  assert.match(needle, /V506/); // head from 159 to 127 above center (633 - 127)
+  // NAV2's needle is outlines only.
+  const nav2 = drawPfd({ ...PFD, cdi: { ...PFD.cdi, src: "VOR2" } });
+  assert.match(nav2.match(/data-nxi="course-pointer">(.*?)<\/g><\/g>/)[1], /fill="none" stroke="#00ff00"/);
+  // No glidepath: NO and GP in gray, no dots.
+  const nogp = drawPfd({ ...PFD, vdev: { letter: "G", mark: "nogp" } });
+  assert.match(nogp, />NO</);
+  assert.match(nogp, />GP</);
+});
+
+test("review: armed modes all shown, odd selected altitudes kept, wide softkey values stacked", async () => {
+  const { statusBar, softkeyBar, keyRow } = await import("../dist/nxi/kit.js");
+  const bar = statusBar({ from: null, to: null, dis: "", brg: "", lat: "", latArm: "", ap: "", vert: "VS", vertArm: "ALTV /V GP" });
+  assert.match(bar, />ALTV \/V</);
+  assert.match(bar, />GP</);
+  assert.match(drawPfd({ ...PFD, selAlt: 4037 }), />40<\/tspan><tspan font-size="20">37</);
+  const keys = softkeyBar(keyRow({ label: "Bearing 2", value: "NAV2" }));
+  assert.match(keys, /text-anchor="middle"[^>]*>Bearing 2</); // stacked: label centered over the value
+});
+
+test("selected altitude runs keep the sign and padding", async () => {
+  const { selAltRuns } = await import("../dist/nxi/pfd-draw.js");
+  const r = (ft) => selAltRuns(ft, (a, b) => a + "|" + b);
+  assert.equal(r(4037), "40|37");
+  assert.equal(r(5500), "55|00");
+  assert.equal(r(50), "|50");
+  assert.equal(r(-50), "-|50");
+  assert.equal(r(-100), "-1|00");
+  assert.equal(r(-1205), "-12|05");
 });
