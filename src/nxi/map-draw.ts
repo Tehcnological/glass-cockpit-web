@@ -3,7 +3,7 @@
 // them (190-03296-00, section 5). This package's own art. Returns markup in screen coordinates; DOM-free.
 import { mapUp, symbolPoints, trackVectorEnd, type LatLon, type MapData, type MapGeometry, type MapPoint } from "../map.js";
 import { holdTrack } from "../nav.js";
-import { CYAN, MAG, pol, ray, mapAircraft, mapBox, northArrow, fplLabel, textW } from "./kit.js";
+import { CYAN, MAG, pol, ray, mapAircraft, mapBox, northArrow, fplLabel, fontW } from "./kit.js";
 import type { Airport } from "../nav.js";
 
 const NM_PER_DEG = 60;
@@ -24,9 +24,10 @@ const haloText = (x: number, y: number, s: string, size: number, bold = false, a
 /**
  * Heading or track up (Pilot's Guide p.157): a compass arc 120 degrees wide over the aircraft at the range, ticks inward
  * every 10 degrees (longer every 30), the end ticks outward, three-digit bearings every 30 inside the arc, a lubber at
- * the top and the selected heading's bug. `up` is the magnetic bearing straight up; `bug` the selected heading.
+ * the top and the selected heading's bug. `up` is the magnetic bearing straight up; `bug` the selected heading. A bearing
+ * label that would run into `avoid` (the range box, [left, top, right, bottom]) is left off.
  */
-export function compassArc(m: MapGeometry, up: number, bug?: number): string {
+export function compassArc(m: MapGeometry, up: number, bug?: number, avoid?: number[]): string {
   const R = m.px, at = (r: number, a: number) => pol(m.cx, m.cy, r, a);
   let d = `M${at(R, -60)}A${R} ${R} 0 0 1 ${at(R, 60)}`, labels = "";
   for (let b = Math.ceil((up - 60) / 10) * 10; b <= up + 60; b += 10) {
@@ -34,8 +35,8 @@ export function compassArc(m: MapGeometry, up: number, bug?: number): string {
     d += ray(m.cx, m.cy, R - (major ? 10 : 5), R, a);
     if (major) {
       // The label's center sits its half diagonal plus 10 inside the arc.
-      const s = String(n || 360).padStart(3, "0"), half = Math.hypot(textW(s, 20), 15) / 2, [x, y] = at(R - half - 10, a).split(" ").map(Number);
-      labels += haloText(x, +(y + 7).toFixed(1), s, 20, true);
+      const s = String(n || 360).padStart(3, "0"), w = fontW(s, 20), half = Math.hypot(w, 15) / 2, [x, y] = at(R - half - 10, a).split(" ").map(Number);
+      if (!avoid || x + w / 2 + 3 < avoid[0] || x - w / 2 - 3 > avoid[2] || y + 10 < avoid[1] || y - 10 > avoid[3]) labels += haloText(x, +(y + 7).toFixed(1), s, 20, true);
     }
   }
   const rel = bug === undefined ? NaN : ((bug - up + 540) % 360) - 180;
@@ -124,24 +125,33 @@ export function drawNxiMap(s: MapData, m: MapGeometry, declutter = 0): string {
     out += `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="#000000" stroke-width="4"/><path d="M${x1} ${y1}L${x2} ${y2}" stroke="#ffffff" stroke-width="2" stroke-dasharray="6 3 1.5 3"/>`; }
 
   // Symbols, then labels: flight plan points boxed (the active one magenta), the rest haloed above; a halo label that
-  // would cover a symbol or another label moves left, then right, else is left off.
+  // would cover a symbol or come within 4 of another label (its halo is 3) moves left, then right, else is left off.
   const shown = symbolPoints(s, declutter).map((p) => ({ p, at: xy(p) }))
     .filter(({ at: [x, y] }) => x > m.x - 30 && x < m.x + m.w + 30 && y > m.y - 30 && y < m.y + m.h + 30);
   const inPlan = new Set([...route, ...preview].map((p) => p.id));
   const placed: number[][] = [];
-  for (const { p, at: [x, y] } of shown) if (inPlan.has(p.id)) placed.push([x, y - BOX_UP[p.type] - 20, x + 4 + textW(p.id, 16), y - BOX_UP[p.type]]);
+  // A label stays inside the map: a point off it gets none; a plan box that would run off the right side hangs left of its point.
+  const inside = (b: number[]) => b[0] >= m.x + 2 && b[2] <= m.x + m.w - 2 && b[1] >= m.y + 2 && b[3] <= m.y + m.h - 2;
+  const onMap = (x: number, y: number) => x >= m.x && x <= m.x + m.w && y >= m.y && y <= m.y + m.h;
+  const boxes = new Map<MapPoint, number[]>();
+  for (const { p, at: [x, y] } of shown) if (inPlan.has(p.id) && onMap(x, y)) {
+    const w = fontW(p.id, 16) + 4, by = y - BOX_UP[p.type], b = [x, by - 20, x + w, by];
+    if (!inside(b)) (b[0] = x - w), (b[2] = x);
+    if (inside(b)) placed.push(b), boxes.set(p, b);
+  }
   const hit = (b: number[], me: MapPoint) => shown.some(({ p, at: [x, y] }) => p !== me && x > b[0] - 9 && x < b[2] + 9 && y > b[1] - 9 && y < b[3] + 9) ||
-    placed.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+    placed.some((q) => b[0] < q[2] + 4 && b[2] > q[0] - 4 && b[1] < q[3] + 4 && b[3] > q[1] - 4);
   const airports = (s as MapData & { airports?: Airport[] }).airports ?? [], declination = s.magVar ?? 0;
   let labels = "";
   for (const { p, at: [x, y] } of shown) {
     const rwy = p.type === "APT" ? runwayHeading(airports.find((a) => a.id === p.id)) : undefined;
     out += symbol(p, x, y, rwy === undefined ? undefined : rwy + declination - up);
-    if (inPlan.has(p.id)) { labels += fplLabel(x, y - BOX_UP[p.type], p.id, route[s.activeLeg]?.id === p.id); continue; }
-    const size = 16, w = textW(p.id, size), by = y - LABEL_UP[p.type];
+    if (inPlan.has(p.id)) { const b = boxes.get(p); if (b) labels += fplLabel(b[0], b[3], p.id, route[s.activeLeg]?.id === p.id); continue; }
+    if (!onMap(x, y)) continue;
+    const size = 16, w = fontW(p.id, size), by = y - LABEL_UP[p.type];
     for (const [lx, anchor] of [[x, "middle"], [x + 6, "end"], [x - 6, "start"]] as [number, string][]) {
       const x0 = anchor === "middle" ? lx - w / 2 : anchor === "end" ? lx - w : lx, b = [x0, by - size * 0.75, x0 + w, by];
-      if (!hit(b, p)) { placed.push(b); labels += haloText(lx, by, esc(p.id), size, false, anchor); break; }
+      if (inside(b) && !hit(b, p)) { placed.push(b); labels += haloText(lx, by, esc(p.id), size, false, anchor); break; }
     }
   }
   out += labels;
@@ -162,8 +172,9 @@ export function drawNxiMap(s: MapData, m: MapGeometry, declutter = 0): string {
  */
 export function mapIndicators(s: MapData & { headingBug?: number }, m: MapGeometry, label: [string, string], ring = true): string {
   const up = mapUp(s), [rx, ry] = pol(m.cx, m.cy, m.px, -45).split(" ").map(Number), big = m.w >= 400, mv = s.magVar ?? 0;
-  return (ring ? (s.orientation === "NORTH UP" || !s.orientation ? `<circle cx="${m.cx}" cy="${m.cy}" r="${m.px}" fill="none" stroke="#ffffff" stroke-width="2"/>` : compassArc(m, up - mv, s.headingBug)) : "") +
-    mapBox(+(rx - (textW(label[0], 16) + textW(label[1], 11.2) + 6) / 2).toFixed(1), ry - 10, label[0], label[1]) +
+  const bw = fontW(label[0], 16) + fontW(label[1], 11.2) + 7, bx = +(rx - bw / 2).toFixed(1);
+  return (ring ? (s.orientation === "NORTH UP" || !s.orientation ? `<circle cx="${m.cx}" cy="${m.cy}" r="${m.px}" fill="none" stroke="#ffffff" stroke-width="2"/>` : compassArc(m, up - mv, s.headingBug, [bx, ry - 10, bx + bw, ry + 11])) : "") +
+    mapBox(bx, ry - 10, label[0], label[1]) +
     (big ? mapBox(m.x - 1, m.y + 1, s.orientation) + northArrow(m.x + 36, m.y + 57, 64, -up) : mapBox(m.x + 1, m.y + 1, s.orientation, "", 14) + northArrow(m.x + 18, m.y + 44, 32, -up));
 }
 

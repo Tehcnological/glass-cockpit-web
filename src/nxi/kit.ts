@@ -75,6 +75,14 @@ export const valUnit = (x: N, y: N, v: N, vs: N, u: N, us: N, fill = "#ffffff", 
 export const deg3 = (a: number) => `${String((Math.round(a) % 360 + 360) % 360 || 360).padStart(3, "0")}°`;
 /** Rough text width for Saira Semi Condensed. shortcut: no font metrics; widen boxes by hand where a label clips. */
 export const textW = (s: N, size: number) => [...String(s).replace(/<[^>]*>/g, "")].reduce((w, c) => w + (/[A-Z0-9]/.test(c) ? 0.56 : c === " " ? 0.25 : 0.47), 0) * size;
+// Saira Semi Condensed Medium's advances in thousandths of an em, measured in the browser: ASCII 32 to 126, then a few others.
+const ADV = [218, 251, 356, 652, 479, 752, 638, 206, 291, 291, 426, 512, 229, 338, 229, 340, 578, 334, 528, 518, 560, 534, 573, 489, 590, 573, 229, 229, 513, 512, 513, 439,
+  814, 593, 588, 489, 595, 522, 490, 581, 630, 263, 319, 582, 462, 789, 630, 617, 562, 617, 589, 537, 500, 611, 567, 849, 584, 530, 522, 308, 340, 308, 428, 348,
+  203, 498, 520, 407, 520, 495, 340, 519, 526, 235, 235, 482, 235, 783, 526, 509, 520, 520, 338, 440, 330, 526, 474, 725, 485, 526, 449, 306, 257, 306, 470];
+const ADV_MORE: Record<string, number> = { "°": 355, "\u00a0": 218, "Δ": 593, "–": 453, "→": 883, "\u2002": 300, "−": 512 };
+/** Measured text width in Saira Semi Condensed (tags and entities stripped), for boxes that fit their text closely. */
+export const fontW = (s: N, size: number) => [...String(s).replace(/<[^>]*>/g, "").replace(/&#?\w+;/g, "x")]
+  .reduce((w, c) => w + (ADV[c.charCodeAt(0) - 32] ?? ADV_MORE[c] ?? 500), 0) * size / 1000;
 
 /** One softkey as drawn: a label, an optional cyan value at its right, a state and an optional pill. */
 export interface SoftkeyDraw {
@@ -305,7 +313,7 @@ export const mapLabel = (x: number, y: number, s: string, size = 16, up = 12) =>
   `<text x="${x}" y="${y - up}" font-size="${size}" text-anchor="middle" style="fill:#ffffff;stroke:#000000;stroke-width:6;paint-order:stroke">${s}</text>`;
 /** Flight plan waypoint label, box bottom left at (x, y), padding 1: black on white, or magenta on black for the active waypoint. */
 export const fplLabel = (x: number, y: number, s: string, active = false, size = 16) => {
-  const w = textW(s, size) + 4, h = Math.round(size * 1.25);
+  const w = fontW(s, size) + 4, h = Math.round(size * 1.25);
   return `<rect x="${x}" y="${y - h}" width="${+w.toFixed(1)}" height="${h}" fill="${active ? "#000000" : "#ffffff"}" stroke="${active ? MAG : "#000000"}"/>` +
     t(x + 2, y - Math.round(size * 0.27), s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), size, active ? MAG : "#000000");
 };
@@ -319,7 +327,8 @@ export const mapAircraft = (x: number, y: number, rot = 0, nose = false) =>
   `<path d="M-1.2 2Q0 -.6 1.2 2Z" fill="#000000"/></g>`;
 /** Map indicator box (orientation, range), top left at (x, y): black, 1-unit near-white border, corners 5, cyan bold text, unit smaller. */
 export const mapBox = (x: number, y: number, s: N, unit = "", size = 16) => {
-  const w = textW(s, size) + (unit ? textW(unit, size * 0.7) : 0) + 6, h = Math.round(size * 1.3);
+  // The text's width, a pixel for the bold, 2 of padding and the border each side.
+  const w = fontW(s, size) + (unit ? fontW(unit, size * 0.7) : 0) + 7, h = Math.round(size * 1.3);
   return `<rect x="${x}" y="${y}" width="${+w.toFixed(1)}" height="${h}" rx="5" fill="#000000" stroke="${VAL_WHITE}"/>` +
     `<text x="${x + 3}" y="${y + h - Math.round(size * 0.3)}" font-weight="bold" style="fill:${CYAN}"><tspan font-size="${size}">${s}</tspan>${unit ? `<tspan font-size="${+(size * 0.7).toFixed(1)}">${unit}</tspan>` : ""}</text>`;
 };

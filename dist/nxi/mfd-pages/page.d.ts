@@ -10,11 +10,17 @@ export declare const AREA: {
     readonly w: 874;
     readonly h: 678;
 };
+/** Text under the cursor (hiText) with its box fitted to the measured text. */
+export declare const hi: (x: number, y: number, s: string, size: number, anchor?: string, w?: number) => string;
 export declare const esc: (s: string) => string;
+/** No-data underscores with an en space between each, so they read as dashes, not one underline ("__._" to "_ _._"). */
+export declare const gaps: (s: string) => string;
+/** The right-hand panel's gray, from x to the screen's edge. */
+export declare const panel: (x: number) => string;
 /** The data panel right of the page's map: group boxes at x 732, 288 wide; R is the right edge for values. */
 export declare const PX = 732, PW = 288, R: number;
 export declare const pbox: (y: number, h: number, title: string, body?: string) => string;
-/** Escaped data text, under the cursor (cyan box, black text) when `on`; the box a little wider, as textW runs short on W and M. */
+/** Escaped data text (no-data underscores spaced), under the cursor (cyan box, black text) when `on`. */
 export declare const curText: (x: number, y: number, s: string, size: number, on: boolean, ink?: string, anchor?: string) => string;
 /** Text cut to about w units. */
 export declare const fit: (s: string, size: number, w: number) => string;

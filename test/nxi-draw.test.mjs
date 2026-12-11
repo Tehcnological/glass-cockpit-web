@@ -126,8 +126,11 @@ test("the map's range ring: a circle north up, a compass arc heading up", () => 
   const arc = mapIndicators({ ...s, orientation: "HDG UP" }, geo, ["10", "NM"]);
   assert.ok(balanced(arc));
   assert.doesNotMatch(arc, /<circle/);
-  // Three-digit bearings every 30 degrees across the 120-degree arc, east straight up.
-  for (const b of ["030", "060", "090", "120", "150"]) assert.match(arc, new RegExp(`>${b}</text>`));
+  // Three-digit bearings every 30 degrees across the 120-degree arc, east straight up; 060 would run into the range box
+  // (on the arc 45 degrees left), so it is left off.
+  for (const b of ["030", "090", "120", "150"]) assert.match(arc, new RegExp(`>${b}</text>`));
+  assert.doesNotMatch(arc, />060</);
+  assert.match(mapIndicators({ ...s, orientation: "HDG UP" }, { ...geo, px: 180 }, ["10", "NM"]), />060</);
   assert.doesNotMatch(arc, />E<|>180</);
   // North reads 360; the selected heading's bug shows only within the arc.
   assert.match(mapIndicators({ ...s, heading: 10, orientation: "HDG UP" }, geo, ["10", "NM"]), />360</);
@@ -225,4 +228,32 @@ test("selected altitude runs keep the sign and padding", async () => {
   assert.equal(r(-50), "-|50");
   assert.equal(r(-100), "-1|00");
   assert.equal(r(-1205), "-12|05");
+});
+
+test("MFD positions: labels stay on the map, placeholders read as dashes, the dial title over its needle, tabs fit", async () => {
+  const { gaps } = await import("../dist/nxi/mfd-pages/page.js");
+  const { fontW } = await import("../dist/nxi/kit.js");
+  const { dial, pageGroupWindow, GAUGES_172S } = await import("../dist/nxi/mfd-draw.js");
+  // No-data underscores take an en space between them, so they do not run together into one line.
+  assert.equal(gaps("__._"), "_\u2002_._");
+  assert.equal(gaps("_ _ _ _ _FT"), "_\u2002_\u2002_\u2002_\u2002_FT");
+  assert.equal(gaps("KDVT"), "KDVT");
+  // Measured widths: M is wider than I, a string is the sum of its letters.
+  assert.ok(fontW("M", 20) > 2 * fontW("I", 20));
+  assert.equal(+fontW("NORTH UP", 16).toFixed(1), 69.7);
+  // A point off the map gets no label; a plan box at the right edge hangs left of its point.
+  const geo = { x: 0, y: 0, w: 600, h: 400, cx: 300, cy: 200, px: 100 };
+  const s = { heading: 0, lat: 33.4, lon: -112, range: 10, orientation: "NORTH UP", airspaces: [], route: ["EDGE"], activeLeg: 0,
+    points: [{ id: "OFF", type: "NDB", lat: 33.4, lon: -111.36 }, { id: "EDGE", type: "FIX", lat: 33.4, lon: -111.42 }] };
+  const m = drawNxiMap(s, geo), edge = m.match(/<rect x="([\d.]+)"[^>]*\/><text[^>]*>EDGE</);
+  assert.doesNotMatch(m, />OFF</);
+  assert.ok(edge && +edge[1] + fontW("EDGE", 16) + 4 <= 598, `EDGE box at ${edge?.[1]}`);
+  // The dial's title is drawn after the needle, on a black halo.
+  const d = dial(0, 0, GAUGES_172S.egt, 1400);
+  assert.ok(d.indexOf(">EGT<") > d.indexOf("rotate("));
+  assert.match(d, /stroke:#000000[^>]*>EGT</);
+  // Every page group tab inside the 262-wide window.
+  const pg = pageGroupWindow(["Map", "WPT", "Aux", "FPL", "NRST", "CHKLST"], "Map", [{ name: "Navigation Map" }], 0);
+  const last = pg.match(/<text x="([\d.]+)"[^>]*>CHKLST</);
+  assert.ok(+last[1] + fontW("CHKLST", 16) / 2 <= 1022, `CHKLST ends at ${+last[1] + fontW("CHKLST", 16) / 2}`);
 });

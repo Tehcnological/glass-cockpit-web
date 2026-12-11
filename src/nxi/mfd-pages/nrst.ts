@@ -8,7 +8,7 @@ import { firstRow } from "../../ui-model.js";
 import { CYAN, NEAR_WHITE, LINE_GRAY, t, scrollBar, deg3, valUnit } from "../kit.js";
 import { symbol } from "../map-draw.js";
 import { MAP_PARTIAL, pageMap } from "./map.js";
-import { PX, PW, R, pbox, curText, fit, nm, freqPill, aptPoint, runwaysBox, freqsBox, esc, type PageDraw } from "./page.js";
+import { PX, PW, R, pbox, curText, fit, nm, freqPill, aptPoint, runwaysBox, freqsBox, esc, panel, type PageDraw } from "./page.js";
 
 const L = PX + 7;
 const latLonRows = (y: number, p: { lat: number; lon: number } | undefined) => p ? t(L, y, latLon(p.lat, "N", "S"), 20, "#ffffff") + t(L, y + 28, latLon(p.lon, "E", "W"), 20, "#ffffff") : "";
@@ -40,7 +40,7 @@ const magVarText = (mv: number) => (mv < 0 ? `${Math.round(-mv)}°W` : `${Math.r
 const nearestNav: PageDraw = (c, page) => {
   const v = (page as NearestNavPage).view(), p = v.point;
   const title = { VOR: "Nearest VOR", NDB: "Nearest NDB", FIX: "Nearest INT" }[v.type];
-  let out = pageMap(c, page, MAP_PARTIAL) + nearestList(68, 12, title, v.items, v.sel, v.crsr && v.grp === "LIST");
+  let out = pageMap(c, page, MAP_PARTIAL) + panel(PX - 7) + nearestList(68, 12, title, v.items, v.sel, v.crsr && v.grp === "LIST");
   if (v.type === "FIX") {
     const r = v.radial;
     return out + pbox(444, 76, "Information", latLonRows(475, p)) +
@@ -62,7 +62,7 @@ export const NRST_PAGES: Record<string, PageDraw> = {
     const v = (page as NearestAirportsPage).view(), a = v.apt, on = (g: string) => v.crsr && v.grp === g;
     const list = v.list.map((n) => ({ ...n, item: aptPoint(n.item) }));
     // Panel boxes as the NXi stacks them: the list 68 to 228, Information, Runways, Frequencies, Approaches to the softkeys.
-    let out = pageMap(c, page, MAP_PARTIAL) + nearestList(68, 5, "Nearest Airports", list, v.sel, on("APT"));
+    let out = pageMap(c, page, MAP_PARTIAL) + panel(PX - 7) + nearestList(68, 5, "Nearest Airports", list, v.sel, on("APT"));
     out += pbox(248, 96, "Information", a ? t(L, 279, esc(fit(a.name.toUpperCase(), 20, PW - 16)), 20, NEAR_WHITE) +
       t(L, 307, esc(fit((a.city ?? "").toUpperCase(), 20, PW - 100)), 20, NEAR_WHITE) + valUnit(R, 307, Math.round(a.elev), 20, "FT", 14, NEAR_WHITE) : "");
     out += runwaysBox(364, a, v.rwy, on("RNWY")) + freqsBox(480, 104, 3, v.freqs, v.freqSel, on("FREQ"));
@@ -77,7 +77,7 @@ export const NRST_PAGES: Record<string, PageDraw> = {
   // Nearest User WPTS: twelve rows, then the selected one's comment and position.
   NearestUserWaypoints(c, page) {
     const v = (page as NearestUserPage).view(), p = v.items[v.sel]?.item;
-    return pageMap(c, page, MAP_PARTIAL) + nearestList(68, 12, "Nearest User", v.items, v.sel, v.crsr) +
+    return pageMap(c, page, MAP_PARTIAL) + panel(PX - 7) + nearestList(68, 12, "Nearest User", v.items, v.sel, v.crsr) +
       pbox(444, 104, "Information", t(L, 475, esc(fit((p?.name ?? "").toUpperCase(), 20, PW - 16)), 20, CYAN) + latLonRows(503, p));
   },
   // Nearest Frequencies: the nearest ARTCC and FSS (name, bearing and distance, up to three frequencies) and the
@@ -97,6 +97,6 @@ export const NRST_PAGES: Record<string, PageDraw> = {
         freqPill(R, by, w.item.freq, on("WX") && top + i === v.wxSel);
     }).join("");
     if (v.wx.length > n) wx += scrollBar(PX + PW - 5, 346, 721, top / v.wx.length, (top + n) / v.wx.length);
-    return pageMap(c, page, MAP_PARTIAL) + fac(68, "ARTCC") + fac(203, "FSS") + pbox(338, 389, "Nearest WX", wx);
+    return pageMap(c, page, MAP_PARTIAL) + panel(PX - 7) + fac(68, "ARTCC") + fac(203, "FSS") + pbox(338, 389, "Nearest WX", wx);
   },
 };
