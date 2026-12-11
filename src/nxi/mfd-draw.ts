@@ -3,9 +3,10 @@
 // draw into the area right of the engine strip (x 150 to 1024, y 55 to 733). DOM-free.
 import {
   W, CYAN, MAG, GREEN, TITLE_GRAY, OFF_GRAY, VAL_WHITE, WIN_GRAY, YELLOW, RED, LGRAY, NEAR_WHITE, FRAME_GRAY, LINE_GRAY, PANEL_GRAY, DIS_GRAY, t, g, pol, ray, sector,
-  groupBox, mfdWindow, textW, softkeyBar, navBar, comBar, type SoftkeyDraw, type NavBarDraw, type ComBarDraw,
+  groupBox, mfdWindow, textW, softkeyBar, navBar, comBar, scrollBar, type SoftkeyDraw, type NavBarDraw, type ComBarDraw,
 } from "./kit.js";
 import type { Engine } from "../mfd-controller.js";
+import { firstRow } from "../ui-model.js";
 import type { FuelCalc, LeanAssist } from "../lean.js";
 
 /** The metal shades of cylinder bars (white across the middle) and the two fuel pointers (white at 30% and at 70%). */
@@ -190,9 +191,11 @@ export const cursorText = (x: number, y: number, s: string | number, size = 18, 
 };
 /** The PAGE MENU window (MENU key), 382 wide from y 56, fitted to its options: an Options box, unusable options subdued, the return prompt under it. */
 export const pageMenu = (items: { text: string; dim?: boolean }[], cursor: number, title = "Page Menu", w = 382) => {
-  const x = W - w, bx = x + 9, bw = w - 18, by = 111, rows = Math.min(items.length, 17), bh = 16 + rows * 28, h = by - 56 + bh + 24 + 44 + 24 + 6;
+  const x = W - w, bx = x + 9, bw = w - 18, by = 111, rows = Math.min(items.length, 17), bh = 16 + rows * 28, h = by - 56 + bh + 24 + 44 + 24 + 6, top = firstRow(Math.max(0, cursor), items.length, rows);
   const body = groupBox({ x: bx, y: by, w: bw, h: bh, title: "Options",
-    body: items.slice(0, rows).map((it, i) => i === cursor ? cursorText(bx + 8, by + 30 + i * 28, it.text, 20) : t(bx + 8, by + 30 + i * 28, it.text, 20, it.dim ? OFF_GRAY : "#ffffff")).join("") }) +
+    // More than 17 options scroll with the cursor.
+    body: items.slice(top, top + rows).map((it, i) => top + i === cursor ? cursorText(bx + 8, by + 30 + i * 28, it.text, 20) : t(bx + 8, by + 30 + i * 28, it.text, 20, it.dim ? OFF_GRAY : "#ffffff")).join("") +
+      (items.length > rows ? scrollBar(bx + bw - 8, by + 8, by + bh - 8, top / items.length, (top + rows) / items.length) : "") }) +
     t(x + w / 2, by + bh + 24 + 17, "Press the FMS CRSR knob to return", 18, VAL_WHITE, "middle") + t(x + w / 2, by + bh + 24 + 39, "to base page", 18, VAL_WHITE, "middle");
   return mfdWindow({ title, w, h, x, y: 56, body });
 };

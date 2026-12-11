@@ -59,3 +59,11 @@ test("the traffic map: mode and altitude band boxes, STANDBY across the middle o
   assert.doesNotMatch(op, /font-size="28"/);
   assert.match(op, /stroke-dasharray="4 4"/);
 });
+
+test("the page menu scrolls past 17 options to keep the cursor's option shown", async () => {
+  const { pageMenu } = await import("../dist/nxi/mfd-draw.js");
+  const items = Array.from({ length: 19 }, (_, i) => ({ text: `Option ${i + 1}` }));
+  const m = pageMenu(items, 18);
+  assert.match(m, />Option 19</);
+  assert.doesNotMatch(m, />Option 1</);
+});
