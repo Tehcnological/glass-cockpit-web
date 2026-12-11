@@ -49,18 +49,20 @@ export interface NavBarDraw {
     ident?: string[];
     cdi?: number;
     tune?: number;
-    w?: number;
+    w?: number; /** Radios crossed out. */
+    failed?: boolean[];
 }
 /** NAV bar, top left. cdi: the radio (1, 2) driving the CDI shows green; tune: the radio with the tuning box. w: 249 on the PFD, 255 on the MFD. */
-export declare const navBar: ({ stby, act, ident, cdi, tune, w }: NavBarDraw) => string;
+export declare const navBar: ({ stby, act, ident, cdi, tune, w, failed }: NavBarDraw) => string;
 export interface ComBarDraw {
     act: string[];
     stby: string[];
     tune?: number;
-    w?: number;
+    w?: number; /** Radios crossed out. */
+    failed?: boolean[];
 }
 /** COM bar, top right, mirrored: active toward the center, standby toward the edge. */
-export declare const comBar: ({ act, stby, tune, w }: ComBarDraw) => string;
+export declare const comBar: ({ act, stby, tune, w, failed }: ComBarDraw) => string;
 export interface StatusDraw {
     dtk: string;
     dis: string;

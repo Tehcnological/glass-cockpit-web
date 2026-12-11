@@ -1,8 +1,9 @@
 import { type SoftkeyDraw, type NavBarDraw, type ComBarDraw, type StatusDraw, type PopupDraw } from "./kit.js";
+/** A bearing pointer; `brg` null when the selected source has nothing to point at (dashes, no needle). */
 export interface BearingDraw {
     src: string;
     ident: string;
-    brg: number;
+    brg: number | null;
     dis?: string;
 }
 export interface VdevDraw {
@@ -32,6 +33,8 @@ export interface PfdDraw {
     selAlt: number | null;
     baro: string | null;
     baroUnit: string;
+    /** Predicted altitude change over 6 seconds, feet; absent: worked out from `vs`. */ altTrend?: number;
+    /** Unusual attitude: the selected altitude, HDG and CRS boxes, OAT, transponder and clock are left off. */ ua?: boolean;
     mins: {
         src: string;
         alt: number;
@@ -63,7 +66,7 @@ export interface PfdDraw {
     brg2: BearingDraw | null;
     nav: NavBarDraw;
     com: ComBarDraw; /** `trk` replaces the track readout (dashes with no track). */
-    status: Omit<StatusDraw, "trk" | "vertRef"> & {
+    status: Omit<StatusDraw, "trk"> & {
         trk?: string;
     };
     oat: number;

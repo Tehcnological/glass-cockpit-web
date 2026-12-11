@@ -68,7 +68,7 @@ export const vline = (x: number, y1: number, y2: number, w = 1) => `<path d="M${
 export const valUnit = (x: N, y: N, v: N, vs: N, u: N, us: N, fill = "#ffffff", anchor = "end", cls = "") =>
   `<text x="${x}" y="${y}" text-anchor="${anchor}"${cls ? ` class="${cls}"` : ""}${fill === "#ffffff" ? "" : ` style="fill:${fill}"`}><tspan font-size="${vs}">${v}</tspan><tspan font-size="${us}">${u}</tspan></text>`;
 /** Zero-padded three-digit heading or course with a degree sign (360 for north). */
-export const deg3 = (a: number) => `${String(Math.round(a) % 360 || 360).padStart(3, "0")}°`;
+export const deg3 = (a: number) => `${String((Math.round(a) % 360 + 360) % 360 || 360).padStart(3, "0")}°`;
 /** Rough text width for Saira Semi Condensed. shortcut: no font metrics; widen boxes by hand where a label clips. */
 export const textW = (s: N, size: number) => [...String(s).replace(/<[^>]*>/g, "")].reduce((w, c) => w + (/[A-Z0-9]/.test(c) ? 0.56 : c === " " ? 0.25 : 0.47), 0) * size;
 
@@ -101,28 +101,30 @@ export const keyRow = (...items: (string | SoftkeyDraw | null | undefined)[]): S
   return k == null ? { label: "" } : typeof k === "string" ? { label: k } : k;
 });
 
-export interface NavBarDraw { stby: string[]; act: string[]; ident?: string[]; cdi?: number; tune?: number; w?: number }
+export interface NavBarDraw { stby: string[]; act: string[]; ident?: string[]; cdi?: number; tune?: number; w?: number; /** Radios crossed out. */ failed?: boolean[] }
 /** NAV bar, top left. cdi: the radio (1, 2) driving the CDI shows green; tune: the radio with the tuning box. w: 249 on the PFD, 255 on the MFD. */
-export const navBar = ({ stby, act, ident = ["", ""], cdi = 0, tune = 1, w = 249 }: NavBarDraw) =>
+export const navBar = ({ stby, act, ident = ["", ""], cdi = 0, tune = 1, w = 249, failed = [] }: NavBarDraw) =>
   g("nav-bar",
     `<path d="M0 0H${w}V45A10 10 0 0 1 ${w - 10} 55H0Z" fill="url(#nxi-bar)"/><path d="M${w} 0V45A10 10 0 0 1 ${w - 10} 55H0" fill="none" stroke="#808080"/>` +
     ["N", "A", "V"].map((c, i) => t(9, 18 + i * 17, c, 18, "#ffffff", "middle")).join("") +
     t(24, 23, 1, 16, "#ffffff", "middle") + t(24, 47, 2, 16, "#ffffff", "middle") + groove(34, 2, 34, 53) +
     [0, 1].map((i) => {
       const y = 23 + i * 25, ink = cdi === i + 1 ? GREEN : "#ffffff";
+      if (failed[i]) return failX(38, 3 + i * 25, w - 44, 24);
       return (tune === i + 1 ? tuneBox(38, 3 + i * 25, 75) : "") + t(40, y, stby[i], 24) + (tune === i + 1 ? swap(125, 15 + i * 25) : "") +
         t(137, y, act[i], 24, ink) + (ident[i] ? t(212, y, ident[i], 16, ink) : "");
     }).join(""));
 
-export interface ComBarDraw { act: string[]; stby: string[]; tune?: number; w?: number }
+export interface ComBarDraw { act: string[]; stby: string[]; tune?: number; w?: number; /** Radios crossed out. */ failed?: boolean[] }
 /** COM bar, top right, mirrored: active toward the center, standby toward the edge. */
-export const comBar = ({ act, stby, tune = 1, w = 249 }: ComBarDraw) =>
+export const comBar = ({ act, stby, tune = 1, w = 249, failed = [] }: ComBarDraw) =>
   g("com-bar",
     `<path d="M${W - w} 0V45A10 10 0 0 0 ${W - w + 10} 55H${W}V0Z" fill="url(#nxi-bar)"/><path d="M${W - w} 0V45A10 10 0 0 0 ${W - w + 10} 55H${W}" fill="none" stroke="#808080"/>` +
     ["C", "O", "M"].map((c, i) => t(1015, 18 + i * 17, c, 18, "#ffffff", "middle")).join("") +
     t(1000, 23, 1, 16, "#ffffff", "middle") + t(1000, 47, 2, 16, "#ffffff", "middle") + groove(991, 2, 991, 53) +
     [0, 1].map((i) => {
       const y = 23 + i * 25;
+      if (failed[i]) return failX(W - w + 6, 3 + i * 25, w - 44, 24);
       return t(871, y, act[i], 24, "#ffffff", "end") + (tune === i + 1 ? swap(884, 15 + i * 25) + tuneBox(897, 3 + i * 25, 90) : "") +
         t(985, y, stby[i], 24, "#ffffff", "end");
     }).join(""));
@@ -257,7 +259,7 @@ export const mapLabel = (x: number, y: number, s: string, size = 16, up = 12) =>
 export const fplLabel = (x: number, y: number, s: string, active = false, size = 16) => {
   const w = textW(s, size) + 5;
   return `<rect x="${x}" y="${y - size - 2}" width="${+w.toFixed(1)}" height="${size + 2}" fill="${active ? "#000000" : "#ffffff"}" stroke="${active ? MAG : "#000000"}"/>` +
-    t(x + 4, y - 3, s, size, active ? MAG : "#000000");
+    t(x + 4, y - 3, s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), size, active ? MAG : "#000000");
 };
 /** Aircraft symbol: white top-down light aircraft about 30 x 30, nose at (x, y - 15), turned by rot. */
 export const mapAircraft = (x: number, y: number, rot = 0) =>

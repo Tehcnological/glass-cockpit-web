@@ -8,7 +8,8 @@ import {
 } from "./kit.js";
 import { vsiText } from "../vsi.js";
 
-export interface BearingDraw { src: string; ident: string; brg: number; dis?: string }
+/** A bearing pointer; `brg` null when the selected source has nothing to point at (dashes, no needle). */
+export interface BearingDraw { src: string; ident: string; brg: number | null; dis?: string }
 export interface VdevDraw {
   letter: string; ink?: string; mark?: "chevron" | "diamond" | "preview" | "pentagon" | "nogp";
   /** Dots, + when the path is above the aircraft. */ dev?: number;
@@ -21,13 +22,15 @@ export interface PfdDraw {
   /** [label, knots], lowest first. */ vspeeds: [string, number][];
   /** [from, to, fill, half width]. */ bands: [number, number, string, boolean?][];
   alt: number; selAlt: number | null; baro: string | null; baroUnit: string;
+  /** Predicted altitude change over 6 seconds, feet; absent: worked out from `vs`. */ altTrend?: number;
+  /** Unusual attitude: the selected altitude, HDG and CRS boxes, OAT, transponder and clock are left off. */ ua?: boolean;
   mins: { src: string; alt: number; fill?: string } | null;
   selAltAlert?: "inverse" | "yellow" | null; vnavTarget?: number | null; vdev?: VdevDraw | null; marker?: "O" | "M" | "I" | null;
   vs: number; selVs: number | null; rvs?: number | null;
   hdg: number; selHdg: number; trk: number; turn: number;
   cdi: { src: string; mode?: string; crs: number; dev: number; toFrom: "TO" | "FROM" | null; flag?: string; dr?: boolean; devInk?: string; crsLabel?: string };
   brg1: BearingDraw | null; brg2: BearingDraw | null;
-  nav: NavBarDraw; com: ComBarDraw; /** `trk` replaces the track readout (dashes with no track). */ status: Omit<StatusDraw, "trk" | "vertRef"> & { trk?: string };
+  nav: NavBarDraw; com: ComBarDraw; /** `trk` replaces the track readout (dashes with no track). */ status: Omit<StatusDraw, "trk"> & { trk?: string };
   oat: number; oatX?: number;
   xpdr: { code: string; mode: string; fill: string; entry?: string | null; fms?: boolean };
   tmr: string; lcl: string;
@@ -162,7 +165,8 @@ export function drawPfd(s: PfdDraw): string {
     if (major && Math.abs(y - READ_Y) >= 44) atape += `<text x="805" y="${y + 9}" text-anchor="end" class="dg" style="fill:#d0d0d0"><tspan font-size="25">${ft === 0 ? "" : Math.trunc(ft / 100)}</tspan><tspan font-size="21">${ft === 0 ? "0" : "00"}</tspan></text>`;
   }
   // Trend vector: the altitude in 6 seconds; the bugs draw over it.
-  if (VS) atape += `<rect x="701" y="${altY(ALT + Math.max(VS, 0) / 10)}" width="4" height="${Math.abs(VS) / 10 * 0.56}" fill="${MAG}" stroke="#ffffff" stroke-width=".5"/>`;
+  const TR = s.altTrend ?? VS / 10;
+  if (TR) atape += `<rect x="701" y="${altY(ALT + Math.max(TR, 0))}" width="4" height="${Math.abs(TR) * 0.56}" fill="${MAG}" stroke="#ffffff" stroke-width=".5"/>`;
   // The bugs park at the tape's ends, 300 ft away.
   const park = (ft: number) => altY(Math.max(ALT - 300, Math.min(ALT + 300, ft)));
   if (s.mins) { const minY = park(s.mins.alt);
@@ -184,7 +188,7 @@ export function drawPfd(s: PfdDraw): string {
 
   // Altitude alerting (PDF 105): black on cyan within 1000 ft, yellow on a deviation.
   const [saBg, saInk] = ({ inverse: [CYAN, "#000000"], yellow: ["#000000", YELLOW] } as Record<string, string[]>)[s.selAltAlert ?? ""] ?? ["#000000", CYAN];
-  m += g("sel-alt",
+  if (!s.ua) m += g("sel-alt",
     `<path d="M700 110V80H800A10 10 0 0 1 810 90V110" fill="${saBg}" stroke="#606060"/>` +
     `<path d="${notchR(706, 95, 8, 16, 8, 4, 2)}" fill="${saInk}"/>` +
     (s.selAlt != null ? valUnit(805, 103, Math.floor(s.selAlt / 1000) || "", 24, String(s.selAlt % 1000).padStart(3, "0"), 20, saInk, "end", "dg") : ""));
@@ -240,8 +244,8 @@ export function drawPfd(s: PfdDraw): string {
     if (s.brg1 || s.brg2) {
       let brg = `<circle cx="${RX}" cy="${HY}" r="78" fill="none" stroke="#ffffff"/>`;
       const head = `M${RX} ${HY - 115}V${HY - 108}M${RX - 16} ${HY - 92}L${RX} ${HY - 108}L${RX + 16} ${HY - 92}`;
-      if (s.brg1) brg += `<path ${rot(s.brg1.brg)} d="${head}M${RX} ${HY - 108}V${HY - 78}M${RX} ${HY + 79}V${HY + 123}"/>`;
-      if (s.brg2) brg += `<path ${rot(s.brg2.brg)} d="${head}M${RX - 5} ${HY - 103}V${HY - 78}M${RX + 5} ${HY - 103}V${HY - 78}` +
+      if (s.brg1?.brg != null) brg += `<path ${rot(s.brg1.brg)} d="${head}M${RX} ${HY - 108}V${HY - 78}M${RX} ${HY + 79}V${HY + 123}"/>`;
+      if (s.brg2?.brg != null) brg += `<path ${rot(s.brg2.brg)} d="${head}M${RX - 5} ${HY - 103}V${HY - 78}M${RX + 5} ${HY - 103}V${HY - 78}` +
         `M${RX - 5} ${HY + 79}V${HY + 115}H${RX + 5}V${HY + 79}M${RX} ${HY + 115}V${HY + 123}"/>`;
       m += g("bearing-pointers", `<g fill="none" stroke="${CYAN}" stroke-width="2">${brg}</g>`);
     }
@@ -277,7 +281,7 @@ export function drawPfd(s: PfdDraw): string {
     m += g("heading-box",
       `<rect x="418.5" y="385" width="85" height="35" rx="3" fill="#000000" stroke="#ffffff"/>` +
       (F.hdg ? failX(418.5, 385, 85, 35) : t(RX, 413, deg3(HDG), 30, "#ffffff", "middle", "dg")));
-    m += g("hdg-crs", dataBox(285, 415, "HDG", deg3(s.selHdg)) + dataBox(555, 415, s.cdi.crsLabel ?? "CRS", deg3(CRS), gpsInk(s.cdi.src) === MAG ? MAG : CYAN));
+    if (!s.ua) m += g("hdg-crs", dataBox(285, 415, "HDG", deg3(s.selHdg)) + dataBox(555, 415, s.cdi.crsLabel ?? "CRS", deg3(CRS), gpsInk(s.cdi.src) === MAG ? MAG : CYAN));
   }
 
   if (s.mins) m += g("minimums",
@@ -317,7 +321,7 @@ export function drawPfd(s: PfdDraw): string {
 
   // Bearing info on the strip: distance above, bearing, ident and source below, beside the rose.
   const dist = (x: number, b: BearingDraw, anchor: string) => b.dis ? valUnit(x, 703, b.dis, 20, "NM", 14, MAG, anchor) : "";
-  const line = (b: BearingDraw) => `<tspan font-size="20" style="fill:${MAG}">${deg3(b.brg)}</tspan><tspan dx="5" font-size="20">${b.ident}</tspan>`;
+  const line = (b: BearingDraw) => `<tspan font-size="20" style="fill:${MAG}">${b.brg === null ? "___°" : deg3(b.brg)}</tspan><tspan dx="5" font-size="20">${b.ident}</tspan>`;
   if (s.brg1) m += g("brg1-info",
     dist(352, s.brg1, "end") +
     `<text x="400" y="728" text-anchor="end">${line(s.brg1)}<tspan dx="5" font-size="16" style="fill:${CYAN}">${s.brg1.src}</tspan></text>` +
@@ -326,12 +330,12 @@ export function drawPfd(s: PfdDraw): string {
     dist(568, s.brg2, "start") +
     `<path d="M500 723H503M513 721H503V725H513M511 719L515 723L511 727M515 723H519" fill="none" stroke="${CYAN}"/>` +
     `<text x="520" y="728"><tspan font-size="16" style="fill:${CYAN}">${s.brg2.src}</tspan><tspan dx="5" font-size="20">${s.brg2.ident}</tspan>` +
-    `<tspan dx="5" font-size="20" style="fill:${MAG}">${deg3(s.brg2.brg)}</tspan></text>`);
+    `<tspan dx="5" font-size="20" style="fill:${MAG}">${s.brg2.brg === null ? "___°" : deg3(s.brg2.brg)}</tspan></text>`);
 
-  m += F.oat ? g("oat", t(3, 728, "OAT", 16) + failX(36, 709, 64, 24, false)) : s.oatX ? `<g transform="translate(${s.oatX} 0)">${oatBox(s.oat)}</g>` : oatBox(s.oat);
-  m += F.xpdr ? g("xpdr", t(715, 729, "XPDR FAIL", 20, YELLOW) + failX(712, 709, 112, 24, false))
+  if (!s.ua) m += F.oat ? g("oat", t(3, 728, "OAT", 16) + failX(36, 709, 64, 24, false)) : s.oatX ? `<g transform="translate(${s.oatX} 0)">${oatBox(s.oat)}</g>` : oatBox(s.oat);
+  if (!s.ua) m += F.xpdr ? g("xpdr", t(715, 729, "XPDR FAIL", 20, YELLOW) + failX(712, 709, 112, 24, false))
     : s.xpdr.entry != null ? xpdrEntry(s.xpdr.entry, s.xpdr.mode, s.xpdr.fill, s.xpdr.fms) : xpdrBox(s.xpdr.code, s.xpdr.mode, s.xpdr.fill);
-  m += timeBox(s.tmr, s.lcl);
+  if (!s.ua) m += timeBox(s.tmr, s.lcl);
   m += s.popups.map(pfdPopup).join("");
   if (s.extra) m += s.extra;
   m += navBar(s.nav) + comBar(s.com) +
@@ -375,15 +379,15 @@ function hsiMapLayout(s: PfdDraw) {
   m += g("lubber", `<path d="M${RX - 8} ${MY - MR - 12}H${RX + 8}L${RX} ${MY - MR + 8}Z" fill="#ffffff" stroke="#808080" stroke-width=".5"/>`);
   m += g("heading-box",
     `<rect x="418.5" y="415" width="85" height="35" rx="3" fill="#000000" stroke="#ffffff"/>` + (hdgFail ? failX(418.5, 415, 85, 35) : t(RX, 443, deg3(HDG), 30, "#ffffff", "middle", "dg")));
-  m += g("hdg-box", dataBox(285, 415, "HDG", deg3(s.selHdg)));
+  if (!s.ua) m += g("hdg-box", dataBox(285, 415, "HDG", deg3(s.selHdg)));
   const dx = +(RX + s.cdi.dev * 70 / 64).toFixed(1);
   m += g("cdi-strip",
     `<rect x="${RX - 92.5}" y="385" width="185" height="25" fill="#000000" fill-opacity=".5" stroke="#808080"/>` +
     `<path d="M${RX} 388V407" stroke="#808080" stroke-width="2"/>` +
     [-70, -35, 35, 70].map((d) => `<circle cx="${RX + d}" cy="397.5" r="4" fill="none" stroke="#ffffff"/>`).join("") +
-    (s.cdi.toFrom === "FROM" ? `<path d="M${dx} 406L${dx + 9} 390H${dx - 9}Z" fill="${ink}" stroke="#000000"/>` : `<path d="M${dx} 389L${dx + 9} 405H${dx - 9}Z" fill="${ink}" stroke="#000000"/>`) +
+    (s.cdi.toFrom === null ? "" : s.cdi.toFrom === "FROM" ? `<path d="M${dx} 406L${dx + 9} 390H${dx - 9}Z" fill="${ink}" stroke="#000000"/>` : `<path d="M${dx} 389L${dx + 9} 405H${dx - 9}Z" fill="${ink}" stroke="#000000"/>`) +
     `<rect x="${RX - 150.5}" y="385" width="55" height="25" rx="5" fill="#000000" fill-opacity=".5"/><rect x="${RX + 95.5}" y="385" width="60" height="25" rx="5" fill="#000000" fill-opacity=".5"/>` +
-    `<g font-weight="bold">${t(RX - 123, 404, s.cdi.src, 18, ink, "middle")}${s.cdi.mode ? t(RX + 125.5, 404, s.cdi.mode, 18, ink, "middle") : ""}</g>`);
+    `<g font-weight="bold">${t(RX - 123, 404, s.cdi.src, 18, ink, "middle")}${s.cdi.flag ? t(RX + 125.5, 403, s.cdi.flag, 14, ink, "middle") : s.cdi.mode ? t(RX + 125.5, 404, s.cdi.mode, 18, ink, "middle") : ""}</g>`);
   if (map.range) m += g("hsi-map-range", mapBox(333, 648, map.range[0], map.range[1]));
   return m;
 }

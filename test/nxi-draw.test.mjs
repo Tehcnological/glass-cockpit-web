@@ -90,3 +90,30 @@ test("review fixes: AFCS colors, HSI map heading failure, wind options, meters",
   const m = drawPfd({ ...PFD, meters: { alt: 1067, sel: 1128 } });
   assert.match(m, />1128<\/tspan><tspan font-size="13">M</);
 });
+
+test("review round 2: bearings, trend, unusual attitude, AFCS reference, radio failures, CDI flag, plan labels", async () => {
+  const { deg3, navBar } = await import("../dist/nxi/kit.js");
+  assert.equal(deg3(-10), "350°");
+  assert.equal(deg3(-0.2), "360°");
+  // A selected bearing source with no data: dashes and no needle.
+  const b = drawPfd({ ...PFD, brg1: { src: "NAV1", ident: "----", brg: null, dis: "--.-" } });
+  assert.ok(balanced(b));
+  assert.match(b, />___°</);
+  // The host's altitude trend draws the vector, not the VSI.
+  assert.notEqual(drawPfd({ ...PFD, vs: 0, altTrend: 100 }), drawPfd({ ...PFD, vs: 0, altTrend: -100 }));
+  // Unusual attitude leaves off the selected altitude box, OAT and clock.
+  const ua = drawPfd({ ...PFD, ua: true });
+  assert.doesNotMatch(ua, /data-nxi="sel-alt"|14:32:07/);
+  // The AFCS's altitude reference shows outside VS mode.
+  assert.match(drawPfd({ ...PFD, status: { ...PFD.status, vert: "ALT", vertRef: ["5500", "FT"] } }), />5500</);
+  // A failed radio is crossed out.
+  assert.doesNotMatch(navBar({ ...PFD.nav, failed: [true, false] }), />113\.30</);
+  // HSI map with no CDI data: no deviation marker, the flag in its place.
+  const nd = drawPfd({ ...PFD, hsiMap: { body: "" }, cdi: { ...PFD.cdi, dev: 0, toFrom: null, flag: "NO DATA" } });
+  assert.match(nd, /NO DATA/);
+  // Flight plan labels are escaped.
+  const map = drawNxiMap({ heading: 0, lat: 33.5, lon: -112, range: 10, orientation: "NORTH UP", airspaces: [],
+    points: [{ id: "<b>", type: "FIX", lat: 33.5, lon: -112 }], route: ["<b>"], activeLeg: 0 }, { x: 0, y: 0, w: 300, h: 300, cx: 150, cy: 150, px: 150 });
+  assert.match(map, /&#60;b&#62;/);
+  assert.doesNotMatch(map, /<b>/);
+});

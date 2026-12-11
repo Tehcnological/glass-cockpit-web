@@ -8,6 +8,7 @@ import { SPEEDS_172S } from "../glass-pfd.js";
 import { cdiLabel, dmeText } from "../radio.js";
 import { unusualAttitude } from "../unusual-attitude.js";
 import { firstRow } from "../ui-model.js";
+import { latLon } from "../nav.js";
 import { rangeLabel, stepRange } from "../map.js";
 import { panMarkup } from "../pan.js";
 import { drawPfd } from "./pfd-draw.js";
@@ -22,6 +23,8 @@ const AFCS_INK = { white: NEAR_WHITE, green: GREEN, yellow: YELLOW, red: "#ff000
 export const SOFTKEY_TIMEOUT_S = 45;
 // Popup slot, lower right: x 709 to 1019, title rule at 516.
 const X = 709, L = X + 8, R = X + 302;
+/** "3500FT" as value and unit. */
+const refParts = (s) => { const m = s.match(/^(.*?)([A-Za-z]+)$/); return m ? [m[1], m[2]] : [s, ""]; };
 const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const hms = (sec, pad = false) => {
     const v = Math.max(0, Math.round(sec)), h = Math.floor(v / 3600), p2 = (n) => String(n).padStart(2, "0");
@@ -104,8 +107,11 @@ export class NxiPfd {
         const vsRef = afcs?.verticalActive.text === "VS" ? Number(afcs.verticalReference.text.replace(/[^\d-]/g, "")) || null : null;
         const minFill = s.minimums === null ? CYAN : s.alt <= s.minimums ? YELLOW : s.alt - s.minimums <= 100 ? "#ffffff" : CYAN;
         const brg = (src) => {
-            const p = src === "OFF" ? undefined : s.bearings[src];
-            return p ? { src, ident: esc(p.id), brg: p.bearing, dis: p.distance?.toFixed(1) } : null;
+            if (src === "OFF")
+                return null;
+            const p = s.bearings[src];
+            // A selected source with nothing to point at keeps its label with dashes and no needle.
+            return p ? { src, ident: esc(p.id), brg: p.bearing, dis: p.distance?.toFixed(1) } : { src, ident: "----", brg: null, dis: src === "ADF" ? undefined : "--.-" };
         };
         const radios = s.radios;
         const x = c.xpdrView();
@@ -114,14 +120,14 @@ export class NxiPfd {
         const ua = unusualAttitude(s.pitch, s.roll);
         const draw = {
             pitch: s.pitch, roll: s.roll, slip: s.slip * 12,
-            fd: s.fd && !ua ? { pitch: s.fd.pitch - s.pitch, roll: s.roll - s.fd.roll } : null,
+            fd: s.fd && !ua ? { pitch: s.fd.pitch - s.pitch, roll: s.fd.roll - s.roll } : null,
             ias: s.ias, iasTrend: s.iasTrend, refIas: afcs?.airspeedRef ?? null, tas: s.tas,
             vspeeds: VSPEED_TAGS.filter(([v]) => s.vspeedsOn[v] && o.vspeeds?.[v] !== undefined).map(([v, tag]) => [tag, o.vspeeds[v]]).sort((a, b) => a[1] - b[1]),
             bands: [[20, sr.vso, "#ff0000"], [sr.vso, sr.vfe, "#ffffff"], [sr.vs1, sr.vfe, "#008000", true], [sr.vfe, sr.vno, "#008000"], [sr.vno, sr.vne, YELLOW], [sr.vne, 400, "url(#nxi-barber)"]],
-            alt: s.alt, selAlt: s.selectedAlt === null ? null : Math.round(s.selectedAlt),
-            baro: u.hpa ? String(Math.round(s.baro * 33.8639)) : s.baro.toFixed(2), baroUnit: u.hpa ? "HPA" : "IN",
+            alt: s.alt, altTrend: s.altTrend, ua, selAlt: s.selectedAlt === null || ua ? null : Math.round(s.selectedAlt),
+            baro: ua ? null : u.hpa ? String(Math.round(s.baro * 33.8639)) : s.baro.toFixed(2), baroUnit: u.hpa ? "HPA" : "IN",
             mins: s.minimums === null ? null : { src: "BARO", alt: s.minimums, fill: minFill },
-            vdev: s.gs === null ? null : { letter: "G", ink: GREEN, dev: s.gs * 2 },
+            vdev: s.gs === null || ua ? null : { letter: "G", ink: GREEN, dev: s.gs * 2 },
             marker: s.marker || null,
             vs: s.vsi, selVs: vsRef,
             // HSI Track (Layout): the rose follows GPS track in place of heading (PDF 158). With no track, the bug sits under the lubber line.
@@ -132,15 +138,17 @@ export class NxiPfd {
                 flag: s.susp ? "SUSP" : s.cdiValid ? undefined : "NO DATA", crsLabel: s.cdiSource === "GPS" ? "DTK" : "CRS",
             },
             brg1: brg(s.brg1), brg2: brg(s.brg2),
-            nav: {
+            nav: { failed: [!!failed.nav1, !!failed.nav2],
                 stby: [radios.nav1.standby.toFixed(2), radios.nav2.standby.toFixed(2)], act: [radios.nav1.active.toFixed(2), radios.nav2.active.toFixed(2)],
                 ident: [esc(radios.nav1.id), esc(radios.nav2.id)], cdi: s.cdiSource === "NAV1" ? 1 : s.cdiSource === "NAV2" ? 2 : 0, tune: u.sel.nav,
             },
-            com: { act: [radios.com1.active.toFixed(3), radios.com2.active.toFixed(3)], stby: [radios.com1.standby.toFixed(3), radios.com2.standby.toFixed(3)], tune: u.sel.com },
+            com: { failed: [!!failed.com1, !!failed.com2], act: [radios.com1.active.toFixed(3), radios.com2.active.toFixed(3)], stby: [radios.com1.standby.toFixed(3), radios.com2.standby.toFixed(3)], tune: u.sel.com },
             status: {
                 dtk: leg ? deg3(leg.brg) : "___°", dis: leg ? `${leg.dis.toFixed(1)}NM` : "__._NM", brg: leg ? deg3(leg.brg) : "___°", gs: s.groundspeed === undefined ? "___KT" : `${Math.round(s.groundspeed)}KT`, ...(s.track === undefined ? { trk: "___°" } : {}),
                 lat: ua ? "" : field(afcs?.lateralActive), latArm: ua ? "" : field(afcs?.lateralArmed), ap: field(afcs?.status),
                 vert: ua ? "" : field(afcs?.verticalActive), vertArm: ua ? "" : field(afcs?.verticalArmed),
+                // The AFCS's own reference (ALT's held altitude, FLC's speed); VS mode's comes from the selected-VS bug.
+                ...(afcs?.verticalReference.text && vsRef === null && !ua ? { vertRef: refParts(esc(afcs.verticalReference.text)) } : {}),
                 // The shared AFCS's colors: a disconnect's AP yellow or red, an armed mode white. shortcut: no flashing yet.
                 inks: afcs ? { lat: AFCS_INK[afcs.lateralActive.color], latArm: AFCS_INK[afcs.lateralArmed.color], ap: AFCS_INK[afcs.status.color],
                     vert: AFCS_INK[afcs.verticalActive.color], vertArm: AFCS_INK[afcs.verticalArmed.color] } : undefined,
@@ -156,8 +164,8 @@ export class NxiPfd {
             fail: { ias: failed.airspeed, alt: failed.altitude, vsi: failed.vsi, hdg: failed.heading },
             dme: u.dme ? { src: u.dmeSource, freq: radios[u.dmeSource === "NAV1" ? "nav1" : "nav2"].active.toFixed(2), dis: dmeText(s.bearings[u.dmeSource]).replace("NM", "") } : null,
             // Option 1 (PDF 91): the arrow points where the wind blows, relative to the nose.
-            wind: u.wind && s.wind ? windDraw(u.wind, s.wind, s.heading + s.magVar) : null,
-            meters: u.meters ? { alt: Math.round(s.alt * 0.3048), sel: s.selectedAlt === null ? null : Math.round(s.selectedAlt * 0.3048) } : null,
+            wind: u.wind && s.wind && !ua ? windDraw(u.wind, s.wind, s.heading + s.magVar) : null,
+            meters: u.meters && !ua ? { alt: Math.round(s.alt * 0.3048), sel: s.selectedAlt === null ? null : Math.round(s.selectedAlt * 0.3048) } : null,
             popups: [],
         };
         const v = c.insetView();
@@ -174,12 +182,12 @@ export class NxiPfd {
             draw.inset = { ...slot, body: this.map(s, v.range, v.dcltr, geo, "NORTH UP", v.pan?.center) + (v.pan && v.info ? panMarkup(v.pan, v.info, geo, 12) : "") };
         }
         if (n.layout === "hsi" && !ua)
-            draw.hsiMap = { body: this.map(s, v.range, v.dcltr, { x: 286, y: 460, w: 350, h: 350, cx: 461, cy: 637, px: 175 }, "HDG UP"), range: rangeParts(v.range) };
+            draw.hsiMap = { body: this.map({ ...s, heading: draw.hdg }, v.range, v.dcltr, { x: 286, y: 460, w: 350, h: 350, cx: 461, cy: 637, px: 175 }, "HDG UP"), range: rangeParts(v.range) };
         const w = c.windowView(), f = c.fplView();
         const popup = w ? this.windowPopup(w) : f ? this.fplPopup(f) : null;
         if (popup)
             draw.popups.push(popup);
-        if (s.wind === null && u.wind)
+        if (s.wind === null && u.wind && !ua)
             draw.extra = (draw.extra ?? "") + t(287.5, 480, "NO WIND DATA", 14, "#ffffff", "middle");
         if (afcs?.alert.text)
             draw.top = `<rect x="155" y="58" width="85" height="20" rx="3" fill="#000000" stroke="#ffffff"/>` + t(197.5, 74, esc(afcs.alert.text), 16, AFCS_INK[afcs.alert.color], "middle");
@@ -206,6 +214,13 @@ export class NxiPfd {
         const s = this.c.state;
         switch (w.kind) {
             case "NRST": {
+                const sel = w.list[w.cursor]?.a;
+                // ENT on an airport (PDF 59): its details, with Back to return to the list.
+                if (w.info && sel)
+                    return { title: "Airport Information", body: t(L, 548, esc(sel.id), 20, CYAN) + mapAirport(800, 542) + t(1005, 548, "Public", 16, NEAR_WHITE, "end") +
+                            t(L, 574, esc(sel.name.toUpperCase().slice(0, 34)), 16, NEAR_WHITE) + t(L, 598, esc(sel.city ?? ""), 16, NEAR_WHITE) + popDivider(X + 4, R - 4, 610) +
+                            t(L, 634, "ELEV", 14, LGRAY) + valUnit(1005, 634, Math.round(sel.elev), 18, "FT", 13, NEAR_WHITE) +
+                            t(L, 658, latLon(sel.lat, "N", "S"), 16, NEAR_WHITE) + t(1005, 658, latLon(sel.lon, "E", "W"), 16, NEAR_WHITE, "end") + button(L, 672, 70, 26, "Back", { cursor: true }) };
                 if (!w.list.length)
                     return { title: "Nearest Airports", body: t(X + 155, 600, "None Within 200NM", 18, NEAR_WHITE, "middle") };
                 const top = firstRow(w.cursor, w.list.length, 3);
@@ -216,10 +231,10 @@ export class NxiPfd {
                     const appr = a.approaches.some((p) => /^ILS/.test(p)) ? "ILS" : a.approaches.some((p) => /RNAV|GPS/.test(p)) ? "RNAV" : a.approaches.length ? "VOR" : "VFR";
                     return (i ? popDivider(X + 4, R - 14, y - 22) : "") + (cur ? hiText(L, y, esc(a.id), 18) : t(L, y, esc(a.id), 18, CYAN)) + mapAirport(782, y - 6) +
                         t(852, y, deg3(r.brg), 18, NEAR_WHITE, "end") + valUnit(928, y, r.dist.toFixed(1), 18, "NM", 13, NEAR_WHITE) + t(940, y, appr, 16, NEAR_WHITE) +
-                        (freq ? t(L, y + 24, esc(freq.use.toUpperCase()).slice(0, 10), 14, NEAR_WHITE) + t(855, y + 24, esc(freq.freq), 18, CYAN, "end") : "") +
+                        (freq ? t(L, y + 24, esc(freq.use.toUpperCase().slice(0, 10)), 14, NEAR_WHITE) + t(855, y + 24, esc(freq.freq), 18, CYAN, "end") : "") +
                         (rwy ? t(868, y + 24, "RWY", 13, NEAR_WHITE) + valUnit(1000, y + 24, rwy, 18, "FT", 13, NEAR_WHITE) : "");
                 }).join("") + scrollBar(1011, 522, 704, top / w.list.length, Math.min(1, (top + 3) / w.list.length));
-                return { title: w.info ? "Airport Information" : "Nearest Airports", body };
+                return { title: "Nearest Airports", body };
             }
             case "TMR/REF": {
                 const cur = (f, x, y, s2, size = 18, anchor = "start") => w.field === f ? hiText(x, y, s2, size, anchor) : t(x, y, s2, size, CYAN, anchor);
@@ -236,12 +251,14 @@ export class NxiPfd {
                 return { title: "References", body };
             }
             case "DME":
-                return { title: "ADF/DME Tuning", h: 150, body: t(L, 543, "ADF", 16, LGRAY) + t(840, 543, "___._", 20, DIS_GRAY, "end") +
-                        popDivider(X + 4, R - 4, 556) + t(L, 582, "DME", 16, LGRAY) + t(L + 50, 582, "Mode", 16, LGRAY) + hiText(L + 96, 582, w.source, 18) };
+                // 150 high: the window starts at 558, its title strip ends at 586.
+                return { title: "ADF/DME Tuning", h: 150, body: t(L, 614, "ADF", 16, LGRAY) + t(840, 614, "___._", 20, DIS_GRAY, "end") +
+                        popDivider(X + 4, R - 4, 627) + t(L, 653, "DME", 16, LGRAY) + t(L + 50, 653, "Mode", 16, LGRAY) + hiText(L + 96, 653, w.source, 18) };
             case "SETUP":
                 // shortcut: brightness is not modeled, so both rows stay on Auto.
-                return { title: "PFD Setup Menu", h: 110, body: t(L + 14, 544, "PFD Display", 18, CYAN) + hiText(885, 544, "Auto", 20, "middle") +
-                        t(L + 14, 574, "MFD Display", 18, CYAN) + t(885, 574, "Auto", 20, CYAN, "middle") };
+                // 110 high: the window starts at 598, its title strip ends at 626.
+                return { title: "PFD Setup Menu", h: 110, body: t(L + 14, 650, "PFD Display", 18, CYAN) + hiText(885, 650, "Auto", 20, "middle") +
+                        t(L + 14, 680, "MFD Display", 18, CYAN) + t(885, 680, "Auto", 20, CYAN, "middle") };
             case "DTO": {
                 const id = w.id ?? "_____";
                 const body = (w.act ? t(L, 540, esc(id), 18, CYAN) : hiText(L, 540, esc(id), 18)) + t(797, 540, esc(w.city), 18, CYAN) +
@@ -304,7 +321,7 @@ export class NxiPfd {
                 return { title: title || "Page Menu", body };
             }
             case "ALERTS":
-                return { title: "Alerts", body: w.alerts.length ? w.alerts.slice(0, 8).map((a, i) => t(L, 540 + i * 21, esc(a).slice(0, 38), 16, NEAR_WHITE)).join("")
+                return { title: "Alerts", body: w.alerts.length ? w.alerts.slice(0, 8).map((a, i) => t(L, 540 + i * 21, esc(a.slice(0, 38)), 16, NEAR_WHITE)).join("")
                         : t(X + 155, 600, "No Alerts", 16, NEAR_WHITE, "middle") };
         }
     }
