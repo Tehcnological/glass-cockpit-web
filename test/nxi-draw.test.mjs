@@ -161,9 +161,9 @@ test("AFCS flashes: a flashing mode and MAXSPD carry the flash class; the meters
   const m = drawPfd({ ...PFD, maxspd: true, status: { ...PFD.status, ap: "AP", flash: { ap: true } } });
   assert.match(m, /class="nxi-flash">AP</);
   assert.match(m, /class="nxi-flash">MAXSPD</);
-  // 3600 sits 56 above the 3500 readout, under the metric altitude box: left off with meters on.
-  assert.match(drawPfd(PFD), /font-size="24\.5"[^>]*>36</);
-  assert.doesNotMatch(drawPfd({ ...PFD, meters: { alt: 1067, sel: 1128 } }), /font-size="24\.5"[^>]*>36</);
+  // 3600 sits 57 above the 3500 readout, under the metric altitude box: left off with meters on.
+  assert.match(drawPfd(PFD), /font-size="25\.5"[^>]*>36</);
+  assert.doesNotMatch(drawPfd({ ...PFD, meters: { alt: 1067, sel: 1128 } }), /font-size="25\.5"[^>]*>36</);
 });
 
 test("the MFD crosses out failed radios; the MFD state carries them", async () => {
@@ -199,8 +199,8 @@ test("PFD visual pass: leg in the status bar, reference box only with a referenc
   const hsi = drawPfd({ ...PFD, hsiMap: { body: "" } });
   assert.ok(balanced(hsi));
   const needle = hsi.match(/data-nxi="course-needle">(.*?)<\/g><\/g>/)[1];
-  assert.doesNotMatch(needle, /V\d+(\.\d+)?H\S+V\S+H\S+V634/); // no stroke reaching the center (y 633)
-  assert.match(needle, /V506/); // head from 159 to 127 above center (633 - 127)
+  assert.doesNotMatch(needle, /V\d+(\.\d+)?H\S+V\S+H\S+V641\.5/); // no stroke reaching the center (y 641.5)
+  assert.match(needle, /V514\.5/); // head from 159 to 127 above center (641.5 - 127)
   // NAV2's needle is outlines only.
   const nav2 = drawPfd({ ...PFD, cdi: { ...PFD.cdi, src: "VOR2" } });
   assert.match(nav2.match(/data-nxi="course-pointer">(.*?)<\/g><\/g>/)[1], /fill="none" stroke="#00ff00"/);
@@ -215,7 +215,7 @@ test("review: armed modes all shown, odd selected altitudes kept, wide softkey v
   const bar = statusBar({ from: null, to: null, dis: "", brg: "", lat: "", latArm: "", ap: "", vert: "VS", vertArm: "ALTV /V GP" });
   assert.match(bar, />ALTV \/V</);
   assert.match(bar, />GP</);
-  assert.match(drawPfd({ ...PFD, selAlt: 4037 }), />40<\/tspan><tspan font-size="20">37</);
+  assert.match(drawPfd({ ...PFD, selAlt: 4037 }), />40<\/tspan><tspan font-size="22\.5">37</);
   const keys = softkeyBar(keyRow({ label: "Bearing 2", value: "NAV2" }));
   assert.match(keys, /text-anchor="middle"[^>]*>Bearing 2</); // stacked: label centered over the value
 });
@@ -257,4 +257,20 @@ test("MFD positions: labels stay on the map, placeholders read as dashes, the di
   const pg = pageGroupWindow(["Map", "WPT", "Aux", "FPL", "NRST", "CHKLST"], "Map", [{ name: "Navigation Map" }], 0);
   const last = pg.match(/<text x="([\d.]+)"[^>]*>CHKLST</);
   assert.ok(+last[1] + fontW("CHKLST", 16) / 2 <= 1022, `CHKLST ends at ${+last[1] + fontW("CHKLST", 16) / 2}`);
+});
+
+test("guide alignment (Figures 2-1, 5-1): units box, inset window, pitch scale, tapes", () => {
+  // The units box over the baro box: FEET, METERS with ALT Units in meters (p.49).
+  assert.match(drawPfd(PFD), /data-nxi="alt-units">.*?>FEET<\/text>/);
+  assert.match(drawPfd({ ...PFD, meters: { alt: 1067, sel: 1128 } }), /data-nxi="alt-units">.*?>METERS<\/text>/);
+  // The inset map: x 0 to 242, y 481 (the TAS box's bottom) to 707.
+  assert.match(drawPfd({ ...PFD, inset: { body: "" } }), /<rect x="0" y="481" width="242" height="226" fill="#000000"\/>/);
+  // Pitch scale: a tangent projection, 10 degrees 67.5 above the symbol and 20 degrees 139.4 (Figure 2-1).
+  const lad = drawPfd({ ...PFD, pitch: 0, roll: 0 }).match(/data-nxi="pitch-ladder">(.*?)<\/g><\/g>/)[1];
+  assert.match(lad, /M405\.5 217\.47h109/);
+  assert.match(lad, /M405\.5 145\.6h109/);
+  // Tapes: 100 kt and 3000 ft on the readouts; 120 kt and 3200 ft on crisp 1 px marks above them.
+  const t = drawPfd({ ...PFD, ias: 100, alt: 3000 });
+  assert.match(t, /M223 171\.5H239/);
+  assert.match(t, /M705 170\.5h15/);
 });

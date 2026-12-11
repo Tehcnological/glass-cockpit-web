@@ -45,8 +45,8 @@ export interface SoftkeyDraw {
     state?: "lit" | "adv" | "pressed" | "disabled" | "warn" | "caut";
     pill?: "off" | "on" | "dim";
 }
-/** The softkey bar: twelve tabs at y 733. */
-export declare const softkeyBar: (keys: SoftkeyDraw[]) => string;
+/** The softkey bar: twelve tabs at y 733; on the PFD (Figure 2-1) 85 wide from x 2.5 at y 738, 30 tall. */
+export declare const softkeyBar: (keys: SoftkeyDraw[], pfd?: boolean) => string;
 /** Twelve softkeys from a short list: a string is a plain key, null a blank key, an object passes through. */
 export declare const keyRow: (...items: (string | SoftkeyDraw | null | undefined)[]) => SoftkeyDraw[];
 export interface NavBarDraw {
@@ -57,18 +57,20 @@ export interface NavBarDraw {
     tune?: number;
     w?: number; /** Radios crossed out. */
     failed?: boolean[];
+    /** The PFD's layout (Figure 2-1): frequencies 26 on rows 24 apart, a thin divider in place of the groove. */ pfd?: boolean;
 }
 /** NAV bar, top left. cdi: the radio (1, 2) driving the CDI shows green; tune: the radio with the tuning box. w: 249 on the PFD, 255 on the MFD. */
-export declare const navBar: ({ stby, act, ident, cdi, tune, w, failed }: NavBarDraw) => string;
+export declare const navBar: ({ stby, act, ident, cdi, tune, w, failed, pfd }: NavBarDraw) => string;
 export interface ComBarDraw {
     act: string[];
     stby: string[];
     tune?: number;
     w?: number; /** Radios crossed out. */
-    failed?: boolean[];
+    failed?: boolean[]; /** The PFD's layout. */
+    pfd?: boolean;
 }
 /** COM bar, top right, mirrored: active toward the center, standby toward the edge. */
-export declare const comBar: ({ act, stby, tune, w, failed }: ComBarDraw) => string;
+export declare const comBar: ({ act, stby, tune, w, failed, pfd }: ComBarDraw) => string;
 export interface StatusDraw {
     /** The active leg's waypoints: `from` null for a direct-to; `to` null with no active leg. */ from: string | null;
     to: string | null;
@@ -97,9 +99,9 @@ export declare function syncFlash(root: Element): void;
  * its reference, vertical armed (a second armed mode, GS or GP, at the far right).
  */
 export declare const statusBar: ({ from, to, dis, brg, lat, latArm, ap, vert, vertRef, vertDir, vertArm, posInk, inks, flash }: StatusDraw) => string;
-/** HDG/CRS style data field: 84 x 26 box, black at 50%; label 14 white, a space, value 20, centered together as one run. */
+/** HDG/CRS style data field (Figure 2-2): 92 x 26 box, black at 50%; label 17 white at the left, value 21.5 at the right. */
 export declare const dataBox: (x: number, y: number, label: string, value: string, fill?: string) => string;
-/** Bottom strip background: y 680 to 735, notched about (461, 573) around the compass rose. */
+/** Bottom strip background (Figure 2-1): y 682.5 to 738, notched about (460, 581.5) around the compass rose, radius 148. */
 export declare const strip: () => string;
 /** OAT box, lower row of the strip. oat: degrees C. */
 export declare const oatBox: (oat: number) => string;

@@ -31,11 +31,11 @@ export const DEFS = [
     `<pattern id="nxi-barber" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#ffffff"/><rect width="6" height="12" fill="#ff0000"/></pattern>`,
     `<linearGradient id="nxi-north-l" x2="0" y2="1"><stop offset="0" stop-color="#f9fafb"/><stop offset="1" stop-color="#dce3e6"/></linearGradient>`,
     `<linearGradient id="nxi-north-r" x2="0" y2="1"><stop offset="0" stop-color="#eef1f3"/><stop offset="1" stop-color="#ccd4d8"/></linearGradient>`,
-    `<clipPath id="nxi-clip-ias-ones"><rect x="205.5" y="248.5" width="20" height="59"/></clipPath>`,
-    `<clipPath id="nxi-clip-alt-roll"><rect x="770" y="245" width="29" height="66"/></clipPath>`,
-    `<clipPath id="nxi-clip-ladder"><rect x="280" y="135" width="355" height="250"/></clipPath>`,
-    `<clipPath id="nxi-clip-ias-tape"><rect x="155" y="115" width="85" height="330"/></clipPath>`,
-    `<clipPath id="nxi-clip-alt-tape"><rect x="700" y="115" width="110" height="330"/></clipPath>`,
+    `<clipPath id="nxi-clip-ias-ones"><rect x="206" y="252" width="21" height="66"/></clipPath>`,
+    `<clipPath id="nxi-clip-alt-roll"><rect x="773" y="252" width="32" height="66"/></clipPath>`,
+    `<clipPath id="nxi-clip-ladder"><rect x="280" y="130" width="355" height="266"/></clipPath>`,
+    `<clipPath id="nxi-clip-ias-tape"><rect x="155" y="115" width="85" height="339"/></clipPath>`,
+    `<clipPath id="nxi-clip-alt-tape"><rect x="703.5" y="115" width="105" height="339"/></clipPath>`,
 ].join("");
 /** Text element; cls "dg" picks the semi-bold digit face. */
 export const t = (x, y, s, size, fill = "#ffffff", anchor = "start", cls = "") => `<text x="${x}" y="${y}" font-size="${size}" style="fill:${fill}" text-anchor="${anchor}"${cls ? ` class="${cls}"` : ""}>${s}</text>`;
@@ -75,51 +75,68 @@ const ADV_MORE = { "°": 355, "\u00a0": 218, "Δ": 593, "–": 453, "→": 883, 
 /** Measured text width in Saira Semi Condensed (tags and entities stripped), for boxes that fit their text closely. */
 export const fontW = (s, size) => [...String(s).replace(/<[^>]*>/g, "").replace(/&#?\w+;/g, "x")]
     .reduce((w, c) => w + (ADV[c.charCodeAt(0) - 32] ?? ADV_MORE[c] ?? 500), 0) * size / 1000;
-/** The softkey bar: twelve tabs at y 733. */
-export const softkeyBar = (keys) => {
+/** The softkey bar: twelve tabs at y 733; on the PFD (Figure 2-1) 85 wide from x 2.5 at y 738, 30 tall. */
+export const softkeyBar = (keys, pfd = false) => {
     const FILL = { lit: "#a0a0a0", adv: "#a0a0a0", pressed: "url(#nxi-key-pressed)", warn: "url(#nxi-key-warn)", caut: "url(#nxi-key-caut)" };
     const INK = { lit: "#000000", adv: "#000000", caut: "#000000", disabled: "#404040" };
+    const [x0, w, y, h, lift] = pfd ? [2.5, 85, 738, 30, 3] : [0, W / 12, 733, 35, 0];
     const softkey = (k, i) => {
         // Every label at the same height; the on/off bar 3 below it; a value on the label's line, label left and value right.
-        const w = W / 12, x = i * w, y = 733, h = 35, r = 5, base = y + 23, ink = (k.state && INK[k.state]) ?? "#ffffff";
+        const x = x0 + i * w, r = 5, base = y + 23 - lift, ink = (k.state && INK[k.state]) ?? "#ffffff";
         const d = `M${x} ${y + h}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h}`;
         // A value that does not fit beside its label at 17 or 14 goes under it.
         const fits = (n) => textW(k.label, n) + textW(k.value ?? "", n) <= w - 12, vSize = fits(17) ? 17 : 14, vInk = k.state === "disabled" ? "#125f5f" : CYAN;
         return `<path d="${d}" fill="${(k.state && FILL[k.state]) ?? "url(#nxi-key)"}" stroke="url(#nxi-key-edge)"/>` +
             (!k.value ? t(x + w / 2, base, k.label, 17, ink, "middle")
                 : fits(14) ? t(x + 4, base, k.label, vSize, ink) + t(x + w - 4, base, k.value, vSize, vInk, "end")
-                    : t(x + w / 2, y + 14, k.label, 14, ink, "middle") + t(x + w / 2, y + 28, k.value, 14, vInk, "middle")) +
-            (k.pill ? `<rect x="${x + w / 2 - 15}" y="${y + 30}" width="30" height="4" rx="2" fill="url(#nxi-pill-${k.pill})"/>` : "");
+                    : t(x + w / 2, y + 14 - lift, k.label, 14, ink, "middle") + t(x + w / 2, y + 28 - lift, k.value, 14, vInk, "middle")) +
+            (k.pill ? `<rect x="${x + w / 2 - 15}" y="${y + h - 5}" width="30" height="4" rx="2" fill="url(#nxi-pill-${k.pill})"/>` : "");
     };
-    return g("softkeys", `<rect y="733" width="${W}" height="35" fill="#000000"/>` + keys.map(softkey).join(""));
+    return g("softkeys", `<rect y="${y}" width="${W}" height="${h}" fill="#000000"/>` + keys.map(softkey).join(""));
 };
 /** Twelve softkeys from a short list: a string is a plain key, null a blank key, an object passes through. */
 export const keyRow = (...items) => Array.from({ length: 12 }, (_, i) => {
     const k = items[i];
     return k == null ? { label: "" } : typeof k === "string" ? { label: k } : k;
 });
+// Radio bar layout: frequencies' size, first baseline, row pitch; NAV/COM letters' size, x and baselines; radio numbers' size,
+// x and baselines; the divider; the tuning box (x, top, w, h); the swap arrow (x, y from the baseline); standby, active
+// and ident x (COM: right ends).
+const RADIO = {
+    nav: { fs: 24, y0: 23, dy: 25, ls: 18, lx: 9, ly: [18, 35, 52], ns: 16, nx: 24, ny: [23, 47], div: groove(34, 2, 34, 53), box: [38, 3, 75, 24], sw: 125, swy: -8, sb: 40, ac: 137, id: 212 },
+    navPfd: { fs: 26, y0: 26, dy: 24, ls: 17, lx: 8.5, ly: [21.5, 36, 51.5], ns: 17.5, nx: 20, ny: [24, 48], div: `<path d="M26.5 2V53" stroke="#4d4d4d"/>`, box: [29.5, 4.5, 74, 25], sw: 114.5, swy: -10.5, sb: 30.5, ac: 125.5, id: 212 },
+    com: { fs: 24, y0: 23, dy: 25, ls: 18, lx: 1015, ly: [18, 35, 52], ns: 16, nx: 1000, ny: [23, 47], div: groove(991, 2, 991, 53), box: [897, 3, 90, 24], sw: 884, swy: -8, sb: 985, ac: 871, id: 0 },
+    comPfd: { fs: 26, y0: 26, dy: 24, ls: 17, lx: 1014.5, ly: [21.5, 36, 51.5], ns: 17.5, nx: 1003, ny: [24, 48], div: `<path d="M997.5 2V53" stroke="#4d4d4d"/>`, box: [903.5, 4.5, 88, 25], sw: 890.5, swy: -10.5, sb: 990.5, ac: 878, id: 0 },
+};
+const tuneRect = ([x, y, w, h], i, dy) => `<rect x="${x}" y="${y + i * dy}" width="${w}" height="${h}" fill="none" stroke="${CYAN}"/>`;
 /** NAV bar, top left. cdi: the radio (1, 2) driving the CDI shows green; tune: the radio with the tuning box. w: 249 on the PFD, 255 on the MFD. */
-export const navBar = ({ stby, act, ident = ["", ""], cdi = 0, tune = 1, w = 249, failed = [] }) => g("nav-bar", `<path d="M0 0H${w}V45A10 10 0 0 1 ${w - 10} 55H0Z" fill="url(#nxi-bar)"/><path d="M${w} 0V45A10 10 0 0 1 ${w - 10} 55H0" fill="none" stroke="#808080"/>` +
-    ["N", "A", "V"].map((c, i) => t(9, 18 + i * 17, c, 18, "#ffffff", "middle")).join("") +
-    t(24, 23, 1, 16, "#ffffff", "middle") + t(24, 47, 2, 16, "#ffffff", "middle") + groove(34, 2, 34, 53) +
-    [0, 1].map((i) => {
-        const y = 23 + i * 25, ink = cdi === i + 1 ? GREEN : "#ffffff";
-        if (failed[i])
-            return failX(38, 3 + i * 25, w - 44, 24);
-        return (tune === i + 1 ? tuneBox(38, 3 + i * 25, 75) : "") + t(40, y, stby[i], 24) + (tune === i + 1 ? swap(125, 15 + i * 25) : "") +
-            t(137, y, act[i], 24, ink) + (ident[i] ? t(212, y, ident[i], 16, ink) : "");
-    }).join(""));
+export const navBar = ({ stby, act, ident = ["", ""], cdi = 0, tune = 1, w = 249, failed = [], pfd = false }) => {
+    const L = pfd ? RADIO.navPfd : RADIO.nav;
+    return g("nav-bar", `<path d="M0 0H${w}V45A10 10 0 0 1 ${w - 10} 55H0Z" fill="url(#nxi-bar)"/><path d="M${w} 0V45A10 10 0 0 1 ${w - 10} 55H0" fill="none" stroke="#808080"/>` +
+        ["N", "A", "V"].map((c, i) => t(L.lx, L.ly[i], c, L.ls, "#ffffff", "middle")).join("") +
+        t(L.nx, L.ny[0], 1, L.ns, "#ffffff", "middle") + t(L.nx, L.ny[1], 2, L.ns, "#ffffff", "middle") + L.div +
+        [0, 1].map((i) => {
+            const y = L.y0 + i * L.dy, ink = cdi === i + 1 ? GREEN : "#ffffff";
+            if (failed[i])
+                return failX(L.box[0], L.box[1] + i * L.dy, w - L.box[0] - 6, L.box[3]);
+            return (tune === i + 1 ? tuneRect(L.box, i, L.dy) : "") + t(L.sb, y, stby[i], L.fs) + (tune === i + 1 ? swap(L.sw, y + L.swy) : "") +
+                t(L.ac, y, act[i], L.fs, ink) + (ident[i] ? t(L.id, y, ident[i], 16, ink) : "");
+        }).join(""));
+};
 /** COM bar, top right, mirrored: active toward the center, standby toward the edge. */
-export const comBar = ({ act, stby, tune = 1, w = 249, failed = [] }) => g("com-bar", `<path d="M${W - w} 0V45A10 10 0 0 0 ${W - w + 10} 55H${W}V0Z" fill="url(#nxi-bar)"/><path d="M${W - w} 0V45A10 10 0 0 0 ${W - w + 10} 55H${W}" fill="none" stroke="#808080"/>` +
-    ["C", "O", "M"].map((c, i) => t(1015, 18 + i * 17, c, 18, "#ffffff", "middle")).join("") +
-    t(1000, 23, 1, 16, "#ffffff", "middle") + t(1000, 47, 2, 16, "#ffffff", "middle") + groove(991, 2, 991, 53) +
-    [0, 1].map((i) => {
-        const y = 23 + i * 25;
-        if (failed[i])
-            return failX(W - w + 6, 3 + i * 25, w - 44, 24);
-        return t(871, y, act[i], 24, "#ffffff", "end") + (tune === i + 1 ? swap(884, 15 + i * 25) + tuneBox(897, 3 + i * 25, 90) : "") +
-            t(985, y, stby[i], 24, "#ffffff", "end");
-    }).join(""));
+export const comBar = ({ act, stby, tune = 1, w = 249, failed = [], pfd = false }) => {
+    const L = pfd ? RADIO.comPfd : RADIO.com;
+    return g("com-bar", `<path d="M${W - w} 0V45A10 10 0 0 0 ${W - w + 10} 55H${W}V0Z" fill="url(#nxi-bar)"/><path d="M${W - w} 0V45A10 10 0 0 0 ${W - w + 10} 55H${W}" fill="none" stroke="#808080"/>` +
+        ["C", "O", "M"].map((c, i) => t(L.lx, L.ly[i], c, L.ls, "#ffffff", "middle")).join("") +
+        t(L.nx, L.ny[0], 1, L.ns, "#ffffff", "middle") + t(L.nx, L.ny[1], 2, L.ns, "#ffffff", "middle") + L.div +
+        [0, 1].map((i) => {
+            const y = L.y0 + i * L.dy;
+            if (failed[i])
+                return failX(W - w + 6, L.box[1] + i * L.dy, w - 44, L.box[3]);
+            return t(L.ac, y, act[i], L.fs, "#ffffff", "end") + (tune === i + 1 ? swap(L.sw, y + L.swy) + tuneRect(L.box, i, L.dy) : "") +
+                t(L.sb, y, stby[i], L.fs, "#ffffff", "end");
+        }).join(""));
+};
 /** Class for markup that flashes once a second; the display keeps every flash in step with the clock. */
 export const FLASH = "nxi-flash";
 /** The style every NXi screen carries: text white unless filled, digits semibold, the flash. */
@@ -145,49 +162,51 @@ const vsArrow = (x, y, dir) => `<path transform="rotate(${dir < 0 ? 180 : 0} ${x
  * its reference, vertical armed (a second armed mode, GS or GP, at the far right).
  */
 export const statusBar = ({ from, to, dis, brg, lat, latArm, ap, vert, vertRef, vertDir = 0, vertArm, posInk = MAG, inks = {}, flash = {} }) => {
-    // The leg, as one group centered on x 402: each ident padded 3 each side, the symbol's cell 40 wide.
+    // The leg, as one group centered on x 402: each ident (23) padded 3 each side, the symbol's cell 40 wide.
     let leg = "";
     if (to) {
-        const wf = from ? textW(from, 20) + 6 : 0, wt = textW(to, 20) + 6, x0 = 402 - (wf + 40 + wt) / 2;
-        leg = (from ? t(x0 + 3, 21, from, 20, posInk) : "") + legArrow(x0 + wf, 1, !from) + t(x0 + wf + 43, 21, to, 20, posInk);
+        const wf = from ? fontW(from, 23) + 6 : 0, wt = fontW(to, 23) + 6, x0 = +(402 - (wf + 40 + wt) / 2).toFixed(2);
+        leg = (from ? t(x0 + 3, 21, from, 23, posInk) : "") + legArrow(x0 + wf, 1, !from) + t(x0 + wf + 43, 21, to, 23, posInk);
     }
     // A glideslope or glidepath armed with another mode takes the far right slot; the rest stay together.
     const words = vertArm.split(" ").filter(Boolean), gsgp = words.length > 1 && /^(GS|GP)$/.test(words[words.length - 1]);
     const arm1 = (gsgp ? words.slice(0, -1) : words).join(" "), arm2 = gsgp ? words[words.length - 1] : "";
-    return g("status-bar", `<path d="M259 0V45A10 10 0 0 0 269 55H754A10 10 0 0 0 764 45V0Z" fill="url(#nxi-bar)" stroke="#808080"/>` +
-        `<path d="M259 28H764" stroke="${STATUS_GRAY}" stroke-width="2"/>` + `<path d="M544 0V28" stroke="${STATUS_GRAY}" stroke-width="1.5"/>` + leg +
-        t(545, 21, "DIS", 14, LABEL_GRAY) + valUnit(574, 21, blanks(dis), 20, "NM", 14, posInk, "start") +
-        t(674, 21, "BRG", 14, LABEL_GRAY) + t(709, 21, blanks(brg), 20, posInk) +
-        t(270, 51, latArm, 20, inks.latArm ?? NEAR_WHITE, "start", flash.latArm ? FLASH : "") + t(320, 52, lat, 24, inks.lat ?? GREEN, "start", flash.lat ? FLASH : "") +
-        `<path d="M394 30V55M498 30V55" stroke="${STATUS_GRAY}" stroke-width="1.5"/>` +
-        t(441, 52, ap, 24, inks.ap ?? GREEN, "middle", flash.ap ? FLASH : "") +
-        t(502, 52, vert, 24, inks.vert ?? GREEN, "start", flash.vert ? FLASH : "") + (vertRef && vertDir ? vsArrow(567, 30, vertDir) : "") +
+    return g("status-bar", `<path d="M259 0V44.5A10 10 0 0 0 269 54.5H754A10 10 0 0 0 764 44.5V0Z" fill="url(#nxi-bar)" stroke="#808080"/>` +
+        // Figure 2-1: the rows split at y 25, the top row at x 541, the bottom row at 378 and 490; DIS and BRG 17, values 21.5.
+        `<path d="M259 25.5H764" stroke="${STATUS_GRAY}"/>` + `<path d="M541.5 0V25" stroke="${STATUS_GRAY}"/>` + leg +
+        t(544, 22, "DIS", 17, LABEL_GRAY) + valUnit(583.5, 22, blanks(dis), 21.5, "NM", 15.5, posInk, "start") +
+        t(667.5, 22, "BRG", 17, LABEL_GRAY) + t(708, 22, blanks(brg), 21.5, posInk) +
+        t(270, 51, latArm, 20, inks.latArm ?? NEAR_WHITE, "start", flash.latArm ? FLASH : "") + t(318, 52, lat, 24, inks.lat ?? GREEN, "start", flash.lat ? FLASH : "") +
+        `<path d="M378.5 26V54M490.5 26V54" stroke="${STATUS_GRAY}"/>` +
+        t(434, 52, ap, 24, inks.ap ?? GREEN, "middle", flash.ap ? FLASH : "") +
+        t(494, 52, vert, 24, inks.vert ?? GREEN, "start", flash.vert ? FLASH : "") + (vertRef && vertDir ? vsArrow(567, 30, vertDir) : "") +
         (vertRef ? t(631, 51, vertRef[0], 20, inks.vert ?? GREEN, "end") + t(633, 51, vertRef[1], 14, inks.vert ?? GREEN) : "") +
         t(713, 51, arm1, 18, inks.vertArm ?? NEAR_WHITE, "end", flash.vertArm ? FLASH : "") + (arm2 ? t(760, 51, arm2, 18, inks.vertArm ?? NEAR_WHITE, "end") : ""));
 };
-/** HDG/CRS style data field: 84 x 26 box, black at 50%; label 14 white, a space, value 20, centered together as one run. */
-export const dataBox = (x, y, label, value, fill = CYAN) => `<rect x="${x}" y="${y}" width="84" height="26" rx="5" fill="#000000" fill-opacity=".5"/>` +
-    `<text x="${x + 42}" y="${y + 20}" text-anchor="middle"><tspan font-size="14" style="fill:#ffffff">${label} </tspan><tspan font-size="20" style="fill:${fill}">${value}</tspan></text>`;
-/** Bottom strip background: y 680 to 735, notched about (461, 573) around the compass rose. */
+/** HDG/CRS style data field (Figure 2-2): 92 x 26 box, black at 50%; label 17 white at the left, value 21.5 at the right. */
+export const dataBox = (x, y, label, value, fill = CYAN) => `<rect x="${x}" y="${y}" width="92" height="26" rx="5" fill="#000000" fill-opacity=".5"/>` +
+    t(x + 3, y + 21, label, 17) + t(x + 89.5, y + 21, value, 21.5, fill, "end");
+/** Bottom strip background (Figure 2-1): y 682.5 to 738, notched about (460, 581.5) around the compass rose, radius 148. */
 export const strip = () => {
-    const NR = 147, NY = 573, RX = 461, cutX = +Math.sqrt(NR ** 2 - (680 - NY) ** 2).toFixed(2);
-    return g("strip", `<path d="M0 680H${RX - cutX}A${NR} ${NR} 0 0 0 ${RX + cutX} 680H${W}V735H0Z" fill="url(#nxi-strip)"/>`);
+    const NR = 148, NY = 581.5, RX = 460, cutX = +Math.sqrt(NR ** 2 - (682.5 - NY) ** 2).toFixed(2);
+    return g("strip", `<path d="M0 682.5H${RX - cutX}A${NR} ${NR} 0 0 0 ${RX + cutX} 682.5H${W}V738H0Z" fill="url(#nxi-strip)"/>`);
 };
+// The strip's lower row (Figure 2-1): baseline 733, labels 17.5 (XPDR 18), values 21.5.
 /** OAT box, lower row of the strip. oat: degrees C. */
-export const oatBox = (oat) => g("oat", t(3, 728, "OAT", 16) + `<text x="99" y="728" text-anchor="end"><tspan font-size="20">${oat}°</tspan><tspan font-size="14">C</tspan></text>`);
+export const oatBox = (oat) => g("oat", t(2, 733, "OAT", 17.5) + `<text x="89.5" y="733" text-anchor="end"><tspan font-size="21.5">${oat}°</tspan><tspan font-size="14">C</tspan></text>`);
 /** Transponder: code and mode in the given color (green replying in the air, white on ground or standby, #303030 off). */
-export const xpdrBox = (code, mode, fill = GREEN) => g("xpdr", t(715, 729, "XPDR", 18) + t(775, 729, code, 20, fill) + t(833, 729, mode, 20, fill));
+export const xpdrBox = (code, mode, fill = GREEN) => g("xpdr", t(723, 733, "XPDR", 18) + t(783, 733, code, 21.5, fill) + t(836, 733, mode, 21.5, fill));
 /** Time box: timer on the upper row, local clock on the lower. */
-export const timeBox = (tmr, lcl) => g("time", t(900, 703, "TMR", 16) + t(1015, 703, tmr, 20, "#ffffff", "end") + t(900, 728, "LCL", 16) + t(1015, 728, lcl, 20, "#ffffff", "end"));
+export const timeBox = (tmr, lcl) => g("time", t(902, 708, "TMR", 17.5) + t(1019.5, 708, tmr, 21.5, "#ffffff", "end") + t(902, 733, "LCL", 17.5) + t(1019.5, 733, lcl, 21.5, "#ffffff", "end"));
 /**
  * Transponder code entry (PDF 145): a block over the code column, typed digits dark from the left, a black cursor cell on
  * the next digit. fms: FMS knob entry, the first pair plain and the pair being set on a block.
  */
 export const xpdrEntry = (typed, mode, fill = GREEN, fms = false) => fms
-    ? g("xpdr", t(715, 729, "XPDR", 18) + t(777, 729, typed.slice(0, 2), 20, fill) + `<rect x="800" y="709" width="25" height="24" fill="${fill}"/>` +
-        t(801, 729, typed.slice(2), 20, PANEL_GRAY) + t(833, 729, mode, 20, fill))
-    : g("xpdr", t(715, 729, "XPDR", 18) + `<rect x="775" y="709" width="55" height="24" fill="${fill}"/>` + t(777, 729, typed, 20, PANEL_GRAY) +
-        (typed.length < 4 ? `<rect x="${777 + typed.length * 11.5}" y="711" width="11" height="20" fill="#000000"/>` : "") + t(833, 729, mode, 20, fill));
+    ? g("xpdr", t(723, 733, "XPDR", 18) + t(785, 733, typed.slice(0, 2), 21.5, fill) + `<rect x="810" y="712" width="24" height="26" fill="${fill}"/>` +
+        t(811, 733, typed.slice(2), 21.5, PANEL_GRAY) + t(836, 733, mode, 21.5, fill))
+    : g("xpdr", t(723, 733, "XPDR", 18) + `<rect x="783" y="712" width="51" height="26" fill="${fill}"/>` + t(785, 733, typed, 21.5, PANEL_GRAY) +
+        (typed.length < 4 ? `<rect x="${785 + typed.length * 12.5}" y="714" width="12" height="22" fill="#000000"/>` : "") + t(836, 733, mode, 21.5, fill));
 /** PFD popup window: 310 x 220 by default, lower right, above the softkeys; 3-unit border, title strip with a rule. sub: the nested dark gray kind. */
 export const pfdPopup = ({ title, body = "", w = 310, h = 220, x = W - 5 - w, y = 708 - h, sub = false }) => g("popup", `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="url(#nxi-popup${sub ? "-sub" : ""})" stroke="${FRAME_GRAY}" stroke-width="3"/>` +
     (title ? t(x + w / 2, y + 20, title, 16, CYAN, "middle") + `<path d="M${x} ${y + 28}h${w}" stroke="${FRAME_GRAY}"/>` : "") + body);
@@ -213,19 +232,19 @@ export const listRow = ({ x, y, w, h = 24, cells, cursor = false, magenta = fals
     if (cursor === true)
         out += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${hi}"/>`;
     else if (typeof cursor === "number") {
-        const c = cells[cursor], cw = c.w ?? textW(c.text, c.size ?? 16), left = c.anchor === "end" ? c.x - cw : c.anchor === "middle" ? c.x - cw / 2 : c.x;
+        const c = cells[cursor], cw = c.w ?? fontW(c.text, c.size ?? 16), left = c.anchor === "end" ? c.x - cw : c.anchor === "middle" ? c.x - cw / 2 : c.x;
         out += `<rect x="${left - 2}" y="${y + 1}" width="${cw + 4}" height="${h - 2}" fill="${hi}"/>`;
     }
     out += cells.map((c, i) => t(c.x, base, c.text, c.size ?? 16, cursor === true || cursor === i ? "#000000" : c.fill ?? NEAR_WHITE, c.anchor ?? "start")).join("");
     return out + (divider ? `<path d="M${x} ${y + h}h${w}" stroke="${FRAME_GRAY}"/>` : "");
 };
 /** Text under the cursor: a solid cyan box over the text, black text. */
-export const hiText = (x, y, s, size, anchor = "start", w = textW(s, size), fill = CYAN) => {
+export const hiText = (x, y, s, size, anchor = "start", w = fontW(s, size), fill = CYAN) => {
     const left = anchor === "end" ? x - w : anchor === "middle" ? x - w / 2 : x;
     return `<rect x="${+(left - 2).toFixed(1)}" y="${+(y - size * 0.85).toFixed(1)}" width="${+(w + 4).toFixed(1)}" height="${+(size * 1.1).toFixed(1)}" fill="${fill}"/>` + t(x, y, s, size, "#000000", anchor);
 };
 /** Arrow selector: cyan value with a small triangle each side, green when it can step that way, panel gray when not. */
-export const arrowSel = (x, y, s, size, { left = true, right = true, cursor = false, anchor = "start", w = textW(s, size) } = {}) => {
+export const arrowSel = (x, y, s, size, { left = true, right = true, cursor = false, anchor = "start", w = fontW(s, size) } = {}) => {
     const x0 = anchor === "end" ? x - w : anchor === "middle" ? x - w / 2 : x, th = size * 0.64, tw = th / 2, cy = y - size * 0.35;
     const tri = (tx, dir, on) => `<path d="M${+(tx + dir * tw).toFixed(1)} ${+cy.toFixed(1)}l${-dir * tw} ${-th / 2}v${th}Z" fill="${on ? GREEN : PANEL_GRAY}"/>`;
     return tri(x0 - 4, -1, left) + (cursor ? hiText(x0, y, s, size, "start", w) : t(x0, y, s, size, CYAN)) + tri(x0 + w + 4, 1, right);
@@ -293,7 +312,7 @@ export const failX = (x, y, w, h, red = true) => {
     return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" fill-opacity=".4"/><path d="M${x} ${y}L${x + w} ${y + h}M${x} ${y + h}L${x + w} ${y}" stroke="${c}" stroke-width="3"/>`;
 };
 /** Small annunciation box (LOW ALT, TRAFFIC, DR and the like), bottom left at (x, y). */
-export const flagBox = (x, y, s, { fill = YELLOW, ink = "#000000", size = 16, pad = 4 } = {}, w = textW(s, size) + 2 * pad) => `<rect x="${x}" y="${y - size - 3}" width="${+w.toFixed(1)}" height="${size + 5}" rx="4" fill="${fill}"/>` + t(+(x + w / 2).toFixed(1), y - 1, s, size, ink, "middle");
+export const flagBox = (x, y, s, { fill = YELLOW, ink = "#000000", size = 16, pad = 4 } = {}, w = fontW(s, size) + 2 * pad) => `<rect x="${x}" y="${y - size - 3}" width="${+w.toFixed(1)}" height="${size + 5}" rx="4" fill="${fill}"/>` + t(+(x + w / 2).toFixed(1), y - 1, s, size, ink, "middle");
 /** Traffic symbol, about 21 across. kind: ta (yellow disc), prox (white diamond), other (hollow diamond); rel: relative altitude; trend: +1 climbing, -1 descending. */
 export const trafficSym = (x, y, { kind = "ta", rel = "", trend = 0 } = {}) => {
     const ink = kind === "ta" ? YELLOW : "#ffffff", d = `M${x} ${y - 10.5}L${x + 10.5} ${y}L${x} ${y + 10.5}L${x - 10.5} ${y}Z`;

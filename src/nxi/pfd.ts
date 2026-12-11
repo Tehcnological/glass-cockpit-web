@@ -16,7 +16,7 @@ import { drawNxiMap } from "./map-draw.js";
 import { eisStrip, engineDraw } from "./mfd-draw.js";
 import { NXI, PARENTS, nxiUi, type NxiKey } from "./profile.js";
 import {
-  DEFS, SCREEN_STYLE, syncFlash, FLASH, mapBox, northArrow, groupBox, CYAN, GREEN, YELLOW, MAG, LGRAY, NEAR_WHITE, DIS_GRAY, t, valUnit, hiText, button, blanks, popDivider, scrollBar, mapAirport, deg3, textW,
+  DEFS, SCREEN_STYLE, syncFlash, FLASH, mapBox, northArrow, groupBox, CYAN, GREEN, YELLOW, MAG, LGRAY, NEAR_WHITE, DIS_GRAY, t, valUnit, hiText, button, blanks, popDivider, scrollBar, mapAirport, deg3, fontW,
   type SoftkeyDraw, type PopupDraw,
 } from "./kit.js";
 
@@ -57,8 +57,8 @@ export class NxiPfd {
     this.layer = screen.lastElementChild as SVGGElement;
     this.c = new PfdController({
       draw: () => this.draw(), onChange: (p: PfdChange) => this.options.onChange?.(p), onInput: (i) => this.options.onInput?.(i),
-      // The inset as drawn (244 x 232, range at half its height). shortcut: reversionary's wider inset pans at this width too.
-      startup: options.startup, inset: { w: 244, h: 232, px: 116, bar: 32 },
+      // The inset as drawn (242 x 226, range at half its height). shortcut: reversionary's wider inset pans at this width too.
+      startup: options.startup, inset: { w: 242, h: 226, px: 113, bar: 32 },
     }, NXI);
     this.clock = setInterval(() => this.c.tick() || this.draw(), 1000);
     if (options.bezel) this.unbezel = bezelInput(svg, (i) => this.input(i), options.afcsKeys ?? false);
@@ -185,18 +185,18 @@ export class NxiPfd {
     // Reversionary mode (PDF 29, 119): the engine strip down the left, OAT right of it, the inset map lower right.
     const rev = s.reversionary;
     if (rev) { draw.oatX = 150; draw.extra = eisStrip(engineDraw(s.engine), "normal"); }
-    // The inset: 244 x 232 at the lower left, or the lower right (314 wide) in reversionary mode.
-    const slot = rev ? { x: 710, y: 471, w: 314, h: 232 } : { x: 0, y: 471, w: 244, h: 232 };
+    // The inset (Figure 5-1): 242 x 226 at the lower left, or the lower right (314 wide) in reversionary mode.
+    const slot = rev ? { x: 710, y: 481, w: 314, h: 226 } : { x: 0, y: 481, w: 242, h: 226 };
     if (n.layout === "inset" && v.on) {
       // Pan mode (joystick push): the map moves under the pointer, with its info bar (as the classic inset).
       const geo = { ...slot, cx: slot.x + slot.w / 2, cy: slot.y + slot.h / 2, px: slot.h / 2 };
       draw.inset = { ...slot, body: this.map(s, v.range, v.dcltr, geo, "NORTH UP", v.pan?.center) + (v.pan && v.info ? panMarkup(v.pan, v.info, geo, 12) : "") };
     }
-    if (n.layout === "hsi" && !ua) draw.hsiMap = { body: this.map({ ...s, heading: draw.hdg }, v.range, v.dcltr, { x: 284, y: 458, w: 350, h: 350, cx: 459, cy: 633, px: 175 }, "HDG UP"), range: rangeParts(v.range) };
+    if (n.layout === "hsi" && !ua) draw.hsiMap = { body: this.map({ ...s, heading: draw.hdg }, v.range, v.dcltr, { x: 284.5, y: 466, w: 351, h: 351, cx: 460, cy: 641.5, px: 175.5 }, "HDG UP"), range: rangeParts(v.range) };
     const w = c.windowView(), f = c.fplView();
     const popup = w ? this.windowPopup(w) : f ? this.fplPopup(f) : null;
     if (popup) draw.popups.push(popup);
-    if (s.wind === null && u.wind && !ua) draw.extra = (draw.extra ?? "") + t(286.5, 469, "NO WIND DATA", 14, "#ffffff", "middle");
+    if (s.wind === null && u.wind && !ua) draw.extra = (draw.extra ?? "") + t(289, 489, "NO WIND DATA", 14, "#ffffff", "middle");
     if (afcs?.alert.text) draw.top = `<rect x="155" y="58" width="85" height="20" rx="3" fill="#000000" stroke="#ffffff"/>` + t(197.5, 74, esc(afcs.alert.text), 16, AFCS_INK[afcs.alert.color], "middle", afcs.alert.flash ? FLASH : "");
     return draw;
   }
@@ -204,9 +204,9 @@ export class NxiPfd {
   private map(s: PfdState, range: number, dcltr: number, m: { x: number; y: number; w: number; h: number; cx: number; cy: number; px: number }, orientation: "NORTH UP" | "HDG UP" = "NORTH UP", center?: LatLon) {
     const md = { ...s, range, orientation, center };
     if (orientation !== "NORTH UP") return drawNxiMap(md, m, dcltr);
-    // The inset's indicators: the orientation at the top left, the range box in a row under it, the north arrow below.
+    // The inset's indicators (Figure 5-1): the orientation at the top left, the range box under it (text 13), the north arrow below.
     const [r, u] = rangeParts(range);
-    return drawNxiMap(md, m, dcltr) + mapBox(m.x + 2, m.y + 2, "NORTH UP", "", 16) + mapBox(m.x + 2, m.y + 24, r, u, 16) + northArrow(m.x + 16, m.y + 63, 26);
+    return drawNxiMap(md, m, dcltr) + mapBox(m.x + 3, m.y + 3, "NORTH UP", "", 13) + mapBox(m.x + 3, m.y + 22, r, u, 13) + northArrow(m.x + 16, m.y + 56, 26);
   }
 
   private fplPopup(f: { rows: Record<string, string>[]; active: number; name: string }): PopupDraw {
@@ -283,7 +283,7 @@ export class NxiPfd {
         const body = (w.act ? t(L, 540, blanks(esc(id)), 18, CYAN) : hiText(L, 540, blanks(esc(id)), 18)) + t(797, 540, esc(w.city), 18, CYAN) +
           t(L, 563, esc(w.name), 18, CYAN) + popDivider(X + 4, R - 4, 575) +
           // ALT and Offset in columns 185 and 115 wide, each value 4 after its label; MSL after an airport's altitude.
-          t(L, 598, "ALT", 14, LGRAY) + t(L + 28, 598, `${blanks("_____")}FT`, 14, CYAN) + (s.airports.some((a) => a.id === w.id) ? t(L + 28 + textW("_____FT", 14) + 9, 598, "MSL", 14, CYAN) : "") +
+          t(L, 598, "ALT", 14, LGRAY) + t(L + 28, 598, `${blanks("_____")}FT`, 14, CYAN) + (s.airports.some((a) => a.id === w.id) ? t(L + 28 + fontW("_____FT", 14) + 9, 598, "MSL", 14, CYAN) : "") +
           t(L + 185, 598, "Offset", 14, LGRAY) + t(L + 230, 598, "+0NM", 14, CYAN) +
           popDivider(X + 4, R - 4, 610) +
           t(L, 633, "BRG", 13.5, "#b7b7b7") + t(758, 633, w.crs === null ? blanks("___°") : deg3(w.crs), 18, NEAR_WHITE) + t(880, 633, "DIS", 13.5, "#b7b7b7") +
