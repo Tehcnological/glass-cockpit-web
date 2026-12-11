@@ -64,6 +64,12 @@ const needle = (d: string, ink: string, hollow: boolean, outline = 1) => hollow
 const bar = (x: number, y: number, w: number, h: number) => { const q = w / 2;
   return `M${x} ${y + q}A${q} ${q} 0 0 1 ${x + w} ${y + q}V${y + h - q}A${q} ${q} 0 0 1 ${x} ${y + h - q}Z`; };
 
+/** An altitude as hundreds (with its sign) and the last two digits, padded when hundreds lead: 4037 "40" "37", -50 "-" "50". */
+export const selAltRuns = <T>(ft: number, f: (big: string, small: string) => T): T => {
+  const a = Math.abs(ft), h = Math.trunc(a / 100), last = a % 100;
+  return f(`${ft < 0 ? "-" : ""}${h || ""}`, h ? String(last).padStart(2, "0") : String(last));
+};
+
 /** The PFD's screen markup (the caller supplies the <svg> and DEFS). */
 export function drawPfd(s: PfdDraw): string {
   const F = s.fail ?? {};
@@ -213,7 +219,7 @@ export function drawPfd(s: PfdDraw): string {
     `<path d="${notchR(706, 95, 8, 16, 8, 4, 2)}" fill="${saInk}"/>` +
     // Hundreds of feet then the last two digits smaller, as on the tape; a single 0 at zero; dashes with none.
     (s.selAlt == null ? t(790, 104, "----", 24, saInk, "end") : s.selAlt === 0 ? t(790, 104, "0", 20, saInk, "end")
-      : valUnit(790, 104, Math.trunc(s.selAlt / 100) || "", 24, String(Math.abs(s.selAlt) % 100).padStart(s.selAlt >= 100 ? 2 : 1, "0"), 20, saInk, "end")));
+      : selAltRuns(s.selAlt, (big, small) => valUnit(790, 104, big, 24, small, 20, saInk, "end"))));
   // VNAV target altitude (PDF 77), magenta beside the selected altitude box.
   if (s.vnavTarget != null) m += g("vnav-target",
     `<rect x="813" y="80" width="60" height="25" rx="3" fill="#000000" stroke="#606060"/>` + t(843, 100, s.vnavTarget, 20, MAG, "middle"));
