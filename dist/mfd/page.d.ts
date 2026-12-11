@@ -2,7 +2,7 @@ import { type Airport } from "../nav.js";
 import type { LatLon, MapPoint } from "../map.js";
 import type { Pan } from "../pan.js";
 import type { Setup } from "../aux-pages.js";
-import type { MfdState } from "../mfd-controller.js";
+import type { MfdProfile, MfdState } from "../mfd-controller.js";
 import type { DirectToPage, PageMenuPage, ProceduresPage } from "./windows.js";
 import type { FplToolPage, WaypointEntryPage } from "./fpl.js";
 import type { MapSetupPage } from "./map.js";
@@ -48,6 +48,7 @@ export interface Mfd {
     readonly s: MfdState;
     readonly ui: MfdUi;
     readonly windows: MfdWindows;
+    readonly profile: MfdProfile;
     /** Milliseconds, as Date.now. */ now(): number;
     change(patch: Partial<MfdState>): void;
     go(group: string, page: string): void;

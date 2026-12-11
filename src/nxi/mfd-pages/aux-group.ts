@@ -139,7 +139,7 @@ export const AUX_PAGES: Record<string, PageDraw> = {
   },
 
   // System Setup (PDF 50): three columns of group boxes, labels in title gray and values 20; the settings this package
-  // carries out cyan, the rest shown at their defaults. Page Navigation is ours (the controller's own setting).
+  // carries out cyan, the rest shown at their defaults. No Page Navigation box, as in Figure 1-10 (`setupHidden`).
   SystemSetup(c, page) {
     const v = (page as SystemSetupPage).view(), u = v.setup, now = v.now, mv = c.state.magVar;
     const COLS = [[169, 265], [454, 266], [740, 265]];
@@ -167,7 +167,6 @@ export const AUX_PAGES: Record<string, PageDraw> = {
       group(1, "Airspace Alerts", [["Altitude Buffer", "200", "FT"], ["CL B/TMA/AWY", "On"], ["CL C/CTA", "On"], ["CL A/D", "On"], ["Restricted", "On"], ["MOA (Military)", "On"], ["Other", "On"]]) +
       group(1, "Arrival Alert", [["Distance", "On 1.0", "NM"]]) +
       group(1, "Flight Director", [["Format Active", "Single Cue"]]) +
-      group(1, "Page Navigation", idx("PAGE NAVIGATION")) +
       group(2, "MFD Data Bar Fields", idx("MFD DATA BAR FIELDS")) +
       group(2, "GPS CDI", [...idx("GPS CDI"), ["System CDI", cdi === "AUTO" ? "2.0NM" : cdi]]) +
       group(2, "COM Configuration", [["Channel Spacing", "25.0 kHz"]]) +

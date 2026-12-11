@@ -93,7 +93,8 @@ test("the flight plan's View level: Wide adds fuel, time and bearing columns, CU
   const narrow = draw();
   assert.ok(balanced(narrow));
   assert.match(narrow, />Approach - ILS RWY 36</);
-  assert.doesNotMatch(narrow, />FUEL</);
+  assert.doesNotMatch(narrow, />Fuel REM</);
+  assert.match(narrow, />\(NM\)</);
   // The origin and runway fix leave ALT empty; the missed approach leg shows its altitude, FT at 75%.
   assert.match(narrow, /<tspan font-size="20">6600<\/tspan><tspan font-size="15">FT/);
   assert.doesNotMatch(narrow, />1400</);
@@ -105,10 +106,11 @@ test("the flight plan's View level: Wide adds fuel, time and bearing columns, CU
   assert.ok(v.wide && v.cum);
   const wide = draw();
   assert.ok(balanced(wide));
-  assert.match(wide, />FUEL</);
+  assert.match(wide, />Fuel REM</);
+  assert.match(wide, />\(GAL\)</);
   assert.match(wide, />CUM</);
   assert.doesNotMatch(wide, />DIS</);
-  assert.match(wide, />\d+GL\/\d:\d\d</);
+  assert.match(wide, /<tspan font-size="20">\d+<\/tspan><tspan font-size="14">GAL<\/tspan><tspan font-size="20"> \/ \d\+\d\d</);
 
 });
 
@@ -152,11 +154,11 @@ test("Wide view: pan mode ends and stays off, the page redraws with the clock; a
 });
 
 test("Wide view cells: fuel and endurance, ETE, ETA by the time format", () => {
-  assert.equal(fuelCell(50, 10, 1800), "45GL/4:30");
-  assert.equal(fuelCell(50, 10, null), "50GL/_:__");
-  assert.equal(fuelCell(50, 0, 600), "50GL/_:__");
-  assert.equal(fuelCell(200, 10, 0), "200GL/_:__");
-  assert.equal(fuelCell(5, 10, 3600), "0GL/_:__");
+  assert.equal(fuelCell(50, 10, 1800), "45GAL / 4+30");
+  assert.equal(fuelCell(50, 10, null), "50GAL / __+__");
+  assert.equal(fuelCell(50, 0, 600), "50GAL / __+__");
+  assert.equal(fuelCell(200, 10, 0), "200GAL / __+__");
+  assert.equal(fuelCell(5, 10, 3600), "0GAL / __+__");
   assert.equal(eteCell(312), "05:12");
   assert.equal(eteCell(5700), "01:35");
   assert.equal(eteCell(null), "__:__");
@@ -185,15 +187,21 @@ test("the waypoint submenu, the Delete Flight Plan question and the Along Track 
   w.directTo.fms(false, 1);
   w.directTo.fms(false, 1); // Airway: empty
   assert.match(WINDOWS.DirectTo(c, w.directTo), />NONE</);
-  // Delete Flight Plan: the message window, OK or CANCEL.
+  // Delete Flight Plan, Invert and Remove: the message window, OK or Cancel (Figure 8-52).
   const fpl = c.page("ActiveFlightPlanNarrow");
   fpl.ask({ title: "", lines: ["Delete all waypoints", "in flight plan?"], yes: "YES", no: "NO", patch: () => null });
   m = FPL_WINDOWS.FplTool(c, w.fplTool);
   assert.ok(balanced(m));
   assert.match(m, /fill:#000000"[^>]*>OK</);
   assert.match(m, />or</);
-  assert.match(m, />CANCEL</);
+  assert.match(m, />Cancel</);
   assert.doesNotMatch(m, />YES</);
+  fpl.ask({ title: "", lines: ["Remove KDVT?"], yes: "YES", no: "NO", patch: () => null });
+  m = FPL_WINDOWS.FplTool(c, w.fplTool);
+  assert.match(m, />Remove KDVT\?</);
+  assert.match(m, />OK</);
+  assert.match(m, />Cancel</);
+  assert.doesNotMatch(m, />NO</);
   // ATK: the parent waypoint, ATK, the offset under the cursor and NM.
   m = FPL_WINDOWS.FplTool(c, w.fplTool.open("Create ATK Offset Waypoint", 2));
   assert.ok(balanced(m));
