@@ -8,11 +8,11 @@ import { runwayHeading } from "../dist/nxi/map-draw.js";
 import { surfaceName } from "../dist/nxi/mfd-pages/page.js";
 import { MAP_PAGES, vsdScales } from "../dist/nxi/mfd-pages/map.js";
 
-test("titles take an en dash with spaces, except the NRST group's hyphen; System Setup is page 1", () => {
+test("titles take an en dash with spaces, the NRST group's too; System Setup is page 1", () => {
   assert.equal(NXI_TITLES.NavigationMap, "Map – Navigation Map");
   assert.equal(NXI_TITLES.ActiveFlightPlanNarrow, "FPL – Active Flight Plan");
   assert.equal(NXI_TITLES.SystemSetup, "Aux – System Setup 1");
-  assert.equal(NXI_TITLES.NearestAirports, "NRST - Nearest Airports");
+  assert.equal(NXI_TITLES.NearestAirports, "NRST – Nearest Airports");
   assert.equal(NXI_PAGE_NAMES.SystemSetup, "System Setup");
   assert.equal(NXI_PAGE_NAMES.TrafficMap, "Traffic Map");
   assert.equal(NXI_PAGE_NAMES.NearestVOR, "Nearest VOR");
@@ -107,4 +107,43 @@ test("the page menu scrolls past 17 options to keep the cursor's option shown", 
   const m = pageMenu(items, 18);
   assert.match(m, />Option 19</);
   assert.doesNotMatch(m, />Option 1</);
+});
+
+test("Map Opt follows Table 1-5: Traffic, Up, Inset, Terrain, AWY, NXRD, DL LTNG, METAR, Legend; Up steps TRK, HDG, North", () => {
+  const c = new MfdController({ later: () => () => {} }, NXI_MFD);
+  c.ui.menu = "map";
+  assert.deepEqual(c.softkeys().map((k) => k.label), ["Traffic", "Up", "Inset", "Terrain", "AWY", "NXRD", "DL LTNG", "METAR", "Legend", "", "Back", ""]);
+  const up = () => c.softkeys()[1];
+  assert.equal(up().value, "North");
+  up().act();
+  assert.equal(c.state.orientation, "TRACK UP");
+  assert.equal(up().value, "TRK");
+  up().act();
+  assert.equal(c.state.orientation, "HDG UP");
+  up().act();
+  assert.equal(c.state.orientation, "NORTH UP");
+  assert.equal(c.softkeys()[4].value, "Off");
+});
+
+test("System Setup has no Page Navigation box on the NXi, and the cursor skips its fields", async () => {
+  const { SETUP_FIELDS } = await import("../dist/aux-pages.js");
+  const c = new MfdController({ later: () => () => {} }, NXI_MFD);
+  const page = c.page("SystemSetup");
+  page.toggleCrsr();
+  const seen = [];
+  for (let i = 0; i < SETUP_FIELDS.length; i++) { seen.push(SETUP_FIELDS[page.view().at].box); page.fms(true, 1); }
+  assert.ok(!seen.includes("PAGE NAVIGATION"));
+  assert.ok(seen.includes("GPS CDI"));
+  for (let i = 0; i < SETUP_FIELDS.length; i++) page.fms(true, -1);
+  assert.equal(page.view().at, 0);
+  const { AUX_PAGES } = await import("../dist/nxi/mfd-pages/aux-group.js");
+  assert.doesNotMatch(AUX_PAGES.SystemSetup(c, page), /Page Navigation/);
+});
+
+test("latitude and longitude in the Pilot's Guide's HDDD°MM.MM' format", async () => {
+  const { latLon } = await import("../dist/nav.js");
+  assert.equal(latLon(40.158667, "N", "S"), "N 40°09.52'");
+  assert.equal(latLon(-89.335, "E", "W"), "W089°20.10'");
+  assert.equal(latLon(-33.5, "N", "S"), "S 33°30.00'");
+  assert.equal(latLon(5.99999, "N", "S"), "N 06°00.00'");
 });

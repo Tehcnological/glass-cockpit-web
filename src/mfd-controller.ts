@@ -145,6 +145,8 @@ export interface MfdProfile {
   keys(c: MfdController): Key[];
   /** Each page's PAGE MENU options; a page without has none (MENU does nothing). */
   pageMenus: PageFns<MenuOption[]>;
+  /** AUX - SYSTEM SETUP boxes the skin leaves out (`SETUP_FIELDS` box names); the cursor skips their fields. */
+  setupHidden?: readonly string[];
 }
 
 /** What the controller needs from its host. All optional: without them it runs headless on the real clock. */

@@ -22,10 +22,13 @@ export function nearest(list, lat, lon, magVar, n = 25) {
         .sort((a, b) => a.dist - b.dist)
         .slice(0, n);
 }
-// setTextElementLat / Lon: N33°25.92'
+// setTextElementLat / Lon: N 33°05.92', W112°04.98'. Departs from FG1000, whose sprintf space-pads the degrees, leaves
+// the minutes unpadded and takes them as hundredths of a degree: the Pilot's Guide shows HDDD°MM.MM' (N  40°09.52',
+// W089°20.10'). Rounded to the hundredth of a minute first, so 59.996' carries a degree.
 export const latLon = (v, pos, neg) => {
-    const a = Math.abs(v);
-    return `${v >= 0 ? pos : neg}${Math.floor(a)}°${((a % 1) * 60).toFixed(2)}'`;
+    const h = Math.round(Math.abs(v) * 6000), lat = pos === "N";
+    const deg = String(Math.floor(h / 6000)).padStart(lat ? 2 : 3, "0"), min = ((h % 6000) / 100).toFixed(2).padStart(5, "0");
+    return `${v >= 0 ? pos : neg}${lat ? " " : ""}${deg}°${min}'`;
 };
 /** The best approach type an airport has, as the PFD's NRST window shows it. */
 export function bestApproach(a) {

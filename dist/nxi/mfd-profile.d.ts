@@ -1,5 +1,5 @@
 import type { MfdController, MfdProfile } from "../mfd-controller.js";
-/** The page titles as the NXi shows them, "Group – Page" with an en dash; the NRST group's keep a hyphen. */
+/** The page titles as the NXi shows them, "Group – Page" with an en dash (Figures 1-9, 5-27, 5-31). */
 export declare const NXI_TITLES: Record<string, string>;
 /** Page names to show in the page group window. */
 export declare const NXI_PAGE_NAMES: Record<string, string>;

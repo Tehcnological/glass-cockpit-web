@@ -19,8 +19,14 @@ export class SystemSetupPage extends AuxPage {
         this.at = 0;
     }
     fms(outer, d) {
-        if (outer)
-            this.at = clamp(this.at + (d > 0 ? 1 : -1), 0, SETUP_FIELDS.length - 1);
+        if (outer) {
+            const hidden = this.m.profile.setupHidden ?? [], step = d > 0 ? 1 : -1;
+            let i = this.at + step;
+            while (hidden.includes(SETUP_FIELDS[i]?.box))
+                i += step;
+            if (SETUP_FIELDS[i])
+                this.at = i;
+        }
         else {
             const s = this.m.ui.setup;
             stepSetup(s, this.at, d);

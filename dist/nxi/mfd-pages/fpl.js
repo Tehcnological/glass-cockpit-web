@@ -1,5 +1,5 @@
 import { bearingDistance, latLon, planName } from "../../nav.js";
-import { holdRow, MENU_QUESTIONS } from "../../fpl-tools.js";
+import { holdRow } from "../../fpl-tools.js";
 import { fplView } from "../mfd-profile.js";
 import { firstRow } from "../../ui-model.js";
 import { CYAN, MAG, GREEN, NEAR_WHITE, LGRAY, DIS_GRAY, PANEL_GRAY, MFD_PANEL, fontW, WIN_GRAY, TITLE_GRAY, VAL_WHITE, EDGE_GRAY, W, H, t, groupBox, button, scrollBar, mfdWindow, mapBox, valUnit, deg3 } from "../kit.js";
@@ -27,12 +27,17 @@ const FPL_ROWS = 10, WIDE_ROWS = 5, PITCH = 32, LIST_Y = 152;
 // The wide view: the map under the plan box, as wide as the narrow view's.
 const WIDE_TOP = LIST_Y + WIDE_ROWS * PITCH + 8 + 6, WIDE_MAP = { ...FPL_MAP, y: WIDE_TOP, h: AREA.y + AREA.h - WIDE_TOP, cy: (WIDE_TOP + AREA.y + AREA.h) / 2, px: (AREA.y + AREA.h - WIDE_TOP) / 4 };
 const p2 = (n) => String(n).padStart(2, "0");
-/** Wide view FUEL: fuel left at the waypoint in whole gallons and the endurance then (h:mm); `sec` from the aircraft,
+/** Wide view Fuel REM (Figure 5-48): fuel left at the waypoint in whole gallons and the endurance then (h+mm); `sec` from the aircraft,
  * null under 30 kt (the fuel now, no endurance). No endurance with no fuel left, at 10 hours or more, or with no flow. */
 export function fuelCell(fuel, ff, sec) {
     const left = sec === null ? fuel : Math.max(0, fuel - (ff * sec) / 3600), h = left / ff;
-    return `${Math.round(left)}GL/${sec === null || ff < 0.1 || !(left > 0) || h >= 10 ? "_:__" : `${Math.floor(h)}:${p2(Math.floor((h * 60) % 60))}`}`;
+    return `${Math.round(left)}GAL / ${sec === null || ff < 0.1 || !(left > 0) || h >= 10 ? "__+__" : `${Math.floor(h)}+${p2(Math.floor((h * 60) % 60))}`}`;
 }
+/** The Wide view's fuel cell as drawn: GAL in the unit size. */
+const fuelText = (x, y, s1) => {
+    const [n, rest] = s1.split("GAL");
+    return `<text x="${x}" y="${y}" text-anchor="end" style="fill:${NEAR_WHITE}"><tspan font-size="20">${n}</tspan><tspan font-size="14">GAL</tspan><tspan font-size="20">${gaps(rest)}</tspan></text>`;
+};
 /** Wide view ETE: mm:ss under an hour, hh:mm from one; null (under 30 kt) or past 99 hours, blank. */
 export function eteCell(sec) {
     if (sec === null || sec >= 99 * 3600)
@@ -149,7 +154,7 @@ export const FPL_PAGES = {
                 if (wide && !flown) {
                     const sec = gs && !isNaN(along[i]) ? (along[i] / gs) * 3600 : null, legSec = sec === null ? null : view.cum ? sec : ((d ?? 0) / gs) * 3600;
                     const cell = (x, s1) => t(x, y, gaps(s1), 20, NEAR_WHITE, "end");
-                    more = cell(wc.fuel, fuelCell(fuel, ff, sec)) + cell(wc.ete, eteCell(legSec)) + cell(wc.eta, etaCell(sec === null ? null : c.now() + sec * 1000, c.ui.setup)) +
+                    more = fuelText(wc.fuel, y, fuelCell(fuel, ff, sec)) + cell(wc.ete, eteCell(legSec)) + cell(wc.eta, etaCell(sec === null ? null : c.now() + sec * 1000, c.ui.setup)) +
                         (p ? cell(wc.brg, deg3(bearingDistance(s.lat, s.lon, p.lat, p.lon).brg - s.magVar)) : "");
                 }
             }
@@ -171,11 +176,14 @@ export const FPL_PAGES = {
         }
         if (rows.length > N)
             list += scrollBar(1012, LIST_Y, LIST_Y + N * PITCH, top / rows.length, (top + N) / rows.length);
-        // DTK, DIS (CUM with View > CUM) and ALT 14 white, left edges 170, 250 and 320 from the content's left; Wide adds FUEL
-        // over REM, ETE, ETA and BRG right-aligned.
-        const hr = (x, s1, y = 140) => t(x, y, s1, 14, "#ffffff", "end");
-        const heads = t(CL + 170, 140, "DTK", 14) + t(CL + 250, 140, view.cum ? "CUM" : "DIS", 14) + t(CL + 320, 140, "ALT", 14) +
-            (wide ? hr(CL + 534, "FUEL", 125) + hr(CL + 534, "REM") + hr(CL + 634, "ETE") + hr(CL + 754, "ETA") + hr(CL + 829, "BRG") : "");
+        // Headers 14 white, each centered over its column's values (Figure 5-48): DTK, DIS (CUM with View > CUM) over (NM),
+        // ALT; Wide adds Fuel REM over (GAL), and ETE, ETA and BRG on the units' line.
+        const mid = (right, sample, unit = "") => +(right - (fontW(sample, 20) + fontW(unit, 14)) / 2).toFixed(1);
+        const hd = (x, s1, y = 127) => t(x, y, s1, 14, "#ffffff", "middle"), un = (x, s1) => t(x, 142, s1, 11, "#ffffff", "middle");
+        const xDis = mid(col.dis, "00.0"), xFuel = mid(wc.fuel, fuelCell(fuel, ff, 0).replace("GAL", ""), "GAL");
+        const heads = hd(mid(col.dtk, "000°"), "DTK") + hd(xDis, view.cum ? "CUM" : "DIS") + un(xDis, "(NM)") + hd(mid(col.alt, "00000", "FT"), "ALT") +
+            (wide ? hd(xFuel, "Fuel REM") + un(xFuel, "(GAL)") + hd(mid(wc.ete, "00:00"), "ETE", 142) +
+                hd(mid(wc.eta, etaCell(c.now(), c.ui.setup)), "ETA", 142) + hd(mid(wc.brg, "000°"), "BRG", 142) : "");
         const planBottom = LIST_Y + N * PITCH + 8;
         const plan = groupBox({ x: bx, y: 73, w: bw, h: planBottom - 73, title: "Active Flight Plan", body: t(CL + 42, 108, esc(planName(v.points)), 20, CYAN) + heads + `<path d="M${bx} 150H${bx + bw}" stroke="${EDGE_GRAY}" stroke-width="2"/>` + list });
         // Active VNV Profile: the active waypoint and its altitude; no vertical navigation here, so the rest stays dashed.
@@ -304,13 +312,12 @@ export const FPL_WINDOWS = {
     },
     // The flight plan's tool window (Closest Point of FPL, Parallel Track, ATK offset, holds) and its questions (Activate
     // Leg, Remove?): the model's rows, the title on top, labels left and values right, the row under the cursor cyan.
-    // The Delete Flight Plan question (and Invert and Remove) is the message window, OK or CANCEL; Create ATK Offset
+    // Untitled questions (Delete Flight Plan, Invert, Remove) are the message window, OK or Cancel (Figure 8-52); Create ATK Offset
     // Waypoint is its own small window under the flight plan row under the cursor.
     FplTool(c, page) {
         const rows = page.view().rows, x = 730, w = 290, L = x + 18, R = x + w - 18;
         if (rows[0]?.title && !rows[0].label) {
-            const lines = rows.slice(1, -2).map((r) => r.label), del = lines.join(" ") === MENU_QUESTIONS["Delete Flight Plan"].join(" ");
-            return messageWindow(lines, del ? "OK" : rows.at(-2).label, del ? "CANCEL" : rows.at(-1).label, !!rows.at(-2).cur);
+            return messageWindow(rows.slice(1, -2).map((r) => r.label), "OK", "Cancel", !!rows.at(-2).cur);
         }
         if (rows[0]?.label === "ALONG TRACK OFFSET") {
             const v = c.page("ActiveFlightPlanNarrow").view(), wide = fplView(c).wide, n = wide ? WIDE_ROWS : FPL_ROWS, lay = listLayout(v, n), r = lay.rowOf(v.sel ?? -1);

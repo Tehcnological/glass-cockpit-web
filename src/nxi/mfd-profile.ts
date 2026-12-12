@@ -18,7 +18,7 @@ const showVsd = (c: MfdController, show: boolean) => {
   if (c.ui.pan) c.ui.pan = panMove(c.ui.pan, 0, 0, c.panView());
 };
 
-/** The page titles as the NXi shows them, "Group – Page" with an en dash; the NRST group's keep a hyphen. */
+/** The page titles as the NXi shows them, "Group – Page" with an en dash (Figures 1-9, 5-27, 5-31). */
 export const NXI_TITLES: Record<string, string> = {
   NavigationMap: "Map – Navigation Map", ChartsVFR: "Map – IFR/VFR Charts", TrafficMap: "Map – Traffic Map", WeatherDataLink: "Map – Weather Data Link", TAWSB: "Map – TAWS-B",
   AirportInfo: "WPT – Airport Information", IntersectionInfo: "WPT – Intersection Information", NDBInfo: "WPT – NDB Information", VORInfo: "WPT – VOR Information",
@@ -27,9 +27,9 @@ export const NXI_TITLES: Record<string, string> = {
   MaintenanceLogs: "Aux – Maintenance Logs", SystemStatus: "Aux – System Status", ADSBStatus: "Aux – ADS-B Status", Databases: "Aux – Databases",
   ActiveFlightPlanNarrow: "FPL – Active Flight Plan", FlightPlanCatalog: "FPL – Flight Plan Catalog", TaxiRoute: "FPL – Taxi Route",
   Checklist: "CHKLST – Checklist",
-  NearestAirports: "NRST - Nearest Airports", NearestGlide: "NRST - Nearest Glide", NearestIntersections: "NRST - Nearest Intersections", NearestNDB: "NRST - Nearest NDB",
-  NearestVOR: "NRST - Nearest VOR", NearestVRP: "NRST - Nearest VRP", NearestUserWaypoints: "NRST - Nearest User WPTS", NearestFrequencies: "NRST - Nearest Frequencies",
-  NearestAirspaces: "NRST - Nearest Airspaces", DirectTo: "Direct To", Procedures: "PROC – Procedures",
+  NearestAirports: "NRST – Nearest Airports", NearestGlide: "NRST – Nearest Glide", NearestIntersections: "NRST – Nearest Intersections", NearestNDB: "NRST – Nearest NDB",
+  NearestVOR: "NRST – Nearest VOR", NearestVRP: "NRST – Nearest VRP", NearestUserWaypoints: "NRST – Nearest User WPTS", NearestFrequencies: "NRST – Nearest Frequencies",
+  NearestAirspaces: "NRST – Nearest Airspaces", DirectTo: "Direct To", Procedures: "PROC – Procedures",
 };
 /** Page names to show in the page group window. */
 export const NXI_PAGE_NAMES: Record<string, string> = Object.fromEntries(Object.entries(NXI_TITLES).map(([k2, v]) => [k2, v.replace(/^[^-–]+[-–] /, "").replace(/ 1$/, "")]));
@@ -73,13 +73,15 @@ export const NXI_MFD: MfdProfile = {
   ],
   menus: {
     engine, lean: engine, system: engine, galrem: engine,
-    // Map Opt (Table 1-5): Traffic, Inset, Terrain, NEXRAD, Airways; no data for the dim ones.
+    // Map Opt (Table 1-5, in its order): Traffic, Up (TRK, HDG, North), Inset, Terrain, AWY (Off, On, LO, HI), NXRD,
+    // DL LTNG, METAR, Legend; no data for the dim ones. Up shows DTK while MAP SETUP has DTK up, and steps on to TRK.
     map(c) {
-      const u = c.ui;
-      const airways = ["Off", "All", "LO", "HI"];
-      return [on("Traffic", () => (u.layers.TRAFFIC = !u.layers.TRAFFIC), !!u.layers.TRAFFIC), k("Inset", () => (u.menu = "inset")), dimKey("Terrain"), dimKey("NEXRAD"),
-        val("Airways", airways[u.airways], () => (u.airways = (u.airways + 1) % 4)), blank,
-        dimKey("METAR"), dimKey("DL LTNG"), blank, blank, k("Back", () => (u.menu = "top")), blank];
+      const u = c.ui, o = c.state.orientation, ups = ["TRACK UP", "HDG UP", "NORTH UP"] as const;
+      const up = { "TRACK UP": "TRK", "HDG UP": "HDG", "NORTH UP": "North", "DTK UP": "DTK" }[o];
+      return [on("Traffic", () => (u.layers.TRAFFIC = !u.layers.TRAFFIC), !!u.layers.TRAFFIC),
+        val("Up", up, () => c.change({ orientation: ups[(ups.indexOf(o as (typeof ups)[number]) + 1) % 3] })), k("Inset", () => (u.menu = "inset")), dimKey("Terrain"),
+        val("AWY", ["Off", "On", "LO", "HI"][u.airways], () => (u.airways = (u.airways + 1) % 4)), dimKey("NXRD"),
+        dimKey("DL LTNG"), dimKey("METAR"), dimKey("Legend"), blank, k("Back", () => (u.menu = "top")), blank];
     },
     // Map Opt > Inset (PDF 44): Off hides the VSD, VSD shows it, each lit while it holds; the mode key reads the VSD's mode.
     // shortcut: Track mode only (no flight plan vertical profile here), so the mode key is dim.
@@ -150,6 +152,8 @@ export const NXI_MFD: MfdProfile = {
       return top(c, { 5: sel("DP", "SID"), 6: sel("STAR", "STAR"), 7: sel("APR", "APR"), 10: k("Go Back", () => c.close()) });
     },
   },
+  // System Setup 1 has no Page Navigation box (Figure 1-10).
+  setupHidden: ["PAGE NAVIGATION"],
   // The page menus' options read the same on the NXi (Pilot's Guide), but for the navigation map's Show or Hide VSD; the
   // behavior behind them is shared.
   pageMenus: {
