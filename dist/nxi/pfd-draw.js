@@ -199,9 +199,9 @@ export function drawPfd(s) {
     // VNAV target altitude (PDF 77, Figure 2-2), magenta beside the selected altitude box.
     if (s.vnavTarget != null)
         m += g("vnav-target", `<rect x="815.5" y="81.5" width="54" height="24" rx="3" fill="#000000" stroke="#606060"/>` + t(843, 101, s.vnavTarget, 21.5, MAG, "middle"));
-    // The units box over the baro box (p.49): FEET, or METERS with ALT Units set to meters.
+    // The units box over the baro box (p.49). Always FEET: ALT Units > Meters is only an overlay (p.51), the tape stays in feet.
     m += g("alt-units", `<rect x="733.5" y="432" width="75" height="22" fill="#000000" stroke="#303030"/>` +
-        t(770, 449, s.meters ? "METERS" : "FEET", 17.5, CYAN, "middle"));
+        t(770, 449, "FEET", 17.5, CYAN, "middle"));
     m += g("baro", `<path d="M703.5 454V481.5H798.5A10 10 0 0 0 808.5 471.5V454" fill="#000000" stroke="#303030"/>` +
         (s.baro == null ? "" : valUnit(756, 476, s.baro, 21.5, s.baroUnit, 16, CYAN, "middle")));
     if (s.vdev)

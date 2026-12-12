@@ -260,9 +260,9 @@ test("MFD positions: labels stay on the map, placeholders read as dashes, the di
 });
 
 test("guide alignment (Figures 2-1, 5-1): units box, inset window, pitch scale, tapes", () => {
-  // The units box over the baro box: FEET, METERS with ALT Units in meters (p.49).
+  // The units box over the baro box: FEET, and still FEET with the meters overlay on (p.49, p.51).
   assert.match(drawPfd(PFD), /data-nxi="alt-units">.*?>FEET<\/text>/);
-  assert.match(drawPfd({ ...PFD, meters: { alt: 1067, sel: 1128 } }), /data-nxi="alt-units">.*?>METERS<\/text>/);
+  assert.match(drawPfd({ ...PFD, meters: { alt: 1067, sel: 1128 } }), /data-nxi="alt-units">.*?>FEET<\/text>/);
   // The inset map: x 0 to 242, y 481 (the TAS box's bottom) to 707.
   assert.match(drawPfd({ ...PFD, inset: { body: "" } }), /<rect x="0" y="481" width="242" height="226" fill="#000000"\/>/);
   // Pitch scale: a tangent projection, 10 degrees 67.5 above the symbol and 20 degrees 139.4 (Figure 2-1).
